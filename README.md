@@ -6,9 +6,9 @@
 
 **English** | [Català](README.ca.md) | [Español](README.es.md)
 
-> 🚧 **Under construction.** The project is in its inception/first-sprint phase. Structure and contents below describe the **planned** state defined in the project documentation and may change.
-
 **Perseida** is a multiplatform mobile app for astronomy outreach, exploration and tracking of astronomical events, built as a PES project (UPC-FIB). This monorepo contains the mobile app and admin panel, the backend, the infrastructure and the project documentation.
+
+For the current engineering workflow and sources of truth, see the [onboarding guide](obsidian_vault/guies/onboarding-enginyeria.md) (in Catalan).
 
 ## What the app offers
 
@@ -41,12 +41,12 @@ flowchart LR
     subgraph VIRTECH[Virtech server - Docker Compose]
         NPM[nginx-proxy-manager<br/>TLS, serves media + admin SPA]
         API[api<br/>FastAPI: REST + WebSocket + APScheduler]
-        MOD[moderation<br/>Kev-4B]
+        MOD[moderation<br/>SingGuard + Falconsai, not in production]
         REDIS[(Redis 8<br/>cache + pub/sub)]
         PG[(PostgreSQL 18<br/>+ PostGIS)]
         VOL[(media volume)]
         NPM -- proxy_pass --> API
-        API -- sync HTTP --> MOD
+        API -. async moderation, not wired yet .-> MOD
         API --> REDIS
         API --> PG
         API --- VOL
@@ -73,7 +73,7 @@ Details: [infrastructure](infra/README.md) · [backend architecture](backend/REA
 | Frontend | React Native + Expo, TypeScript, Tailwind, i18next, SQLite, `pnpm` |
 | Backend | Python, FastAPI, SQLModel + Alembic, APScheduler, `uv` |
 | Data | PostgreSQL 18 + PostGIS, Redis 8 |
-| Moderation | Kev-4B (local model) |
+| Moderation | Local models (spam rules + SingGuard for text, Falconsai for images). The service and the backend client exist; no feature uses them yet and it is not deployed to production. Asynchronous moderation is still planned ([details](infra/README.md#moderation-service)) |
 | Auth | Google OAuth2 + PKCE |
 | Infrastructure | Docker Compose, nginx-proxy-manager, GitHub Actions, GHCR |
 | Quality | `ruff`, `mypy`, ESLint, Prettier, `pytest`, Jest, SonarQube Cloud |

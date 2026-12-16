@@ -12,12 +12,23 @@ export function directEvent(value: Record<string, unknown> | undefined): DirectM
     typeof value.sent_at !== 'string'
   )
     return undefined;
+  // A minigame message (TG-97) carries its kind and challenge; anything else is a text one.
+  const minigame =
+    (value.kind === 'minigame_challenge' || value.kind === 'minigame_result') &&
+    typeof value.minigame_challenge_id === 'string';
   return {
     id: value.id,
     conversation_id: value.conversation_id,
     sender_id: value.sender_id,
     text: value.text,
+    ...(typeof value.image_url === 'string' && { image_url: value.image_url }),
     sent_at: value.sent_at,
+    // A live message is never hidden: moderation hides it later (TG-740).
+    hidden: false,
+    kind: minigame ? (value.kind as 'minigame_challenge' | 'minigame_result') : 'text',
+    minigame_challenge_id: minigame ? (value.minigame_challenge_id as string) : null,
+    // Only approved messages are delivered live (TG-81).
+    moderation_status: 'approved',
   };
 }
 
@@ -28,7 +39,18 @@ export function asChatMessage(message: DirectMessage, name: string | null = null
     room_id: message.conversation_id,
     author: { id: message.sender_id, name },
     text: message.text,
+    ...(message.image_url && { image_url: message.image_url }),
     sent_at: message.sent_at,
+    hidden: message.hidden,
+    moderation_status: message.moderation_status,
+    // Only the minigame ones carry it (TG-97): a text message stays as it was.
+    ...(message.kind !== 'text' &&
+      message.minigame_challenge_id && {
+        minigame: {
+          kind: message.kind === 'minigame_challenge' ? 'challenge' : 'result',
+          challengeId: message.minigame_challenge_id,
+        },
+      }),
   };
 }
 

@@ -1,19 +1,31 @@
-import type { Icon } from 'phosphor-react-native';
-import { User, Users } from 'phosphor-react-native';
+import { Bell, CaretRight, Compass, type Icon as PhosphorIcon, User } from 'phosphor-react-native';
+import { useRouter } from 'expo-router';
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { ActivityIndicator, Image, ScrollView, StyleSheet, Text, View } from 'react-native';
+import {
+  ActivityIndicator,
+  Image,
+  Pressable,
+  ScrollView,
+  StyleSheet,
+  Text,
+  View,
+} from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { AppError, errorMessage } from '../../../shared/errors';
+import { UpdatedAt } from '../../../shared/offline/UpdatedAt';
 import { safeHttpsUrl } from '../../../shared/security/safeUrl';
-import { breakpoints, fontFamilies, type Theme, touch, useTheme } from '../../../shared/theme';
+import { fontFamilies, readingMaxWidth, type Theme, touch, useTheme } from '../../../shared/theme';
 import { GelButton, GlassPanel, SkyBackground } from '../../../shared/ui';
-import { AchievementProgressSection, AchievementsSection } from '../../achievements';
+import { AchievementsSection } from '../../achievements';
 import { LogoutButton } from '../../auth/components/LogoutButton';
+import { useMyFollowCounts } from '../../follows/hooks/useMyFollowCounts';
 import { LanguageMenu } from '../../language';
 import { useTabBarInset } from '../../navigation/useTabBarInset';
 import { useUserProfile } from '../hooks/useUserProfile';
+import { memberSinceDate } from '../memberSince';
+import { ThemeModeCard } from './ThemeModeCard';
 
 export function ProfileScreen() {
   const { t, i18n } = useTranslation();
@@ -21,7 +33,7 @@ export function ProfileScreen() {
   const styles = createStyles(theme);
   const insets = useSafeAreaInsets();
   const tabBarInset = useTabBarInset();
-  const { data, isLoading, isError, error, refetch } = useUserProfile();
+  const { data, dataUpdatedAt, isLoading, isError, error, refetch } = useUserProfile();
   const [photoFailed, setPhotoFailed] = useState(false);
   // Only plain https avatars reach <Image> (ADR-0024); anything else shows the initials.
   const photo = photoFailed ? null : safeHttpsUrl(data?.avatar_url);
@@ -40,12 +52,8 @@ export function ProfileScreen() {
   const roleKey = data ? `profile.role.${data.role}` : '';
   const roleText = data && i18n.exists(roleKey) ? t(roleKey) : '';
 
-  // Intl throws RangeError on an invalid date: then the line is left out, not the whole screen.
-  const createdAt = data ? new Date(data.created_at) : null;
-  const memberSince =
-    createdAt && !Number.isNaN(createdAt.getTime())
-      ? new Intl.DateTimeFormat(i18n.language, { dateStyle: 'long' }).format(createdAt)
-      : '';
+  // Stryker disable next-line StringLiteral: only read once `data` exists, so the fallback never shows.
+  const memberSince = data ? memberSinceDate(data.created_at, i18n.language) : '';
 
   const errorText =
     error instanceof AppError
@@ -71,6 +79,7 @@ export function ProfileScreen() {
           <Text accessibilityRole="header" style={styles.screenTitle}>
             {t('profile.title')}
           </Text>
+          {data && <UpdatedAt at={dataUpdatedAt} />}
 
           {isLoading && (
             <GlassPanel>
@@ -136,6 +145,9 @@ export function ProfileScreen() {
                     {data.display_name ?? data.email}
                   </Text>
 
+                  {/* The followers and the followed, with the way to their lists (TG-62). */}
+                  <FollowCounts userId={data.id} />
+
                   {data.display_name ? <Text style={styles.email}>{data.email}</Text> : null}
 
                   {memberSince ? (
@@ -147,12 +159,7 @@ export function ProfileScreen() {
                   <View style={styles.chips}>
                     {roleText ? (
                       <View style={styles.chip}>
-                        <User
-                          size={theme.typography.caption.lineHeight}
-                          color={theme.colors.brand}
-                          // Stryker disable next-line StringLiteral: icon weight, visual only.
-                          weight="bold"
-                        />
+                        <User size={theme.iconSizes.sm} color={theme.colors.brand} />
                         <Text style={styles.roleText}>{roleText}</Text>
                       </View>
                     ) : null}
@@ -160,16 +167,22 @@ export function ProfileScreen() {
                 </View>
               </GlassPanel>
 
-              {/* Progress towards the next achievement of each category (TG-57). */}
-              <AchievementProgressSection />
+              <ProfileLinkCard
+                icon={Compass}
+                title={t('feed.shortcuts.outingsTitle')}
+                to="/outings"
+              />
 
-              {/* The badges, unlocked and pending, with the window to share them (TG-59). */}
-              <AchievementsSection />
+              {/* Only the badges already unlocked: progress and locked ones are in «Fites» (TG-861). */}
+              <AchievementsSection withViewMore={false} />
 
-              {/* Gamification slot still to build: followers (#62) */}
-              {SLOTS.map((slot) => (
-                <ProfileSlot key={slot.key} i18nKey={slot.key} icon={slot.icon} />
-              ))}
+              <ProfileLinkCard
+                icon={Bell}
+                title={t('notifications.profileButton')}
+                to="/notification-preferences"
+              />
+
+              <ThemeModeCard />
 
               <View style={styles.logout}>
                 <LogoutButton />
@@ -182,45 +195,76 @@ export function ProfileScreen() {
   );
 }
 
-/** Reserved gamification slots; the owning US replaces each one with real data. */
-const SLOTS = [{ key: 'followers', icon: Users }] as const satisfies readonly {
-  key: string;
-  icon: Icon;
-}[];
-
-function ProfileSlot({
-  i18nKey,
-  icon: IconComponent,
+/**
+ * A card of the profile that leads to another screen: «Notificacions» (TG-74, TG-882) and «Les
+ * meves sortides» (TG-967). The name says where it leads, so the icons are decorative.
+ */
+function ProfileLinkCard({
+  icon: Icon,
+  title,
+  to,
 }: {
-  i18nKey: (typeof SLOTS)[number]['key'];
-  icon: Icon;
+  icon: PhosphorIcon;
+  title: string;
+  to: '/notification-preferences' | '/outings';
 }) {
-  const { t } = useTranslation();
   const theme = useTheme();
   const styles = createStyles(theme);
+  const router = useRouter();
 
   return (
     <GlassPanel>
-      <View style={styles.slot}>
-        <View style={styles.slotHeader}>
-          <View style={styles.slotIcon}>
-            <IconComponent
-              size={theme.iconSizes.sm}
-              color={theme.colors.brand}
-              // Stryker disable next-line StringLiteral: icon weight, visual only.
-              weight="fill"
-            />
-          </View>
-          <Text accessibilityRole="header" style={styles.slotTitle}>
-            {t(`profile.${i18nKey}.title`)}
-          </Text>
-          <View style={styles.badge}>
-            <Text style={styles.badgeText}>{t('comingSoon.badge')}</Text>
-          </View>
+      <Pressable
+        accessibilityRole="button"
+        accessibilityLabel={title}
+        onPress={() => router.push(to)}
+        style={({ pressed }) => [styles.cardRow, pressed && styles.cardPressed]}
+      >
+        <View accessibilityElementsHidden importantForAccessibility="no-hide-descendants">
+          <Icon size={theme.iconSizes.md} color={theme.colors.brand} />
         </View>
-        <Text style={styles.secondaryText}>{t(`profile.${i18nKey}.desc`)}</Text>
-      </View>
+        <Text style={[styles.cardTitle, styles.cardText]}>{title}</Text>
+        <View accessibilityElementsHidden importantForAccessibility="no-hide-descendants">
+          <CaretRight size={theme.iconSizes.md} color={theme.colors.text.secondary} />
+        </View>
+      </Pressable>
     </GlassPanel>
+  );
+}
+
+/**
+ * The followers and the followed of the user (TG-62): two links to their lists. Nothing is shown
+ * while the counters are not known (never a false zero) or if they fail: the rest of the profile
+ * stays as it is.
+ */
+function FollowCounts({ userId }: { userId: string }) {
+  const { t } = useTranslation();
+  const theme = useTheme();
+  const styles = createStyles(theme);
+  const router = useRouter();
+  const counts = useMyFollowCounts().data;
+  if (typeof counts?.followers !== 'number' || typeof counts.following !== 'number') return null;
+
+  const links = [
+    { tab: 'followers', text: t('follows.counts.followers', { count: counts.followers }) },
+    { tab: 'following', text: t('follows.counts.following', { count: counts.following }) },
+  ] as const;
+
+  return (
+    <View style={styles.countLinks}>
+      {links.map(({ tab, text }) => (
+        <Pressable
+          key={tab}
+          accessibilityRole="link"
+          accessibilityLabel={text}
+          onPress={() => router.push({ pathname: '/follows/[id]', params: { id: userId, tab } })}
+          style={styles.countLink}
+        >
+          {/* Underlined, so it is not told apart from the plain text by colour alone. */}
+          <Text style={styles.countText}>{text}</Text>
+        </Pressable>
+      ))}
+    </View>
   );
 }
 
@@ -228,7 +272,7 @@ function ProfileSlot({
 // purpose: a changed padding or colour is not behaviour a unit test should pin down
 // (convencions/testing.md, «Mutation testing»). Behaviour stays in the JSX above.
 // Stryker disable all
-function createStyles({ colors, radii, spacing, typography, iconSizes }: Theme) {
+function createStyles({ colors, radii, spacing, typography }: Theme) {
   const glassChip = {
     borderWidth: 1,
     borderColor: colors.surface.glassBorder,
@@ -239,7 +283,7 @@ function createStyles({ colors, radii, spacing, typography, iconSizes }: Theme) 
 
   return StyleSheet.create({
     scroll: { alignItems: 'center', paddingHorizontal: spacing.md },
-    container: { width: '100%', maxWidth: breakpoints.phone, gap: spacing.md },
+    container: { width: '100%', maxWidth: readingMaxWidth, gap: spacing.md },
     screenTitle: {
       ...typography.headline,
       color: colors.text.primary,
@@ -277,28 +321,29 @@ function createStyles({ colors, radii, spacing, typography, iconSizes }: Theme) 
     },
     roleText: { ...typography.caption, fontFamily: fontFamilies.sansSemiBold, color: colors.brand },
     secondaryText: { ...typography.body, color: colors.text.secondary },
-    slot: { gap: spacing.xs, paddingVertical: spacing.xs },
-    slotHeader: {
+    countLinks: {
+      flexDirection: 'row',
+      flexWrap: 'wrap',
+      justifyContent: 'space-around',
+      gap: spacing.md,
+    },
+    countLink: { ...centered, minHeight: touch.min, paddingHorizontal: spacing.sm },
+    countText: {
+      ...typography.bodyStrong,
+      color: colors.text.primary,
+      textDecorationLine: 'underline',
+    },
+    logout: { ...centered, gap: spacing.sm, marginTop: spacing.sm },
+    cardRow: {
       flexDirection: 'row',
       alignItems: 'center',
-      gap: spacing.sm,
-      marginBottom: spacing.xs,
+      gap: spacing.md,
+      minHeight: touch.min,
+      borderRadius: radii.sm,
     },
-    slotIcon: {
-      ...centered,
-      width: iconSizes.sm * 2,
-      height: iconSizes.sm * 2,
-      borderRadius: radii.pill,
-      backgroundColor: colors.surface.glassSolid,
-    },
-    slotTitle: { ...typography.bodyStrong, color: colors.text.primary, flex: 1 },
-    badge: { ...glassChip, paddingHorizontal: spacing.sm, paddingVertical: spacing.xs },
-    badgeText: {
-      ...typography.caption,
-      fontFamily: fontFamilies.sansSemiBold,
-      color: colors.brand,
-    },
-    logout: { ...centered, marginTop: spacing.sm },
+    cardPressed: { backgroundColor: colors.surface.onGlass },
+    cardText: { flex: 1 },
+    cardTitle: { ...typography.bodyStrong, color: colors.text.primary },
   });
 }
 // Stryker restore all

@@ -21,6 +21,7 @@ import Animated, {
 } from 'react-native-reanimated';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
+import { UpdatedAt } from '../../../shared/offline/UpdatedAt';
 import type { SocketStatus } from '../../../shared/realtime';
 import { readingMaxWidth, type Theme, useTheme } from '../../../shared/theme';
 import {
@@ -29,10 +30,12 @@ import {
   SkyBackground,
   StatusPanel,
   TopBar,
+  useKeyboardInset,
   useReduceTransparency,
 } from '../../../shared/ui';
 import { arrivedKeys, type ChatListItem } from '../chatItems';
 import { useMySubscriptions } from '../../events/hooks/useSubscriptions';
+import { useOuting } from '../../outings/hooks/useOutings';
 import { useRoomLive } from '../hooks/useRoomLive';
 import { rowSurface } from '../rowSurface';
 import { useAnnounceOnIos } from '../../../shared/a11y/useAnnounceOnIos';
@@ -126,16 +129,37 @@ function ReconnectingPill({ styles }: { styles: Styles }) {
   const { t } = useTranslation();
   const { colors, iconSizes } = useTheme();
   const fadeIn = useFadeIn();
+  useAnnounceOnIos(t('chat.room.reconnecting'));
 
   return (
     <Animated.View style={[styles.pill, fadeIn]}>
       <Decoration>
         <ArrowsClockwise size={iconSizes.sm} color={colors.text.secondary} />
       </Decoration>
-      <Text accessible={false} importantForAccessibility="no" style={styles.pillText}>
+      {/* A polite live region: the reconnection is announced without taking focus (WCAG 4.1.3). */}
+      <Text accessibilityLiveRegion="polite" style={styles.pillText}>
         {t('chat.room.reconnecting')}
       </Text>
     </Animated.View>
+  );
+}
+
+/**
+ * The connection is closed: what is queued does not go out until the person reconnects. The text is
+ * a polite live region (and is announced on iOS), so a screen reader does not only find a button
+ * (WCAG 4.1.3).
+ */
+function ClosedNotice({ styles, children }: { styles: Styles; children: ReactNode }) {
+  const { t } = useTranslation();
+  useAnnounceOnIos(t('chat.room.connection.closed'));
+
+  return (
+    <View style={styles.buttonPill}>
+      <Text accessibilityLiveRegion="polite" style={styles.closedText}>
+        {t('chat.room.connection.closed')}
+      </Text>
+      {children}
+    </View>
   );
 }
 
@@ -168,7 +192,7 @@ function ConnectionNotice({
   if (status === 'reconnecting') notice = <ReconnectingPill styles={styles} />;
   else if (status === 'closed')
     notice = (
-      <View style={styles.buttonPill}>
+      <ClosedNotice styles={styles}>
         <QuietButton
           label={t('chat.room.reconnect')}
           onPress={onReconnect}
@@ -178,7 +202,7 @@ function ConnectionNotice({
             </Decoration>
           }
         />
-      </View>
+      </ClosedNotice>
     );
   else return null;
 
@@ -226,30 +250,38 @@ function RoomCard({
 }
 
 /**
- * The room of an event (TG-469, US TG-64): the sky, a floating glass bar with the title of the
+ * The room of an event (TG-469, US TG-64) or of an outing (TG-668): the sky, a floating glass bar with the title of the
  * event and the way back, the messages over the sky and the composer as a glass capsule at the
  * bottom, kept above the keyboard. The page only orchestrates: the room lives in useRoomLive,
  * whose reload also joins the live room again after a refused join. A message that did not go
  * through stays in its bubble, with its reason, to retry or discard it there.
  * Taken out of the room (or refused), it explains why and offers the way back, with no composer.
  */
-export function ChatRoomScreen({ eventId }: { eventId: string }) {
+export function ChatRoomScreen(
+  props: { eventId: string; from?: 'summary' } | { outingId: string },
+) {
+  const outingId = 'outingId' in props ? props.outingId : undefined;
+  const eventId = 'eventId' in props ? props.eventId : undefined;
+  const roomId = outingId ?? (eventId as string);
   const { t } = useTranslation();
   const router = useRouter();
   const theme = useTheme();
   const { colors, iconSizes, spacing } = theme;
   const insets = useSafeAreaInsets();
   const styles = createStyles(theme, useReduceTransparency());
-  const live = useRoomLive(eventId);
+  const live = useRoomLive(roomId, outingId ? 'outing' : 'event');
   const subscriptions = useMySubscriptions();
+  const outing = useOuting(roomId, outingId !== undefined);
   const keyboardShown = useKeyboardShown();
+  const keyboardInset = useKeyboardInset();
   const composerField = useRef<ComponentRef<typeof TextInput>>(null);
   const arrival = useArrivalNotice(live.items);
   const [barBottom, setBarBottom] = useState(0);
   const [noticeHeight, setNoticeHeight] = useState(0);
 
-  const title =
-    subscriptions.data?.find((event) => event.id === eventId)?.title ?? t('chat.room.title');
+  const title = outingId
+    ? (outing.data?.title ?? t('chat.room.outingTitle'))
+    : (subscriptions.data?.find((event) => event.id === eventId)?.title ?? t('chat.room.title'));
   const revoked = live.revoked || live.error?.code === FORBIDDEN;
   const error = revoked ? null : live.error;
   const canWrite = !revoked && !error;
@@ -266,16 +298,20 @@ export function ChatRoomScreen({ eventId }: { eventId: string }) {
   };
 
   function goBack() {
+    // Opened from the summary of the event: back to it. The chat tab keeps its own history, so a
+    // plain back would land on the list of rooms (TG-964).
+    if ('from' in props && props.from === 'summary' && eventId) {
+      router.back();
+      router.navigate(`/events/summary/${eventId}`);
+      return;
+    }
     // Opened from a link there is nowhere to go back to: open the list of rooms instead.
     if (router.canGoBack()) router.back();
     else router.replace('/chat');
   }
 
-  const disabledReasons: Partial<Record<SocketStatus, string>> = {
-    connecting: t('chat.room.connection.connecting'),
-    reconnecting: t('chat.room.connection.reconnecting'),
-    closed: t('chat.room.connection.closed'),
-  };
+  // The composer stays enabled without connection (TG-792, D2): the message is queued in the
+  // outbox, shows as sending and goes out when the connection is back.
   const statusTexts = {
     loadingLabel: t('chat.room.loading'),
     retry: t('chat.retry'),
@@ -290,7 +326,7 @@ export function ChatRoomScreen({ eventId }: { eventId: string }) {
       <View style={[styles.center, underBar]}>
         <RoomCard
           live
-          text={t('chat.room.revoked')}
+          text={t(outingId ? 'chat.room.outingRevoked' : 'chat.room.revoked')}
           icon={<ChatCircleSlash size={iconSizes.lg} color={colors.text.primary} />}
           styles={styles}
         >
@@ -362,14 +398,14 @@ export function ChatRoomScreen({ eventId }: { eventId: string }) {
       <KeyboardAvoidingView
         testID="chat-room-keyboard"
         behavior={Platform.OS === 'ios' ? 'padding' : undefined}
-        style={styles.fill}
+        style={[styles.fill, { paddingBottom: keyboardInset }]}
       >
         <View style={styles.fill}>{body}</View>
+        {canWrite && <UpdatedAt at={live.dataUpdatedAt} />}
         {canWrite && (
           <MessageComposer
             onSend={live.send}
             busy={live.isLoading}
-            disabledReason={disabledReasons[live.status]}
             bottomInset={keyboardShown ? 0 : insets.bottom}
             fieldRef={composerField}
           />
@@ -413,6 +449,12 @@ function createStyles({ colors, radii, spacing, typography }: Theme, reduceTrans
     pillText: { ...typography.caption, color: colors.text.primary },
     // The quiet button draws the rim; the pill under it gives the text its contrast.
     buttonPill: { borderRadius: radii.pill, backgroundColor: pillSurface },
+    closedText: {
+      ...typography.caption,
+      color: colors.text.primary,
+      paddingHorizontal: spacing.md,
+      paddingTop: spacing.xs,
+    },
     // Read by TalkBack as a live region, never seen: one pixel, clipped. Not transparent nor off
     // the screen, which TalkBack could take for not shown and skip.
     offscreen: { position: 'absolute', top: 0, left: 0, width: 1, height: 1, overflow: 'hidden' },

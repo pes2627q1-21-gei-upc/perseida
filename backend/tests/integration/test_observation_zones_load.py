@@ -49,11 +49,14 @@ async def connection() -> AsyncIterator[AsyncConnection]:
         await engine.dispose()
 
 
-def _zone(zone_id: uuid.UUID, name: str, latitude: float) -> ObservationZone:
+def _zone(
+    zone_id: uuid.UUID, name: str, latitude: float, bortle_class: int = 3
+) -> ObservationZone:
     return ObservationZone(
         id=zone_id,
         name=name,
         location=Location(latitude=latitude, longitude=1.0),
+        bortle_class=bortle_class,
     )
 
 
@@ -103,3 +106,18 @@ async def test_tg70_c5_a_zone_missing_from_the_file_is_kept(
     await load_zones(connection, [_zone(uuid.uuid7(), "Other", 42.0)])
 
     assert {name for _, name, _ in await _rows(connection)} == {"Kept", "Other"}
+
+
+async def test_tg69_c1_the_bortle_class_is_stored_and_updated(
+    connection: AsyncConnection,
+) -> None:
+    zone_id = uuid.uuid7()
+    await load_zones(connection, [_zone(zone_id, "A", 41.0, bortle_class=2)])
+    await load_zones(connection, [_zone(zone_id, "A", 41.0, bortle_class=5)])
+
+    result = await connection.execute(
+        text("SELECT bortle_class FROM observation_zones WHERE id = :id"),
+        {"id": zone_id},
+    )
+
+    assert result.scalar_one() == 5

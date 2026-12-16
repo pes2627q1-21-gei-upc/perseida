@@ -10,8 +10,8 @@ VALIDATION_ERROR = "VALIDATION_ERROR"
 # The conversation does not exist, or the user is not one of its participants:
 # both look the same (404) so a stranger cannot learn that it exists.
 CONVERSATION_NOT_FOUND = "CONVERSATION_NOT_FOUND"
-# The other user of a conversation to open does not exist (or was deleted).
-USER_NOT_FOUND = "USER_NOT_FOUND"
+# USER_NOT_FOUND (the other user does not exist or was deleted) is shared with the
+# users feature: see app/application/shared/error_codes.py.
 # Either user blocks the other: nobody can send in the conversation (history stays).
 USER_BLOCKED = "USER_BLOCKED"
 # A ``client_message_id`` already used by the sender for another conversation or

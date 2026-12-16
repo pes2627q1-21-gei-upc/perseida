@@ -1,13 +1,15 @@
 """Application use cases for the direct chat between two users (US #65)."""
 
+import logging
 import uuid
 
 from app.application.direct_chat.models import (
     ConversationOverview,
     DirectHistoryPage,
 )
+from app.application.shared.chat_image_access import require_uploaded_by
 from app.application.shared.cursor import decode_cursor, encode_cursor
-from app.application.shared.error_codes import RATE_LIMITED
+from app.application.shared.error_codes import RATE_LIMITED, USER_NOT_FOUND
 from app.application.shared.errors import (
     ForbiddenError,
     RateLimitedError,
@@ -17,7 +19,6 @@ from app.domain.direct_chat.errors import (
     CONVERSATION_NOT_FOUND,
     DIRECT_IDEMPOTENCY_CONFLICT,
     USER_BLOCKED,
-    USER_NOT_FOUND,
     VALIDATION_ERROR,
 )
 from app.domain.direct_chat.models import (
@@ -25,6 +26,7 @@ from app.domain.direct_chat.models import (
     DirectConversation,
     DirectCursor,
     DirectMessage,
+    DirectMessageKind,
     UserBlock,
 )
 from app.domain.direct_chat.ports import (
@@ -41,8 +43,19 @@ from app.domain.shared.errors import (
     NotFoundError,
     ValidationError,
 )
-from app.domain.shared.moderation import CHAT_MESSAGE_REJECTED
-from app.domain.shared.ports import MessageModerator, SendRateLimiter
+from app.domain.shared.moderation import ModerationStatus
+from app.domain.shared.ports import (
+    ActivityTracker,
+    ChatImageUploads,
+    SendRateLimiter,
+)
+
+# Namespace of the idempotency keys of the minigame messages: one message per
+# challenge and kind, whatever the retries.
+logger = logging.getLogger(__name__)
+
+# The activity the achievements hear of (TG-862); they count the total themselves.
+MESSAGE_SENT = "message_sent"
 
 PREVIEW_MAX_LENGTH = 100
 HISTORY_DEFAULT_LIMIT = 50
@@ -63,18 +76,21 @@ class DirectChatService:
         blocks: UserBlockRepository,
         users: ChatUserDirectory,
         limiter: SendRateLimiter,
-        moderator: MessageModerator,
         broadcaster: DirectMessageBroadcaster,
         push: PushNotifier,
+        *,
+        tracker: ActivityTracker | None = None,
+        image_uploads: ChatImageUploads | None = None,
     ) -> None:
         self._conversations = conversations
         self._messages = messages
         self._blocks = blocks
         self._users = users
         self._limiter = limiter
-        self._moderator = moderator
         self._broadcaster = broadcaster
         self._push = push
+        self._tracker = tracker
+        self._image_uploads = image_uploads
 
     async def open_conversation(
         self, user_id: uuid.UUID, other_user_id: uuid.UUID
@@ -101,15 +117,21 @@ class DirectChatService:
         *,
         client_message_id: uuid.UUID,
         origin: str | None = None,
+        image_path: str | None = None,
     ) -> DirectMessage:
         """Validate and accept a message and its delivery intent atomically.
 
         Order: participant, blocks (both ways), text validation, idempotency, rate
-        limit, moderation, then atomically store the message and delivery intent.
+        limit, then atomically store the message (pending), its delivery intent and
+        its moderation queue item. It is not moderated here (TG-81).
         A retry with the same ``client_message_id`` returns the stored message;
         the outbox worker retries pending delivery independently.
 
         ``origin`` is the id of the sender's connection (not echoed back to it).
+
+        ``image_path`` is the photo uploaded before (TG-949); a message may be only a
+        photo, with an empty ``text``. A retry must carry the same photo. A new
+        message may only carry a photo that ``user_id`` uploaded.
 
         Raises:
             NotFoundError: CONVERSATION_NOT_FOUND if it does not exist or
@@ -118,9 +140,11 @@ class DirectChatService:
             ValidationError: VALIDATION_ERROR for an empty or too long text.
             ConflictError: DIRECT_IDEMPOTENCY_CONFLICT if the key was used with
                 another conversation or text.
+            ValidationError: CHAT_IMAGE_NOT_UPLOADED if the photo was not uploaded by
+                ``user_id`` (or its claim expired).
             RateLimitedError: RATE_LIMITED if the sender sent too much.
-            BusinessRuleViolation: CHAT_MESSAGE_REJECTED if moderation refuses it.
-            ExternalServiceError: if the limiter or a store is unavailable.
+            ExternalServiceError: if the limiter, the registry of uploads or a store
+                is unavailable.
         """
         conversation = await self._participant_conversation(user_id, conversation_id)
         recipient_id = conversation.other_participant(user_id)
@@ -130,16 +154,76 @@ class DirectChatService:
             sender_id=user_id,
             text=text,
             client_message_id=client_message_id,
+            image_path=image_path,
         )
         stored = await self._messages.find_by_client_id(user_id, client_message_id)
+        new = stored is None
         if stored is None:
             stored = await self._store(message, origin=origin)
         if (
             stored.conversation_id != message.conversation_id
             or stored.text != message.text
+            or stored.image_path != message.image_path
         ):
             raise ConflictError(DIRECT_IDEMPOTENCY_CONFLICT)
+        if new:
+            await self._tell(user_id, MESSAGE_SENT)
         return stored
+
+    async def _tell(self, user_id: uuid.UUID, activity: str) -> None:
+        # Already stored: the achievements must not fail the request (TG-862).
+        if self._tracker is None:
+            return
+        try:
+            await self._tracker.done(user_id, activity)
+        except Exception:
+            logger.warning(
+                "Could not report %s to the achievements", activity, exc_info=True
+            )
+
+    async def post_minigame_message(
+        self,
+        sender_id: uuid.UUID,
+        recipient_id: uuid.UUID,
+        *,
+        kind: DirectMessageKind,
+        challenge_id: uuid.UUID,
+        text: str,
+    ) -> DirectMessage | None:
+        """Post a minigame message (TG-97) in the conversation of the two users.
+
+        The server writes the text, so it skips the rate limit and the moderation:
+        it is stored approved (TG-81) and delivered at once.
+        One message per ``(challenge_id, kind)`` makes it idempotent: a retry returns
+        the stored message. Its ``client_message_id`` is random, so no message a
+        client sends can take its place (review of PR #279). Delivery and push go
+        through the outbox, as any message.
+
+        Returns None, posting nothing, if either user blocks the other.
+
+        Raises:
+            ValueError: for a ``kind`` that is not a minigame one.
+            ExternalServiceError: if a store is unavailable.
+        """
+        if kind is DirectMessageKind.TEXT:
+            raise ValueError("A minigame message needs a minigame kind")
+        conversation, _ = await self._conversations.get_or_create(
+            sender_id, recipient_id
+        )
+        message = DirectMessage.create(
+            conversation_id=conversation.id,
+            sender_id=sender_id,
+            text=text,
+            client_message_id=uuid.uuid7(),
+            kind=kind,
+            minigame_challenge_id=challenge_id,
+        ).model_copy(update={"moderation_status": ModerationStatus.APPROVED})
+        try:
+            await self._ensure_not_blocked(sender_id, recipient_id)
+            return await self._messages.add(message, origin=None)
+        except ForbiddenError:
+            # A block (also one that races with the post): nothing is posted.
+            return None
 
     async def typing_recipient(
         self, user_id: uuid.UUID, conversation_id: uuid.UUID
@@ -172,11 +256,13 @@ class DirectChatService:
     async def _store(
         self, message: DirectMessage, *, origin: str | None
     ) -> DirectMessage:
+        if message.image_path is not None:
+            await require_uploaded_by(
+                self._image_uploads, message.sender_id, message.image_path
+            )
         # Fail closed: a limiter that is down propagates before anything is stored.
         if not await self._limiter.hit(message.sender_id):
             raise RateLimitedError(RATE_LIMITED)
-        if not (await self._moderator.moderate(message.text)).approved:
-            raise BusinessRuleViolation(CHAT_MESSAGE_REJECTED)
         return await self._messages.add(message, origin=origin)
 
     async def list_conversations(
@@ -207,9 +293,17 @@ class DirectChatService:
             other_user_id=other_id,
             other_display_name=summary.other_display_name,
             other_avatar_url=summary.other_avatar_url,
-            last_message_preview=_preview(last.text) if last else None,
+            last_message_preview=(
+                None if last is None else "" if last.hidden else _preview(last.text)
+            ),
+            last_message_hidden=last is not None and last.hidden,
+            last_message_has_image=(
+                last is not None and last.image_path is not None and not last.hidden
+            ),
             last_message_at=last.sent_at if last else None,
             last_message_sender_id=last.sender_id if last else None,
+            last_message_moderation_status=last.moderation_status if last else None,
+            last_message_kind=last.kind if last else None,
             unread_count=summary.unread_count,
             blocked_by_me=other_id in blocked,
             created_at=conversation.created_at,
@@ -242,7 +336,7 @@ class DirectChatService:
         if before is not None:
             sent_at, id_ = decode_cursor(before, VALIDATION_ERROR)
             cursor = DirectCursor(sent_at=sent_at, id=id_)
-        page = await self._messages.page(conversation_id, cursor, limit)
+        page = await self._messages.page(conversation_id, cursor, limit, user_id)
         next_cursor = page.next_cursor
         return DirectHistoryPage(
             items=page.messages,

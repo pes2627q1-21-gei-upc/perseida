@@ -13,6 +13,10 @@ jest.mock('../hooks/useDirectChat', () => ({
   useBlockUser: () => ({ mutateAsync: jest.fn(), isPending: false }),
   useUnblockUser: () => ({ mutateAsync: jest.fn(), isPending: false }),
 }));
+// The «Repta» button (TG-97) is tested in DirectConversationScreen.minigame.test.tsx.
+jest.mock('../../minigame/hooks/useMinigame', () => ({
+  useCreateChallenge: () => ({ mutate: jest.fn(), isPending: false }),
+}));
 
 const CONVERSATION = '01900000-0000-7000-8000-000000000003';
 const OTHER = '01900000-0000-7000-8000-000000000002';
@@ -144,4 +148,14 @@ it('does not announce history loaded or paged after mount', async () => {
   mockLive.mockReturnValue({ ...mockLive(), items: [second, first], isFetchingMore: false });
   await rerender(screenElement());
   expect(announce).not.toHaveBeenCalled();
+});
+
+// TG-66 criteri 8 (review de la PR #250): iOS ignores the live region.
+it('reads out the reconnecting notice on iOS (WCAG 4.1.3)', async () => {
+  jest.replaceProperty(Platform, 'OS', 'ios');
+  const announce = jest.spyOn(AccessibilityInfo, 'announceForAccessibility');
+  const { rerender } = await render(screenElement());
+  mockLive.mockReturnValue({ ...mockLive(), status: 'reconnecting' });
+  await rerender(screenElement());
+  expect(announce).toHaveBeenCalledWith('Reconnectant…');
 });

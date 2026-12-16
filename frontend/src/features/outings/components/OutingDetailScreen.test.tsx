@@ -5,6 +5,7 @@ import { SafeAreaProvider } from 'react-native-safe-area-context';
 import { jsonResponse, problemResponse } from '../../../../__mocks__/apod';
 import { myOuting } from '../../../../__mocks__/outings';
 import { pendingResponses } from '../../../../__mocks__/pendingResponses';
+import { freezeUpdatedAt, setConnection, updatedAtText } from '../../../../__mocks__/updatedAt';
 import { saveTokens } from '../../auth/tokenStorage';
 import { OutingDetailScreen } from './OutingDetailScreen';
 
@@ -25,6 +26,12 @@ jest.mock('expo-secure-store', () => {
     deleteItemAsync: jest.fn(async (key: string) => void store.delete(key)),
   };
 });
+
+// The call to the API of reports has its own tests: here it is the boundary.
+const mockCreateReport = jest.fn();
+jest.mock('../../reports/api/reports', () => ({
+  createReport: (...args: unknown[]) => mockCreateReport(...args),
+}));
 
 const SAFE_AREA = {
   frame: { x: 0, y: 0, width: 390, height: 844 },
@@ -74,6 +81,8 @@ beforeEach(async () => {
   client = new QueryClient({ defaultOptions: { queries: { retryDelay: 0 } } });
   await saveTokens({ accessToken: 'access-1', refreshToken: 'refresh-1' });
   mockRouter.canGoBack.mockReturnValue(true);
+  mockCreateReport.mockReset();
+  mockCreateReport.mockResolvedValue({});
   me = () => jsonResponse(ME);
   remove = () => new Response(null, { status: 204 });
   fetchSpy = jest.spyOn(globalThis, 'fetch').mockImplementation(async (input) => {
@@ -133,7 +142,10 @@ describe('OutingDetailScreen', () => {
 
       await fireEvent.press(await screen.findByRole('button', { name: 'Edita' }));
 
-      expect(mockRouter.push).toHaveBeenCalledWith(`/outings/${myOuting.id}/edit`);
+      expect(mockRouter.push).toHaveBeenCalledWith({
+        pathname: '/outings/[id]/edit',
+        params: { id: myOuting.id, openedAt: expect.any(String) },
+      });
     });
 
     it('is asked before the outing is deleted, and nothing is deleted if they cancel', async () => {
@@ -205,5 +217,57 @@ describe('OutingDetailScreen', () => {
       await screen.findByRole('header', { name: myOuting.title });
       expect(screen.queryByRole('button', { name: 'Edita' })).toBeNull();
     });
+  });
+});
+
+describe('OutingDetailScreen, report (TG-80 criteris 1 i 3)', () => {
+  it('offers «Denunciar» to someone who is not the author and reports the outing', async () => {
+    me = () => jsonResponse(SOMEONE_ELSE);
+    await renderScreen();
+
+    await fireEvent.press(await screen.findByRole('button', { name: 'Denunciar' }));
+    await fireEvent.press(screen.getByRole('radio', { name: 'Brossa' }));
+    await fireEvent.press(
+      within(screen.getByTestId('confirm-dialog')).getByRole('button', { name: 'Denunciar' }),
+    );
+
+    await waitFor(() => expect(mockCreateReport).toHaveBeenCalledTimes(1));
+    expect(mockCreateReport.mock.calls[0]?.[0]).toMatchObject({
+      contentType: 'outing',
+      contentId: myOuting.id,
+      reason: 'spam',
+    });
+  });
+
+  it('offers nothing to report to the author, who gets the buttons to edit and delete', async () => {
+    await renderScreen();
+
+    expect(await screen.findByRole('button', { name: 'Edita' })).toBeOnTheScreen();
+    expect(screen.queryByRole('button', { name: 'Denunciar' })).toBeNull();
+  });
+
+  it('offers nothing to report while it is not known who is looking (it could be the author)', async () => {
+    me = () => new Promise<Response>(() => {});
+    await renderScreen();
+
+    expect(await screen.findByRole('header', { name: myOuting.title })).toBeOnTheScreen();
+    expect(screen.queryByRole('button', { name: 'Denunciar' })).toBeNull();
+  });
+});
+
+describe('Outing detail: updated on (TG-66 #793, PR 5b)', () => {
+  afterEach(async () => {
+    await setConnection(true);
+  });
+
+  it('says offline when the data on screen was read', async () => {
+    const clock = freezeUpdatedAt();
+    await renderScreen();
+    await screen.findByRole('header', { name: myOuting.title });
+    clock.mockRestore();
+
+    await setConnection(false);
+
+    expect(screen.getByText(updatedAtText())).toBeOnTheScreen();
   });
 });

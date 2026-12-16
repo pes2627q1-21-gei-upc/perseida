@@ -58,6 +58,7 @@ export function problemToAppError(
     correlationId,
     fieldErrors,
     retryable: isRetryableStatus(status),
+    current: problem?.current,
   });
 }
 

@@ -1,14 +1,46 @@
-from pydantic import BaseModel, ConfigDict
+from enum import StrEnum
 
-# Code of the error raised when the moderator refuses a text; shared by the chat of
-# the events and the direct chat.
-CHAT_MESSAGE_REJECTED = "CHAT_MESSAGE_REJECTED"
+from app.domain.shared.errors import ConflictError
+
+# ConflictError (409): the content is not in review, or the review is of another
+# version (TG-812).
+MODERATION_REVIEW_CONFLICT = "MODERATION_REVIEW_CONFLICT"
 
 
-class ModerationResult(BaseModel):
-    """What a moderator decided about a text."""
+class Verdict(StrEnum):
+    ALLOW = "allow"
+    # Not a rejection: the content goes to human review (TG-81).
+    FLAGGED = "flagged"
 
-    model_config = ConfigDict(frozen=True)
 
-    approved: bool
-    reason: str | None = None
+class ReviewDecision(StrEnum):
+    """What a moderator decides about content in review (TG-812)."""
+
+    APPROVE = "approve"
+    REJECT = "reject"
+
+
+class ModerationStatus(StrEnum):
+    PENDING = "pending"
+    APPROVED = "approved"
+    IN_REVIEW = "in_review"
+    # Final: decided by a person after a review (TG-812).
+    REJECTED = "rejected"
+
+    def after(self, verdict: Verdict) -> ModerationStatus:
+        """Status once ``verdict`` arrives; only pending content is resolved."""
+        if self is not ModerationStatus.PENDING:
+            return self
+        if verdict is Verdict.ALLOW:
+            return ModerationStatus.APPROVED
+        return ModerationStatus.IN_REVIEW
+
+    def reviewed(self, decision: ReviewDecision) -> ModerationStatus:
+        """Status once a moderator decides; only content in review can be decided."""
+        if self is not ModerationStatus.IN_REVIEW:
+            raise ConflictError(
+                MODERATION_REVIEW_CONFLICT, "Only content in review can be reviewed"
+            )
+        if decision is ReviewDecision.APPROVE:
+            return ModerationStatus.APPROVED
+        return ModerationStatus.REJECTED

@@ -302,6 +302,25 @@ class BackupBeforeDowngradeTest(DeployBackupBase):
         self.assertRegex(done.stderr.lower(), r"c[òo]pia|backup", done.stderr)
 
 
+class E2EProductionSafetyTest(DeployBackupBase):
+    def test_tg361_export_syntax_also_rejected(self) -> None:
+        (self.work / ".env").write_text("export E2E_LOGIN_ENABLED=true\n", encoding="utf-8")
+        done = self.run_deploy(NEW_TAG)
+        self.assertNotEqual(done.returncode, 0, self.output(done))
+        self.assertEqual(self.calls(), [])
+
+    def test_tg361_enabled_e2e_login_stops_before_docker(self) -> None:
+        (self.work / ".env").write_text("E2E_LOGIN_ENABLED='true'\n", encoding="utf-8")
+        done = self.run_deploy(NEW_TAG)
+        self.assertNotEqual(done.returncode, 0, self.output(done))
+        self.assertIn("E2E_LOGIN_ENABLED", done.stderr)
+        self.assertEqual(self.calls(), [])
+
+    def test_tg361_enabled_e2e_login_in_process_environment_stops_before_docker(self) -> None:
+        done = self.run_deploy(NEW_TAG, E2E_LOGIN_ENABLED="1")
+        self.assertNotEqual(done.returncode, 0, self.output(done))
+        self.assertEqual(self.calls(), [])
+
 class NoRegressionTest(DeployBackupBase):
     def test_successful_deploy_writes_state_and_message(self) -> None:
         done = self.run_deploy(NEW_TAG)

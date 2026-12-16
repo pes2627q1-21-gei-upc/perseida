@@ -30,6 +30,11 @@ class UserRow(SQLModel, table=True):
         ),
         CheckConstraint("role IN ('user', 'moderator', 'admin')", name="role"),
         CheckConstraint("status IN ('active', 'suspended', 'banned')", name="status"),
+        CheckConstraint(
+            "suspension_reason IS NULL OR "
+            "char_length(suspension_reason) BETWEEN 1 AND 500",
+            name="suspension_reason_length",
+        ),
     )
 
     id: uuid.UUID = Field(
@@ -58,6 +63,16 @@ class UserRow(SQLModel, table=True):
     last_login_at: datetime = Field(sa_column=_timestamptz_now())
     deleted_at: datetime | None = Field(
         default=None, sa_column=Column(DateTime(timezone=True), nullable=True)
+    )
+    suspension_reason: str | None = Field(
+        default=None, sa_column=Column(Text(), nullable=True)
+    )
+    suspended_at: datetime | None = Field(
+        default=None, sa_column=Column(DateTime(timezone=True), nullable=True)
+    )
+    suspended_by: uuid.UUID | None = Field(
+        default=None,
+        sa_column=Column(Uuid(), ForeignKey("users.id", ondelete="SET NULL")),
     )
 
 

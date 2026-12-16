@@ -49,6 +49,14 @@ describe('LocationMap (mobile)', () => {
     expect(onCameraChange).toHaveBeenCalledWith(view);
   });
 
+  it('draws a persistent marker at the selected location', async () => {
+    const selectedLocation = { latitude: 41.39, longitude: 2.17 };
+    const props = { start: START, label: LABEL, onCameraChange: jest.fn(), selectedLocation };
+    await render(<LocationMap {...props} />);
+
+    expect(screen.getByLabelText(LABEL).props.source.html).toContain('L.marker([41.39,2.17]');
+  });
+
   it.each([
     'not json',
     JSON.stringify({ other: 1 }),

@@ -1,5 +1,6 @@
 import uuid
 from datetime import UTC, datetime
+from enum import StrEnum
 from typing import Self
 
 from pydantic import (
@@ -22,6 +23,8 @@ from app.domain.shared.errors import (
     NotFoundError,
     ValidationError,
 )
+from app.domain.shared.images import INVALID_IMAGE, is_chat_image_path
+from app.domain.shared.moderation import ModerationStatus, Verdict
 from app.domain.shared.text import clean_user_text, has_visible_text
 
 
@@ -125,26 +128,81 @@ class DirectConversation(BaseModel):
             )
 
 
+class DirectMessageKind(StrEnum):
+    """What a message is: one written by a user, or one the minigame posts (TG-97)."""
+
+    TEXT = "text"
+    MINIGAME_CHALLENGE = "minigame_challenge"
+    MINIGAME_RESULT = "minigame_result"
+
+
 class DirectMessage(BaseModel):
-    """A text message of a direct conversation. Messages are never edited."""
+    """A message of a direct conversation. Messages are never edited.
+
+    A minigame message (TG-97) points to its challenge; the app draws it as a card
+    and its ``text`` (written by the server) is the summary of the notification.
+    """
 
     model_config = ConfigDict(frozen=True)
 
     id: uuid.UUID
     conversation_id: uuid.UUID
     sender_id: uuid.UUID
+    # Empty when the message is only a photo (TG-949).
     text: str
+    # Path of the photo (``chat/<uuid>.jpg|png``) uploaded before the message.
+    image_path: str | None = None
     sent_at: AwareDatetime
     # Idempotency key chosen by the sender: unique per sender, so a retry of the
     # same send never stores a second message.
     client_message_id: uuid.UUID
+    # Hidden by moderation (TG-740): it stays in the thread, but its text is never
+    # shown to anyone.
+    hidden: bool = False
+    kind: DirectMessageKind = DirectMessageKind.TEXT
+    minigame_challenge_id: uuid.UUID | None = None
+    # Excluded from dumps so it reaches neither the published frames nor the
+    # inserts: the repository saves and reads it explicitly (TG-81).
+    moderation_status: ModerationStatus = Field(
+        default=ModerationStatus.PENDING, exclude=True
+    )
+
+    @model_validator(mode="after")
+    def _check_minigame_challenge(self) -> Self:
+        # A minigame message always has its challenge; a text message never has one.
+        if (self.kind is DirectMessageKind.TEXT) != (
+            self.minigame_challenge_id is None
+        ):
+            raise ValidationError(
+                VALIDATION_ERROR, "Only a minigame message points to a challenge"
+            )
+        return self
+
+    @model_validator(mode="after")
+    def _text_or_photo(self) -> Self:
+        if not self.text and self.image_path is None:
+            raise ValidationError(VALIDATION_ERROR, "Message must not be empty")
+        return self
+
+    @field_validator("image_path")
+    @classmethod
+    def _stored_photo(cls, value: str | None) -> str | None:
+        if value is not None and not is_chat_image_path(value):
+            raise ValidationError(INVALID_IMAGE, "The photo is not an uploaded one")
+        return value
+
+    def apply_verdict(self, verdict: Verdict) -> Self:
+        """Return a copy with the status resolved by ``verdict``."""
+        status = self.moderation_status.after(verdict)
+        return self.model_copy(update={"moderation_status": status})
 
     @field_validator("text")
     @classmethod
     def _clean_text(cls, value: str) -> str:
         cleaned = clean_user_text(value)
         if not has_visible_text(cleaned):
-            raise ValidationError(VALIDATION_ERROR, "Message must not be empty")
+            # Only a photo may have no text: ``_text_or_photo`` checks it.
+            return ""
         if len(cleaned) > MESSAGE_MAX_LENGTH:
             raise ValidationError(
                 VALIDATION_ERROR,
@@ -160,6 +218,9 @@ class DirectMessage(BaseModel):
         sender_id: uuid.UUID,
         text: str,
         client_message_id: uuid.UUID,
+        kind: DirectMessageKind = DirectMessageKind.TEXT,
+        minigame_challenge_id: uuid.UUID | None = None,
+        image_path: str | None = None,
     ) -> DirectMessage:
         """Build a new message; the server sets its id and ``sent_at``."""
         return cls(
@@ -167,8 +228,11 @@ class DirectMessage(BaseModel):
             conversation_id=conversation_id,
             sender_id=sender_id,
             text=text,
+            image_path=image_path,
             sent_at=datetime.now(UTC),
             client_message_id=client_message_id,
+            kind=kind,
+            minigame_challenge_id=minigame_challenge_id,
         )
 
 

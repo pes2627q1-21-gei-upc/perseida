@@ -7,19 +7,24 @@ import pytest
 
 from app.application.direct_chat.direct_chat_service import DirectChatService
 from app.application.shared.cursor import encode_cursor
+from app.application.shared.error_codes import USER_NOT_FOUND
 from app.domain.direct_chat.errors import (
     CANNOT_MESSAGE_SELF,
     CONVERSATION_NOT_FOUND,
     USER_BLOCKED,
-    USER_NOT_FOUND,
     VALIDATION_ERROR,
 )
-from app.domain.direct_chat.models import DirectConversation, DirectMessage
+from app.domain.direct_chat.models import (
+    DirectConversation,
+    DirectMessage,
+    DirectMessageKind,
+)
 from app.domain.shared.errors import (
     BusinessRuleViolation,
     NotFoundError,
     ValidationError,
 )
+from app.domain.shared.moderation import ModerationStatus
 from tests.fakes.direct_chat import DirectChatHarness
 
 ALICE = uuid.uuid7()
@@ -43,7 +48,6 @@ def service(env: DirectChatHarness) -> DirectChatService:
         env.blocks,
         env.users,
         env.chat,
-        env.chat,
         env.broadcaster,
         env.push,
     )
@@ -66,7 +70,10 @@ async def _say(
     sender: uuid.UUID,
     seconds: int,
     text: str = "hola",
+    status: ModerationStatus = ModerationStatus.APPROVED,
 ) -> DirectMessage:
+    """A stored message; approved unless told otherwise, since the other participant
+    reads only the approved ones (TG-81, #711)."""
     message = DirectMessage(
         id=uuid.uuid7(),
         conversation_id=conversation.id,
@@ -74,6 +81,7 @@ async def _say(
         text=text,
         sent_at=T0 + timedelta(seconds=seconds),
         client_message_id=uuid.uuid7(),
+        moderation_status=status,
     )
     return await env.messages.add(message)
 
@@ -105,6 +113,44 @@ async def test_tg65_list_orders_by_last_message_newest_first(
     assert overview[0].last_message_sender_id == ALICE
     assert overview[0].created_at == with_bob.created_at
     assert overview[1].other_user_id == EVE
+
+
+async def test_tg740_a_hidden_last_message_has_an_empty_preview(
+    env: DirectChatHarness, service: DirectChatService
+) -> None:
+    # The text of a message hidden by moderation never leaves the server; the app
+    # writes the notice in the language of the user.
+    conversation = await _conversation(env, ALICE, BOB)
+    await env.messages.add(
+        DirectMessage(
+            id=uuid.uuid7(),
+            conversation_id=conversation.id,
+            sender_id=BOB,
+            text="insult",
+            sent_at=T0,
+            client_message_id=uuid.uuid7(),
+            hidden=True,
+            moderation_status=ModerationStatus.APPROVED,
+        )
+    )
+
+    (overview,) = await service.list_conversations(ALICE)
+
+    assert overview.last_message_hidden is True
+    assert overview.last_message_preview == ""
+    assert overview.last_message_sender_id == BOB
+
+
+async def test_tg740_a_visible_last_message_is_not_hidden(
+    env: DirectChatHarness, service: DirectChatService
+) -> None:
+    conversation = await _conversation(env, ALICE, BOB)
+    await _say(env, conversation, BOB, 1, "hola")
+
+    (overview,) = await service.list_conversations(ALICE)
+
+    assert overview.last_message_hidden is False
+    assert overview.last_message_preview == "hola"
 
 
 async def test_tg65_list_only_returns_conversations_of_the_user(
@@ -177,6 +223,43 @@ async def test_tg65_list_own_messages_do_not_count_as_unread(
     assert his.unread_count == 2
 
 
+async def test_tg97_the_list_says_the_kind_of_the_last_message(
+    env: DirectChatHarness, service: DirectChatService
+) -> None:
+    # Review of PR #279: a minigame message is written in the language of whoever
+    # receives it, so the app writes the preview of both players from its kind.
+    conversation = await _conversation(env, ALICE, BOB)
+    challenge = DirectMessage(
+        id=uuid.uuid7(),
+        conversation_id=conversation.id,
+        sender_id=ALICE,
+        text="¡Te he retado al minijuego de astronomía!",
+        sent_at=T0,
+        client_message_id=uuid.uuid7(),
+        moderation_status=ModerationStatus.APPROVED,
+        kind=DirectMessageKind.MINIGAME_CHALLENGE,
+        minigame_challenge_id=uuid.uuid7(),
+    )
+    await env.messages.add(challenge)
+
+    (mine,) = await service.list_conversations(ALICE)
+    (his,) = await service.list_conversations(BOB)
+
+    assert mine.last_message_kind == DirectMessageKind.MINIGAME_CHALLENGE
+    assert his.last_message_kind == DirectMessageKind.MINIGAME_CHALLENGE
+
+
+async def test_tg97_a_text_last_message_has_the_text_kind(
+    env: DirectChatHarness, service: DirectChatService
+) -> None:
+    conversation = await _conversation(env, ALICE, BOB)
+    await _say(env, conversation, BOB, 1, "hola")
+
+    (overview,) = await service.list_conversations(ALICE)
+
+    assert overview.last_message_kind == DirectMessageKind.TEXT
+
+
 async def test_tg65_list_conversations_without_messages_go_by_created_at(
     env: DirectChatHarness, service: DirectChatService
 ) -> None:
@@ -188,6 +271,7 @@ async def test_tg65_list_conversations_without_messages_go_by_created_at(
     assert [o.conversation_id for o in overview] == [new.id, old.id]
     for item in overview:
         assert item.last_message_preview is None
+        assert item.last_message_kind is None
         assert item.last_message_at is None
         assert item.last_message_sender_id is None
         assert item.unread_count == 0
@@ -238,6 +322,32 @@ async def test_tg65_list_makes_one_call_per_port_whatever_the_conversations(
     assert len(overview) == count
     assert env.conversations.summaries_calls == 1
     assert env.blocks.blocked_among_calls == 1
+
+
+@pytest.mark.parametrize(
+    "status",
+    [ModerationStatus.PENDING, ModerationStatus.IN_REVIEW, ModerationStatus.APPROVED],
+)
+async def test_tg81_t6_list_tells_the_state_of_the_last_message(
+    env: DirectChatHarness, service: DirectChatService, status: ModerationStatus
+) -> None:
+    # TG-81 (#712): the sender sees whether her last message is still evaluated
+    conversation = await _conversation(env, ALICE, BOB)
+    await _say(env, conversation, ALICE, 1, "meu", status)
+
+    (overview,) = await service.list_conversations(ALICE)
+
+    assert overview.last_message_moderation_status is status
+
+
+async def test_tg81_t6_list_without_messages_has_no_last_state(
+    env: DirectChatHarness, service: DirectChatService
+) -> None:
+    await _conversation(env, ALICE, BOB)
+
+    (overview,) = await service.list_conversations(ALICE)
+
+    assert overview.last_message_moderation_status is None
 
 
 # --- get_history -------------------------------------------------------------
@@ -375,6 +485,41 @@ async def test_tg65_blocking_does_not_hide_the_history(
     his = await service.get_history(BOB, conversation.id)
 
     assert len(mine.items) == len(his.items) == len(sent)
+
+
+# --- TG-81 (#711): the other participant reads only what is approved ---------------
+
+NOT_APPROVED = [ModerationStatus.PENDING, ModerationStatus.IN_REVIEW]
+
+
+@pytest.mark.parametrize("status", NOT_APPROVED)
+async def test_tg81_t5_history_shows_the_other_only_approved_and_the_sender_all(
+    env: DirectChatHarness, service: DirectChatService, status: ModerationStatus
+) -> None:
+    conversation = await _conversation(env, ALICE, BOB)
+    approved = await _say(env, conversation, BOB, 1, "aprovat")
+    waiting = await _say(env, conversation, BOB, 2, "esperant", status)
+    mine = await _say(env, conversation, ALICE, 3, "meu", status)
+
+    for_alice = await service.get_history(ALICE, conversation.id)
+    for_bob = await service.get_history(BOB, conversation.id)
+
+    assert [m.id for m in for_alice.items] == [mine.id, approved.id]
+    assert [m.id for m in for_bob.items] == [waiting.id, approved.id]
+
+
+async def test_tg81_t5_a_message_hidden_from_the_reader_takes_no_place_in_the_page(
+    env: DirectChatHarness, service: DirectChatService
+) -> None:
+    conversation = await _conversation(env, ALICE, BOB)
+    oldest = await _say(env, conversation, BOB, 1)
+    await _say(env, conversation, BOB, 2, status=ModerationStatus.PENDING)
+    newest = await _say(env, conversation, BOB, 3)
+
+    page = await service.get_history(ALICE, conversation.id, limit=2)
+
+    assert [m.id for m in page.items] == [newest.id, oldest.id]
+    assert page.next_cursor is None
 
 
 # --- mark_read ---------------------------------------------------------------

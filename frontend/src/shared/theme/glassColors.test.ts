@@ -84,4 +84,33 @@ describe('glass colours', () => {
     expect(r).toBeGreaterThanOrEqual(g);
     expect(r).toBeGreaterThanOrEqual(b);
   });
+
+  // TG-868: the panel that invites to create is tinted, to stand out from the cards, without going
+  // under the opacity of the glass of its theme.
+  it.each(['dia', 'posta', 'nit', 'vermell'] as const)(
+    '%s: the action glass is a tint of its own, as opaque as the glass and readable',
+    (name) => {
+      const { surface, text, sky, lake } = colors[name];
+      const floor = { dia: 0.75, posta: 0.6, nit: 0.8, vermell: 0.8 }[name];
+      const backgrounds = [sky.top, sky.low, lake.glow];
+      if (name === 'nit') backgrounds.push('#FFFFFF');
+
+      expect(surface.glassAction).not.toBe(surface.glass);
+      expect(rgba(surface.glassAction).alpha).toBeGreaterThanOrEqual(floor);
+      backgrounds.forEach((background) => {
+        const seen = throughGlass(surface.glassAction, background);
+        expect(contrast(hex(text.primary), seen)).toBeGreaterThanOrEqual(4.5);
+      });
+    },
+  );
+
+  // TG-868: «delete» is written in the danger colour, on the solid glass of the bar of actions.
+  it.each(['dia', 'posta', 'nit', 'vermell'] as const)(
+    '%s: the danger colour reads at 4.5:1 on the solid glass',
+    (name) => {
+      const { surface, state } = colors[name];
+
+      expect(contrast(hex(state.danger), hex(surface.glassSolid))).toBeGreaterThanOrEqual(4.5);
+    },
+  );
 });

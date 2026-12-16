@@ -3,12 +3,15 @@ import { act, renderHook, waitFor } from '@testing-library/react-native';
 import type { ReactNode } from 'react';
 
 import { jsonResponse, problemResponse } from '../../../../__mocks__/apod';
-import { myOuting, otherOuting } from '../../../../__mocks__/outings';
+import { myOuting, otherOuting, outingPage } from '../../../../__mocks__/outings';
 import { saveTokens } from '../../auth/tokenStorage';
+import { chatKeys } from '../../chat/hooks/useChat';
 import {
   outingKeys,
   useCreateOuting,
   useDeleteOuting,
+  useJoinOuting,
+  useLeaveOuting,
   useOuting,
   useOutings,
   useUpdateOuting,
@@ -62,12 +65,42 @@ describe('outingKeys', () => {
 
 describe('useOutings', () => {
   it('loads the outings of the filter', async () => {
-    mockFetch(() => jsonResponse([myOuting, otherOuting]));
+    mockFetch(() => jsonResponse(outingPage([myOuting, otherOuting])));
 
     const { result } = await renderHook(() => useOutings({ mine: true }), { wrapper });
 
     await waitFor(() => expect(result.current.isSuccess).toBe(true));
-    expect(result.current.data).toEqual([myOuting, otherOuting]);
+    expect(result.current.data?.pages).toEqual([outingPage([myOuting, otherOuting])]);
+    expect(result.current.hasNextPage).toBe(false);
+  });
+
+  it('asks for the next page with the cursor of the last one (TG-644)', async () => {
+    const spy = mockFetch(() => jsonResponse(outingPage([myOuting], 'c1')));
+    const { result } = await renderHook(() => useOutings({ mine: true }), { wrapper });
+    await waitFor(() => expect(result.current.hasNextPage).toBe(true));
+    spy.mockImplementation(async () => jsonResponse(outingPage([otherOuting])));
+
+    await act(async () => {
+      await result.current.fetchNextPage();
+    });
+
+    await waitFor(() => expect(result.current.data?.pages).toHaveLength(2));
+    expect(result.current.data?.pages.flatMap((page) => page.outings)).toEqual([
+      myOuting,
+      otherOuting,
+    ]);
+    const second = spy.mock.calls[1][0] as Request;
+    expect(new URL(second.url).searchParams.get('cursor')).toBe('c1');
+    expect(new URL(second.url).searchParams.get('mine')).toBe('true');
+  });
+
+  it('has no next page when the last one comes with a null cursor (TG-644)', async () => {
+    mockFetch(() => jsonResponse(outingPage([myOuting], null)));
+
+    const { result } = await renderHook(() => useOutings({}), { wrapper });
+
+    await waitFor(() => expect(result.current.isSuccess).toBe(true));
+    expect(result.current.hasNextPage).toBe(false);
   });
 
   it('exposes the AppError of a failure and does not retry a final one', async () => {
@@ -76,7 +109,7 @@ describe('useOutings', () => {
     const { result } = await renderHook(() => useOutings({}), { wrapper });
 
     await waitFor(() => expect(result.current.isError).toBe(true));
-    expect(result.current.error).toMatchObject({ code: 'OUTING_NOT_FOUND' });
+    await waitFor(() => expect(result.current.error).toMatchObject({ code: 'OUTING_NOT_FOUND' }));
     expect(spy).toHaveBeenCalledTimes(1);
   });
 
@@ -98,6 +131,15 @@ describe('useOuting', () => {
 
     await waitFor(() => expect(result.current.isSuccess).toBe(true));
     expect(result.current.data).toEqual(myOuting);
+  });
+
+  it('does not ask for anything while it is disabled (TG-668)', async () => {
+    const spy = mockFetch(() => jsonResponse(myOuting));
+
+    const { result } = await renderHook(() => useOuting(myOuting.id, false), { wrapper });
+
+    expect(result.current.fetchStatus).toBe('idle');
+    expect(spy).not.toHaveBeenCalled();
   });
 });
 
@@ -153,5 +195,82 @@ describe('mutations refresh the outings', () => {
     });
 
     expect(client.getQueryState(listKey)?.isInvalidated).toBe(false);
+  });
+});
+
+describe('taking part in an outing (TG-668)', () => {
+  const detailKey = outingKeys.detail(myOuting.id);
+  const roomKey = chatKeys.room(myOuting.id);
+  const messagesKey = chatKeys.messages(myOuting.id);
+
+  beforeEach(() => {
+    client.setQueryData(outingKeys.list({}), [myOuting]);
+    client.setQueryData(detailKey, myOuting);
+    client.setQueryData(chatKeys.rooms, []);
+    client.setQueryData(roomKey, { id: 'room' });
+    client.setQueryData(messagesKey, { pages: [], pageParams: [] });
+  });
+
+  it('keeps the room of the chat under a key of its own', () => {
+    expect(chatKeys.room('a')).toEqual(['chat', 'room', 'a']);
+  });
+
+  it('joining sends the PUT, refreshes the outings and the list of chat rooms', async () => {
+    const spy = mockFetch(() => new Response(null, { status: 201 }));
+    const { result } = await renderHook(() => useJoinOuting(myOuting.id), { wrapper });
+
+    await act(async () => {
+      await result.current.mutateAsync();
+    });
+
+    const request = spy.mock.calls[0][0] as Request;
+    expect(request.method).toBe('PUT');
+    expect(new URL(request.url).pathname).toBe(`/api/outings/${myOuting.id}/participation`);
+    expect(client.getQueryState(detailKey)?.isInvalidated).toBe(true);
+    expect(client.getQueryState(outingKeys.list({}))?.isInvalidated).toBe(true);
+    expect(client.getQueryState(chatKeys.rooms)?.isInvalidated).toBe(true);
+  });
+
+  it('leaving sends the DELETE, refreshes the outings and forgets the room of its chat', async () => {
+    const spy = mockFetch(() => new Response(null, { status: 204 }));
+    const { result } = await renderHook(() => useLeaveOuting(myOuting.id), { wrapper });
+
+    await act(async () => {
+      await result.current.mutateAsync();
+    });
+
+    const request = spy.mock.calls[0][0] as Request;
+    expect(request.method).toBe('DELETE');
+    expect(new URL(request.url).pathname).toBe(`/api/outings/${myOuting.id}/participation`);
+    expect(client.getQueryState(detailKey)?.isInvalidated).toBe(true);
+    expect(client.getQueryState(chatKeys.rooms)?.isInvalidated).toBe(true);
+    expect(client.getQueryData(roomKey)).toBeUndefined();
+    expect(client.getQueryData(messagesKey)).toBeUndefined();
+  });
+
+  it('a failed join leaves everything as it was', async () => {
+    mockFetch(() => problemResponse(404, 'OUTING_NOT_FOUND'));
+    const { result } = await renderHook(() => useJoinOuting(myOuting.id), { wrapper });
+
+    await act(async () => {
+      await result.current.mutateAsync().catch(() => undefined);
+    });
+
+    await waitFor(() => expect(result.current.error).toMatchObject({ code: 'OUTING_NOT_FOUND' }));
+    expect(client.getQueryState(detailKey)?.isInvalidated).toBe(false);
+  });
+
+  it('a failed leave keeps the room of the chat', async () => {
+    mockFetch(() => problemResponse(409, 'OUTING_AUTHOR_CANNOT_LEAVE'));
+    const { result } = await renderHook(() => useLeaveOuting(myOuting.id), { wrapper });
+
+    await act(async () => {
+      await result.current.mutateAsync().catch(() => undefined);
+    });
+
+    await waitFor(() =>
+      expect(result.current.error).toMatchObject({ code: 'OUTING_AUTHOR_CANNOT_LEAVE' }),
+    );
+    expect(client.getQueryData(roomKey)).toEqual({ id: 'room' });
   });
 });

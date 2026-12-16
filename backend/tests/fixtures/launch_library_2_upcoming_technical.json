@@ -1,0 +1,111 @@
+{
+  "count": 467,
+  "next": "https://ll.thespacedevs.com/2.3.0/launches/upcoming/?limit=2&mode=normal&offset=2",
+  "previous": null,
+  "results": [
+    {
+      "id": "e2523821-9760-4cb4-ad1f-7ce2e30419bd",
+      "url": "https://ll.thespacedevs.com/2.3.0/launches/e2523821-9760-4cb4-ad1f-7ce2e30419bd/",
+      "name": "Kuaizhou 11 | DEAR-6 & DEAR-11",
+      "net": "2026-12-02T11:56:00Z",
+      "window_start": "2026-12-02T11:48:00Z",
+      "window_end": "2026-12-02T12:33:00Z",
+      "status": {
+        "id": 3,
+        "name": "Launch Successful",
+        "abbrev": "Success"
+      },
+      "launch_service_provider": {
+        "id": 194,
+        "name": "ExPace",
+        "abbrev": "EP"
+      },
+      "rocket": {
+        "id": 9297,
+        "configuration": {
+          "id": 194,
+          "name": "Kuaizhou 11",
+          "families": [
+            {
+              "id": 100,
+              "name": "Kuaizhou"
+            }
+          ],
+          "full_name": "Kuaizhou 11",
+          "variant": "11"
+        }
+      },
+      "mission": {
+        "id": 7896,
+        "name": "DEAR-6 & DEAR-11",
+        "type": "Technology",
+        "description": "2 commercial experiments hoisting spacecraft developed and operated by Chinese company AZSPACE. DEAR-11 carries an additional experiment return capsule for returning payload back to Earth.",
+        "orbit": {
+          "id": 8,
+          "name": "Low Earth Orbit",
+          "abbrev": "LEO"
+        }
+      },
+      "pad": {
+        "id": 21,
+        "name": "Launch Area 95A",
+        "latitude": 40.969117,
+        "longitude": 100.343333
+      }
+    },
+    {
+      "id": "8bf5f61e-a7e1-41e6-aede-7b87e4beebab",
+      "url": "https://ll.thespacedevs.com/2.3.0/launches/8bf5f61e-a7e1-41e6-aede-7b87e4beebab/",
+      "name": "Falcon 9 Block 5 | CHORUS",
+      "net": "2026-12-04T12:55:00Z",
+      "window_start": "2026-12-04T12:55:00Z",
+      "window_end": "2026-12-04T13:24:00Z",
+      "status": {
+        "id": 1,
+        "name": "Go for Launch",
+        "abbrev": "Go"
+      },
+      "launch_service_provider": {
+        "id": 121,
+        "name": "SpaceX",
+        "abbrev": "SpX"
+      },
+      "rocket": {
+        "id": 8100,
+        "configuration": {
+          "id": 164,
+          "name": "Falcon 9",
+          "families": [
+            {
+              "id": 1,
+              "name": "Falcon"
+            },
+            {
+              "id": 176,
+              "name": "Falcon 9"
+            }
+          ],
+          "full_name": "Falcon 9 Block 5",
+          "variant": "Block 5"
+        }
+      },
+      "mission": {
+        "id": 6657,
+        "name": "CHORUS",
+        "type": "Earth Science",
+        "description": "CHORUS is MDA's next generation Earth observation constellation, consisting of 2 radar satellites (C-band SAR and X-band SAR), in a 53.5 degree 600 km altitude LEO, with the X-band trailing the C-band by 60 minutes. A collaborative multi-sensor constellation, CHORUS will bring together diverse and unique imagery and data sources and provide a new level of near real-time insight and innovative Earth observation services. Operating in a unique mid-inclination orbit, CHORUS will be able to image day or night, regardless of weather conditions, with daily access of up to 95% of the coverage area. From an industry-leading 700km-wide imaging swath down to sub-metre high resolution, CHORUS will provide the most extensive and unrivaled Earth observation radar imaging capacity available on the market in a single mission.\r\n\r\nAlso on board this mission are 2 satellites from ICEYE and PECCY.",
+        "orbit": {
+          "id": 8,
+          "name": "Low Earth Orbit",
+          "abbrev": "LEO"
+        }
+      },
+      "pad": {
+        "id": 80,
+        "name": "Space Launch Complex 40",
+        "latitude": 28.56194122,
+        "longitude": -80.57735736
+      }
+    }
+  ]
+}

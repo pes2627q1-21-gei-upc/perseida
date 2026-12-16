@@ -9,7 +9,6 @@ from app.application.realtime.errors import error_frame
 NEW_CODES = {
     "CHAT_MESSAGE_EMPTY": (422, "Unprocessable Entity"),
     "CHAT_MESSAGE_TOO_LONG": (422, "Unprocessable Entity"),
-    "CHAT_MESSAGE_REJECTED": (422, "Unprocessable Entity"),
     "DATABASE_UNAVAILABLE": (503, "Service Unavailable"),
     "EVENT_NOT_FOUND": (404, "Not Found"),
     "CHAT_ROOM_NOT_FOUND": (404, "Not Found"),
@@ -49,3 +48,9 @@ def test_the_new_codes_have_a_status_and_a_title(
 )
 def test_a_code_is_known_when_it_has_a_status(code: str, known: bool) -> None:
     assert errors.is_known(code) is known
+
+
+def test_tg81_the_rejected_message_code_is_gone() -> None:
+    # TG-81 (#709): ja no es rebutja cap missatge en enviar-lo; el contingut queda
+    # pending i el modera el worker de la cua, aixi que el codi desapareix.
+    assert errors.is_known("CHAT_MESSAGE_REJECTED") is False

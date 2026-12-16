@@ -4,39 +4,41 @@ import {
   type UseQueryResult,
   useQueryClient,
 } from '@tanstack/react-query';
-import * as Crypto from 'expo-crypto';
 import * as Haptics from 'expo-haptics';
 import { useRouter } from 'expo-router';
-import { useCallback, useMemo, useRef, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 
-import { type AppError, NETWORK_ERROR_CODE } from '../../../shared/errors';
+import type { AppError } from '../../../shared/errors';
+import { subscribe as subscribeToOutbox } from '../../../shared/offline/outbox';
 import type { SocketStatus } from '../../../shared/realtime';
-import type { CurrentUser } from '../../auth/api/getCurrentUser';
 import { isAccountBlocked } from '../../auth/accountBlocked';
 import { useCurrentUser } from '../../auth/hooks/useCurrentUser';
 import { clearSession } from '../../auth/session';
 import type { ChatMessage, ChatRoom } from '../api/chat';
-import { addMessage, type ChatHistoryData, flattenMessages } from '../chatCache';
-import { buildChatItems, type OutgoingMessage, type SendFailure } from '../chatItems';
+import {
+  addMessage,
+  type ChatHistoryData,
+  flattenMessages,
+  withModerationStatus,
+  withVerdicts,
+} from '../chatCache';
+import { buildChatItems, type ChatListItem } from '../chatItems';
 import { eventKeys } from '../../events/hooks/useEvents';
+import { outingKeys } from '../../outings/hooks/useOutings';
+import {
+  isModerationStatus,
+  type ModerationStatus,
+  type ModerationStatusUpdate,
+} from '../../../shared/moderation/moderationStatus';
+import { textOf, UNKNOWN_FAILURE } from '../queuedMessages';
 import { chatKeys } from './useChat';
 import type { ChatSocketHandlers, SentChatMessage } from './useChatSocket';
+import { useQueuedMessages } from './useQueuedMessages';
 
 /** Refused to join the live room or to write in it: the same as being taken out of it. */
 const FORBIDDEN = 'FORBIDDEN';
 /** The server does not count this connection in the room: it has to join it again. */
 const NOT_SUBSCRIBED = 'NOT_SUBSCRIBED';
-
-/**
- * Whether a send that did not go through was stored. A refusal (4xx) or a message that never
- * left (NETWORK_ERROR) was not: it `failed`. Anything else (no answer, SEND_UNCERTAIN, or a 5xx
- * such as PUBSUB_UNAVAILABLE after storing it) may have been: it is `uncertain`, and its retry
- * with the same `clientMessageId` does not duplicate it.
- */
-function outcomeOf(error: AppError): 'failed' | 'uncertain' {
-  if (error.code === NETWORK_ERROR_CODE) return 'failed';
-  return error.status !== undefined && error.status < 500 ? 'failed' : 'uncertain';
-}
 
 /**
  * Haptics are a bonus: missing on the web and on some devices, where they reject or throw. They
@@ -53,20 +55,15 @@ async function haptic(play: () => Promise<void>) {
 /** What the core needs from the live channel of a conversation, whatever carries it. */
 export interface LiveTransport {
   status: SocketStatus;
-  /**
-   * Sends a message and resolves with the server's ack; it only rejects with an `AppError`. A
-   * retry passes the SAME `clientMessageId`, so the server does not store it twice.
-   */
-  sendMessage: (text: string, clientMessageId: string) => Promise<SentChatMessage>;
   reconnect: () => void;
 }
 
 /**
  * The live channel of a conversation: a hook that listens (calling `handlers` for what arrives)
- * and returns how to send. A new `joinAttempt` leaves and joins again. `target` is whatever the
- * transport listens to (`chat:event:<id>` for an event's room; the conversation id for a private
- * channel). It must be a stable function (a module-level hook), because the core calls it on every
- * render.
+ * and returns how to reconnect. A new `joinAttempt` leaves and joins again. `target` is whatever
+ * the transport listens to (`chat:<kind>:<id>` for the room of an event or an outing; the conversation
+ * id for a private channel). It must be a stable function (a module-level hook), because the core
+ * calls it on every render.
  */
 export type UseLiveTransport = (
   handlers: ChatSocketHandlers,
@@ -91,18 +88,29 @@ export interface LiveConversationSource {
   historyKey: QueryKey;
   /** The live channel: `useChatSocket` for an event's room, a private channel for a direct chat. */
   useTransport: UseLiveTransport;
-  /** What `useTransport` listens to (e.g. `chat:event:<id>`, a conversation id). */
+  /** What `useTransport` listens to (e.g. `chat:<kind>:<id>`, a conversation id). */
   transportTarget: string;
+  /**
+   * The kind of outbox operation a message of this conversation is (TG-792): `chat.message` for a
+   * room, `dm.message` for a direct conversation. Its executor sends it.
+   */
+  outboxKind: string;
+  /**
+   * The outing this room hangs from, if it is one (TG-668): being taken out means she is no
+   * longer in it, so its room and history are forgotten and the outings are read again.
+   */
+  outingId?: string;
 }
 
 /**
  * A conversation, live (TG-469, TG-65): its history, the live room and what the person sends. A
- * message is pending until the server confirms it; a refused one stays `failed` with its reason,
- * and one that may have been stored stays `uncertain`. Both are retried with the same
- * `clientMessageId`, so the server does not store them twice; a failed one can also be
- * discarded. Sending never rejects: the bubble is where the outcome lives. It waits to know who
- * is signed in, so a message of mine is always mine. Where the data comes from is up to the
- * consumer (an event's room, a direct conversation).
+ * message goes through the outbox (TG-792): it is a bubble that is `sending` until the server
+ * confirms it, and a refused one stays `failed` with its reason. A message that did not go out
+ * (no connection, a lost answer, a rate limit) is sent again by the outbox with the same
+ * `clientMessageId`, so the server does not store it twice. A failed one can be retried or
+ * discarded. Sending never rejects: the bubble is where the outcome lives. It waits to know who is
+ * signed in, so a message of mine is always mine. Where the data comes from is up to the consumer
+ * (an event's room, a direct conversation).
  */
 export function useLiveConversation({
   room,
@@ -110,18 +118,19 @@ export function useLiveConversation({
   historyKey,
   useTransport,
   transportTarget,
+  outboxKind,
+  outingId,
 }: LiveConversationSource) {
   const queryClient = useQueryClient();
   const router = useRouter();
   const currentUser = useCurrentUser();
   const me = currentUser.data;
-  const [pending, setPending] = useState<OutgoingMessage[]>([]);
   // Joining the live room was refused: without it nothing arrives, so the room shows the error.
   const [socketError, setSocketError] = useState<AppError | null>(null);
   const [revoked, setRevoked] = useState(false);
   // Each new attempt leaves the live room and joins it again (useChatSocket).
   const [joinAttempt, setJoinAttempt] = useState(0);
-  // A NOT_SUBSCRIBED send joins again by itself once, until a message goes through.
+  // A NOT_SUBSCRIBED failure joins again by itself once, until a message goes through.
   const rejoinedBySend = useRef(false);
   // Several bubbles can be refused for the same blocked account: the session ends only once.
   const endingSession = useRef(false);
@@ -152,24 +161,68 @@ export function useLiveConversation({
   // by id and keeps the order), so no render lacks a message that already arrived and its key
   // does not change: it is not shown as new a second time.
   const [arrived, setArrived] = useState<ChatMessage[]>([]);
+  // The last verdict that arrived for each message (TG-81): a read of the history from before the
+  // verdict may answer after it and take it back (withVerdicts). It is kept as long as the
+  // conversation is open: the direct chat also reads it outside the query (to mark it as read),
+  // and there is no way to know that no old answer is on its way.
+  const [verdicts, setVerdicts] = useState<ReadonlyMap<string, ModerationStatus>>(() => new Map());
+  const remember = useCallback((id: string, status: ModerationStatus) => {
+    if (status === 'pending') return;
+    setVerdicts((current) =>
+      current.get(id) === status ? current : new Map(current).set(id, status),
+    );
+  }, []);
+  // The socket is not typed (TG-81): a copy with a status the client does not know changes no
+  // message that is already here and does not go into the history, where it would replace the copy
+  // kept live once pruned. A new one is shown as approved, the only status that is broadcast.
   const addLive = useCallback(
     (message: ChatMessage) => {
-      queryClient.setQueryData<ChatHistoryData>(historyKey, (cached) =>
-        addMessage(cached, message),
-      );
+      const known = isModerationStatus(message.moderation_status);
+      if (known) {
+        queryClient.setQueryData<ChatHistoryData>(historyKey, (cached) =>
+          addMessage(cached, message),
+        );
+        remember(message.id, message.moderation_status);
+      }
+      setArrived((current) => {
+        if (!current.some((kept) => kept.id === message.id)) {
+          return [...current, known ? message : { ...message, moderation_status: 'approved' }];
+        }
+        return known
+          ? withModerationStatus(current, message.id, message.moderation_status)
+          : current;
+      });
+    },
+    [historyKey, queryClient, remember],
+  );
+  // The verdict on a message of this conversation that is already here (TG-81); a post, or a
+  // message it does not have, changes nothing.
+  const onModerationStatus = useCallback(
+    (update: ModerationStatusUpdate) => {
+      if (update.content_type === 'post') return;
+      remember(update.content_id, update.moderation_status);
+      queryClient.setQueryData<ChatHistoryData>(historyKey, (cached) => {
+        const known = flattenMessages(cached).find((message) => message.id === update.content_id);
+        return known
+          ? addMessage(cached, { ...known, moderation_status: update.moderation_status })
+          : cached;
+      });
       setArrived((current) =>
-        current.some((kept) => kept.id === message.id) ? current : [...current, message],
+        withModerationStatus(current, update.content_id, update.moderation_status),
       );
     },
-    [historyKey, queryClient],
+    [historyKey, queryClient, remember],
   );
   const merged = useMemo(
     () =>
-      arrived.reduce<ChatHistoryData | undefined>(
-        (data, message) => addMessage(data, message),
-        history.data,
+      withVerdicts(
+        arrived.reduce<ChatHistoryData | undefined>(
+          (data, message) => addMessage(data, message),
+          history.data,
+        ),
+        verdicts,
       ),
-    [arrived, history.data],
+    [arrived, history.data, verdicts],
   );
   // What the history already has leaves what is kept, with nothing to see. Not while a request is
   // on its way: it may be one that read the history before the message. It is done while
@@ -193,7 +246,12 @@ export function useLiveConversation({
     setRevoked(true);
     void queryClient.invalidateQueries({ queryKey: chatKeys.rooms });
     void queryClient.invalidateQueries({ queryKey: eventKeys.subscriptions() });
-  }, [queryClient]);
+    if (outingId) {
+      queryClient.removeQueries({ queryKey: chatKeys.room(outingId) });
+      queryClient.removeQueries({ queryKey: chatKeys.messages(outingId) });
+      void queryClient.invalidateQueries({ queryKey: outingKeys.all });
+    }
+  }, [outingId, queryClient]);
 
   const socket = useTransport(
     {
@@ -204,117 +262,76 @@ export function useLiveConversation({
         else setSocketError(error);
       },
       onJoined,
+      onModerationStatus,
     },
     joinAttempt,
     transportTarget,
   );
 
   const roomId = room?.data?.id ?? transportTarget;
-  const { sendMessage } = socket;
 
-  /** The new state of a bubble: its status and, when it failed, why. */
-  const mark = useCallback(
-    (clientMessageId: string, status: OutgoingMessage['status'], error?: SendFailure) => {
-      setPending((current) =>
-        current.map((outgoing) =>
-          outgoing.clientMessageId === clientMessageId
-            ? { clientMessageId, text: outgoing.text, status, ...(error && { error }) }
-            : outgoing,
-        ),
-      );
-    },
-    [],
-  );
+  // The messages that wait in the outbox are bubbles of their own (TG-792): see useQueuedMessages.
+  const { pending, send, retry, discard } = useQueuedMessages(transportTarget, outboxKind, me);
 
+  /** A refused message, or one whose attempts ran out: what the core does about its reason. */
   const refused = useCallback(
-    (clientMessageId: string, error: AppError) => {
-      if (outcomeOf(error) === 'uncertain') {
-        // It may be stored: the bubble says so and offers the retry; nothing is lost.
-        mark(clientMessageId, 'uncertain');
-        return;
-      }
+    (code: string) => {
       void haptic(() => Haptics.notificationAsync(Haptics.NotificationFeedbackType.Error));
-      if (error.code === NOT_SUBSCRIBED) {
+      if (code === NOT_SUBSCRIBED) {
         // Retrying works once the room is joined again: join it now, once.
-        mark(clientMessageId, 'failed', { code: error.code, retryable: true });
         if (!rejoinedBySend.current) {
           rejoinedBySend.current = true;
           rejoin();
         }
         return;
       }
-      mark(clientMessageId, 'failed', { code: error.code, retryable: error.retryable });
-      if (error.code === FORBIDDEN) takeOut();
-      if (isAccountBlocked(error.code) && !endingSession.current) {
+      if (code === FORBIDDEN) takeOut();
+      if (isAccountBlocked(code) && !endingSession.current) {
         // The account was suspended or deleted: end the session, then tell why at /login,
         // even if wiping the session fails.
         endingSession.current = true;
         void clearSession(queryClient)
           .catch(() => undefined)
-          .finally(() => router.replace({ pathname: '/login', params: { notice: error.code } }));
+          .finally(() => router.replace({ pathname: '/login', params: { notice: code } }));
       }
     },
-    [mark, queryClient, rejoin, router, takeOut],
+    [queryClient, rejoin, router, takeOut],
   );
 
-  const deliver = useCallback(
-    async (author: CurrentUser, text: string, clientMessageId: string) => {
-      let ack: SentChatMessage;
-      try {
-        ack = await sendMessage(text, clientMessageId);
-      } catch (caught) {
-        // The socket client only rejects with an AppError (socketClient.send).
-        refused(clientMessageId, caught as AppError);
+  // The outbox tells this conversation what it sent and what it gave up on (TG-792): an entry of
+  // another conversation or another kind is not ours. A sent message of this conversation is
+  // shown too, even when another drain (the sync of the app) sent it.
+  useEffect(() => {
+    if (!me) return;
+    return subscribeToOutbox((event) => {
+      if (event.type !== 'sent' && event.type !== 'failed') return;
+      const { entry } = event;
+      if (
+        entry.userId !== me.id ||
+        entry.resourceKey !== transportTarget ||
+        entry.kind !== outboxKind
+      )
+        return;
+      if (event.type === 'failed') {
+        refused(entry.errorCode ?? UNKNOWN_FAILURE);
         return;
       }
+      const ack = event.ack as SentChatMessage;
       rejoinedBySend.current = false;
-      const message: ChatMessage = {
+      addLive({
         id: ack.id,
         room_id: roomId,
-        author: { id: author.id, name: author.display_name },
-        text,
+        author: { id: me.id, name: me.display_name },
+        text: textOf(entry),
+        ...(ack.image_url && { image_url: ack.image_url }),
         sent_at: ack.sent_at,
-      };
-      addLive(message);
-      setPending((current) =>
-        current.filter((outgoing) => outgoing.clientMessageId !== clientMessageId),
-      );
+        hidden: false,
+        // Pending when new; a retry of a stored one says where it is (TG-81).
+        moderation_status: ack.moderation_status,
+      });
       void haptic(() => Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light));
-    },
-    [addLive, refused, roomId, sendMessage],
-  );
-
-  /**
-   * Sends a message. Resolves as soon as its bubble takes it, so the composer clears; the
-   * outcome lives in the bubble. Nothing is sent before knowing who is signed in.
-   */
-  const send = useCallback(
-    async (text: string) => {
-      if (!me) return;
-      const clientMessageId = Crypto.randomUUID();
-      setPending((current) => [{ clientMessageId, text, status: 'sending' }, ...current]);
-      void deliver(me, text, clientMessageId);
-    },
-    [deliver, me],
-  );
-
-  /** Sends a failed or uncertain message again, with its own `clientMessageId`. */
-  const retry = useCallback(
-    async (clientMessageId: string) => {
-      const outgoing = pending.find((candidate) => candidate.clientMessageId === clientMessageId);
-      if (!outgoing || !me) return;
-      mark(clientMessageId, 'sending');
-      await deliver(me, outgoing.text, clientMessageId);
-    },
-    [deliver, mark, me, pending],
-  );
-
-  /** Drops a refused message from the room. */
-  const discard = useCallback((clientMessageId: string) => {
-    setPending((current) =>
-      current.filter((outgoing) => outgoing.clientMessageId !== clientMessageId),
-    );
-  }, []);
+    });
+  }, [addLive, me, outboxKind, refused, roomId, transportTarget]);
 
   /** Asks again for what failed: who is signed in, the room, the history and the live room. */
   const reload = useCallback(() => {
@@ -333,7 +350,7 @@ export function useLiveConversation({
   }, [fetchNextPage, hasNextPage, isFetchingNextPage]);
 
   const myUserId = me?.id ?? '';
-  const items = useMemo(
+  const items: ChatListItem[] = useMemo(
     () => buildChatItems({ messages: flattenMessages(merged), myUserId, pending }),
     [merged, myUserId, pending],
   );
@@ -356,6 +373,7 @@ export function useLiveConversation({
     send,
     retry,
     discard,
+    dataUpdatedAt: history.dataUpdatedAt,
     hasMore: hasNextPage,
     isFetchingMore: isFetchingNextPage,
     loadOlder,

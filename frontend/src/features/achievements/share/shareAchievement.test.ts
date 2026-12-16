@@ -11,6 +11,18 @@ afterEach(async () => {
 });
 
 describe('shareAchievement (TG-59 #579)', () => {
+  it('TG-862 on the web the share resolves without a result: it is shared and it counts', async () => {
+    // react-native-web returns navigator.share(), which resolves undefined.
+    jest
+      .spyOn(Share, 'share')
+      .mockResolvedValue(undefined as unknown as Awaited<ReturnType<typeof Share.share>>);
+    const record = jest.fn(async () => undefined);
+
+    await expect(shareAchievement('Lluna plena', i18n.t, record)).resolves.toBeUndefined();
+
+    expect(record).toHaveBeenCalledTimes(1);
+  });
+
   it.each([
     ['ca', 'He desbloquejat "7 dies de ratxa" a Perseida!'],
     ['es', '¡He desbloqueado "7 dies de ratxa" en Perseida!'],
@@ -66,5 +78,90 @@ describe('shareAchievement (TG-59 #579)', () => {
     });
     // The text of the system error is technical: it never reaches the user.
     expect((failure as AppError).message).toBe('SHARE_FAILED');
+  });
+
+  it('TG-862 tells the server once the fita is shared, so it counts for the sharing fites', async () => {
+    jest
+      .spyOn(Share, 'share')
+      .mockResolvedValue({ action: Share.sharedAction, activityType: undefined });
+    const record = jest.fn(async () => undefined);
+
+    await shareAchievement('Lluna plena', i18n.t, record);
+
+    expect(record).toHaveBeenCalledTimes(1);
+  });
+
+  it('TG-862 tells nothing when the menu is closed without sending', async () => {
+    jest
+      .spyOn(Share, 'share')
+      .mockResolvedValue({ action: Share.dismissedAction, activityType: undefined });
+    const record = jest.fn(async () => undefined);
+
+    await shareAchievement('Lluna plena', i18n.t, record);
+
+    expect(record).not.toHaveBeenCalled();
+  });
+
+  it('TG-862 a failure telling the server is not a failure to share', async () => {
+    jest
+      .spyOn(Share, 'share')
+      .mockResolvedValue({ action: Share.sharedAction, activityType: undefined });
+
+    await expect(
+      shareAchievement('Lluna plena', i18n.t, async () => {
+        throw new Error('offline');
+      }),
+    ).resolves.toBeUndefined();
+  });
+  describe('TG-930 the browser without a share menu (navigator.share)', () => {
+    const notSupported = () =>
+      jest
+        .spyOn(Share, 'share')
+        .mockRejectedValue(new Error('Share is not supported in this browser'));
+    const withClipboard = (writeText: jest.Mock) =>
+      Object.defineProperty(globalThis.navigator, 'clipboard', {
+        value: { writeText },
+        configurable: true,
+      });
+    afterEach(() => {
+      Reflect.deleteProperty(globalThis.navigator, 'clipboard');
+    });
+
+    it('copies the text to the clipboard and says it was copied', async () => {
+      notSupported();
+      const writeText = jest.fn(async () => undefined);
+      withClipboard(writeText);
+
+      await expect(shareAchievement('Lluna plena', i18n.t)).resolves.toBe('copied');
+
+      expect(writeText).toHaveBeenCalledWith('He desbloquejat "Lluna plena" a Perseida!');
+    });
+
+    it('does not count a copy as a share', async () => {
+      notSupported();
+      withClipboard(jest.fn(async () => undefined));
+      const record = jest.fn(async () => undefined);
+
+      await shareAchievement('Lluna plena', i18n.t, record);
+
+      expect(record).not.toHaveBeenCalled();
+    });
+
+    it('is still SHARE_FAILED when there is no clipboard either', async () => {
+      notSupported();
+
+      await expect(shareAchievement('Lluna plena', i18n.t)).rejects.toMatchObject({
+        code: 'SHARE_FAILED',
+      });
+    });
+
+    it('is SHARE_FAILED when the clipboard refuses the text', async () => {
+      notSupported();
+      withClipboard(jest.fn(async () => Promise.reject(new Error('denied'))));
+
+      await expect(shareAchievement('Lluna plena', i18n.t)).rejects.toMatchObject({
+        code: 'SHARE_FAILED',
+      });
+    });
   });
 });

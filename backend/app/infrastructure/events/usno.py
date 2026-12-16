@@ -12,6 +12,7 @@ from pydantic import ValidationError as PydanticValidationError
 from app.application.shared.errors import ExternalServiceError
 from app.domain.events.models import EventCategory, EventDraft, EventSourceName
 from app.domain.shared.errors import DomainError
+from app.infrastructure.events.usno_rate_limit import RateLimiter, UsnoRateLimiter
 
 logger = logging.getLogger(__name__)
 
@@ -74,10 +75,12 @@ class UsnoSolarEclipseSource:
         http: httpx.AsyncClient,
         url: str = USNO_SOLAR_URL,
         today: Callable[[], date] = _utc_today,
+        rate_limiter: RateLimiter | None = None,
     ) -> None:
         self._http = http
         self._url = url
         self._today = today
+        self._rate_limiter = rate_limiter or UsnoRateLimiter()
 
     async def fetch(self) -> list[EventDraft]:
         year = self._today().year
@@ -88,6 +91,10 @@ class UsnoSolarEclipseSource:
         return drafts
 
     async def _get_year(self, year: int) -> _Year:
+        if not await self._rate_limiter.acquire():
+            raise ExternalServiceError(
+                "EVENT_SOURCE_UNAVAILABLE", "USNO rate limit exceeded"
+            )
         try:
             response = await self._http.get(self._url, params={"year": year})
             response.raise_for_status()

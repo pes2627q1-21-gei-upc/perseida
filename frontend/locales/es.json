@@ -47,13 +47,21 @@
     "dialog": {
       "close": "Cerrar",
       "share": "Compartir",
-      "shareHint": "Comparte el logro \"{{name}}\""
+      "shareHint": "Comparte el logro \"{{name}}\"",
+      "copied": "Texto copiado al portapapeles."
     },
     "empty": "Todavía no hay logros en esta categoría.",
     "gallery": {
-      "title": "Tus insignias"
+      "none": "Todavía no has conseguido ninguna insignia.",
+      "title": "Tus insignias",
+      "viewMore": "Ver más",
+      "viewMoreHint": "Muestra las insignias bloqueadas"
     },
     "loading": "Cargando los logros...",
+    "locked": {
+      "none": "Ya tienes todas las insignias.",
+      "title": "Insignias bloqueadas"
+    },
     "names": {
       "ambaixador_del_cosmos": "Embajador del cosmos",
       "astrofisic": "Astrofísico",
@@ -94,14 +102,16 @@
     "progressA11y": "{{name}}, {{current}} de {{goal}}",
     "progressDays_one": "{{current}}/{{count}} día",
     "progressDays_other": "{{current}}/{{count}} días",
+    "quizButton": "Pregunta del día",
     "retry": "Vuelve a intentarlo",
     "retryHint": "Vuelve a cargar los logros",
+    "screenTitle": "Logros",
     "shareText": "¡He desbloqueado \"{{name}}\" en Perseida!",
     "streakStart": "Abre la imagen astronómica del día para empezar tu racha.",
     "title": "Tus próximos logros",
     "trophy": {
       "openHint": "Abre la descripción",
-      "pending": "Logro pendiente"
+      "locked": "Insignia bloqueada: {{name}}. {{description}} {{current}} de {{goal}}"
     }
   },
   "admin": {
@@ -115,14 +125,232 @@
       "message": "Tu cuenta no tiene permiso para entrar al panel de administración.",
       "title": "Sin acceso"
     },
+    "reports": {
+      "detailsLabel": "Comentario de quien denuncia: {{details}}",
+      "empty": "No hay denuncias con estos filtros.",
+      "list": {
+        "label": "Lista de denuncias"
+      },
+      "loading": "Cargando las denuncias",
+      "more": "Cargar más",
+      "reason": {
+        "harassment": "Acoso",
+        "offensive": "Contenido ofensivo",
+        "other": "Otro motivo",
+        "spam": "Spam"
+      },
+      "resolve": {
+        "dismissed": "Descartada",
+        "name": "{{action}}: denuncia de {{type}} por {{reason}}",
+        "reviewed": "Revisada"
+      },
+      "resolved": {
+        "dismissed": "Denuncia marcada como descartada.",
+        "reviewed": "Denuncia marcada como revisada."
+      },
+      "retry": "Inténtalo de nuevo",
+      "retryHint": "Vuelve a cargar las denuncias",
+      "status": {
+        "dismissed": "Descartadas",
+        "label": "Estado de las denuncias",
+        "pending": "Pendientes",
+        "reviewed": "Revisadas"
+      },
+      "title": "Denuncias",
+      "type": {
+        "chat_message": "Chat de evento",
+        "direct_message": "Mensaje directo",
+        "all": "Todos los tipos",
+        "label": "Tipo de contenido",
+        "outing": "Salida",
+        "post": "Publicación"
+      },
+      "image": "Imagen de la publicación denunciada"
+    },
     "skipToContent": "Salta al contenido",
+    "supervision": {
+      "events": {
+        "allCategories": "Todas",
+        "categoryLabel": "Categoría",
+        "empty": "No hay ningún evento con estos filtros.",
+        "list": { "label": "Lista de eventos supervisados" },
+        "loadMore": "Cargar más",
+        "loading": "Cargando los eventos...",
+        "outings_one": "{{count}} salida",
+        "outings_other": "{{count}} salidas",
+        "period": {
+          "all": "Todos",
+          "next30": "Próximos 30 días",
+          "next90": "Próximos 90 días",
+          "past30": "Últimos 30 días"
+        },
+        "periodLabel": "Periodo",
+        "posts_one": "{{count}} publicación",
+        "posts_other": "{{count}} publicaciones",
+        "retryHint": "Vuelve a cargar los eventos",
+        "shown_one": "Se muestra {{count}} evento.",
+        "shown_other": "Se muestran {{count}} eventos.",
+        "source": {
+          "catalog": "Catálogo propio",
+          "launch_library_2": "Launch Library 2",
+          "skyfield": "Skyfield",
+          "usno": "USNO"
+        },
+        "subscriptions_one": "{{count}} suscripción",
+        "subscriptions_other": "{{count}} suscripciones",
+        "title": "Eventos publicados"
+      },
+      "metrics": {
+        "activeLast7Days": "Activos los últimos 7 días",
+        "activeToday": "Activos hoy",
+        "chat_messages": "Mensajes de chat",
+        "figure": "{{label}}: {{value}}",
+        "last30Days": "Últimos 30 días",
+        "last7Days": "Últimos 7 días",
+        "loading": "Cargando las métricas...",
+        "new_users": "Registros nuevos",
+        "outings": "Salidas creadas",
+        "posts": "Publicaciones",
+        "retryHint": "Vuelve a cargar las métricas",
+        "subscriptions": "Suscripciones a eventos",
+        "title": "Métricas de uso",
+        "totalUsers": "Usuarios",
+        "updatedAt": "Datos de las {{time}}. Se actualizan cada 5 minutos. Los periodos son días enteros en UTC, hoy incluido.",
+        "windowFigure": "{{metric}}, {{window}}: {{value}}"
+      },
+      "retry": "Vuelve a intentarlo",
+      "title": "Supervisión"
+    },
     "topBar": {
+      "backHome": "Vuelve al inicio del panel",
       "label": "Barra superior del panel"
+    },
+    "users": {
+      "title": "Usuarios",
+      "search": {
+        "label": "Buscar usuarios",
+        "placeholder": "Busca por nombre o correo"
+      },
+      "filter": {
+        "label": "Filtrar por estado",
+        "all": "Todos",
+        "active": "Activos",
+        "suspended": "Suspendidos",
+        "banned": "Bloqueados"
+      },
+      "list": {
+        "label": "Lista de usuarios"
+      },
+      "loading": "Cargando los usuarios",
+      "empty": {
+        "none": "Todavía no hay ningún usuario.",
+        "filtered": "No hay ningún usuario para estos criterios."
+      },
+      "retry": "Vuelve a intentarlo",
+      "retryHint": "Vuelve a cargar los usuarios",
+      "loadMore": "Cargar más",
+      "count_one": "{{count}} usuario",
+      "count_other": "{{count}} usuarios",
+      "columns": {
+        "name": "Nombre",
+        "email": "Correo",
+        "role": "Rol",
+        "status": "Estado",
+        "memberSince": "Miembro desde"
+      },
+      "role": {
+        "user": "Observador",
+        "moderator": "Moderador",
+        "admin": "Administrador"
+      },
+      "status": {
+        "active": "Activo",
+        "suspended": "Suspendido",
+        "banned": "Bloqueado"
+      },
+      "noName": "Sin nombre",
+      "suspension": {
+        "reason": "Motivo: {{reason}}",
+        "on": "Suspendido el {{date}}",
+        "by": "por {{name}}",
+        "byAdmin": "por un administrador"
+      },
+      "actions": {
+        "suspend": "Suspender",
+        "suspendUser": "Suspender usuario",
+        "reactivate": "Reactivar",
+        "disabled": {
+          "self": "No puedes suspenderte a ti mismo.",
+          "admin": "No se puede suspender a otro administrador."
+        }
+      },
+      "suspendDialog": {
+        "title": "Suspender la cuenta",
+        "message": "Vas a suspender la cuenta de {{name}}. No podrá usar la app hasta que la reactives.",
+        "reasonLabel": "Motivo de la suspensión",
+        "reasonPlaceholder": "Explica por qué se suspende la cuenta",
+        "counter": "{{count}}/{{max}}",
+        "errors": {
+          "required": "Escribe el motivo de la suspensión.",
+          "tooLong": "El motivo no puede pasar de {{max}} caracteres.",
+          "invalid": "El motivo no es válido."
+        },
+        "continue": "Continuar",
+        "cancel": "Cancelar",
+        "back": "Atrás",
+        "confirmTitle": "¿Quieres suspender esta cuenta?",
+        "confirmMessage": "Se suspenderá la cuenta de {{name}} con este motivo: {{reason}}",
+        "confirm": "Suspender la cuenta"
+      },
+      "reactivateDialog": {
+        "title": "¿Quieres reactivar esta cuenta?",
+        "message": "La cuenta de {{name}} volverá a estar activa.",
+        "confirm": "Reactivar",
+        "cancel": "Cancelar"
+      },
+      "feedback": {
+        "suspended": "Se ha suspendido la cuenta de {{name}}.",
+        "reactivated": "Se ha reactivado la cuenta de {{name}}.",
+        "reactivated_consonant": "Se ha reactivado la cuenta de {{name}}."
+      }
+    },
+    "moderation": {
+      "anonymous": "Anónimo",
+      "categoryLabel": "Categoría: {{category}}",
+      "editTag": "Edición",
+      "empty": "No hay contenido pendiente de revisión.",
+      "image": "Imagen de la publicación en revisión",
+      "list": {
+        "label": "Lista de revisión de moderación"
+      },
+      "loading": "Cargando la cola de revisión",
+      "more": "Cargar más",
+      "resolve": {
+        "approve": "Aprueba",
+        "name": "{{action}}: {{type}} de {{author}}",
+        "reject": "Rechaza"
+      },
+      "resolved": {
+        "approve": "Contenido aprobado y publicado.",
+        "reject": "Contenido rechazado."
+      },
+      "retry": "Volver a intentarlo",
+      "retryHint": "Volver a cargar la cola de revisión",
+      "title": "Revisión de moderación",
+      "type": {
+        "chat_message": "Chat de evento",
+        "direct_message": "Mensaje directo",
+        "all": "Todos los tipos",
+        "label": "Tipo de contenido",
+        "post": "Publicación"
+      }
     }
   },
   "apod": {
+    "imageLabel": "Imagen astronómica del día",
     "loadingLabel": "Cargando el APOD",
     "mediaError": "No se ha podido cargar la imagen o el vídeo.",
+    "openVideo": "Abre el vídeo en una pestaña nueva",
     "retry": "Vuelve a intentarlo",
     "retryHint": "Vuelve a cargar el APOD",
     "title": "Imagen del día",
@@ -130,21 +358,23 @@
   },
   "auth": {
     "continueWithGoogle": "Continúa con Google",
+    "testLogin": "Inicia la sesión de prueba",
     "logout": "Cierra la sesión",
     "logoutHint": "Cierra la sesión de este dispositivo y vuelve a la pantalla de inicio de sesión",
     "logoutNotConfirmed": "Se ha cerrado la sesión en este dispositivo, pero no se ha podido confirmar en el servidor.",
-    "tagline": "Mira hacia arriba"
+    "tagline": "Mira hacia arriba",
+    "signingIn": "Iniciando sesión…"
   },
   "chat": {
     "title": "Chat",
     "loading": "Cargando salas de chat",
     "retry": "Inténtalo de nuevo",
     "retryHint": "Vuelve a cargar las salas de chat",
-    "refresh": "Actualizar",
     "noMessages": "Todavía no hay mensajes",
     "unknownAuthor": "Una usuaria de Perseida",
     "list": {
-      "label": "Salas de chat"
+      "label": "Chats",
+      "outing": "Salida"
     },
     "empty": {
       "message": "Aún no te has suscrito a ningún evento. Suscríbete a uno para charlar con la comunidad.",
@@ -157,15 +387,24 @@
       "sendingLabel": "{{author}}: {{text}}. Enviando",
       "sending": "Enviando",
       "failed": "No se ha podido enviar el mensaje.",
-      "uncertain": "Es posible que el mensaje ya se haya enviado. Si lo reintentas, no se duplicará.",
       "retry": "Reintentar",
-      "discard": "Descartar"
+      "discard": "Descartar",
+      "hidden": "Mensaje ocultado por moderación",
+      "photoOnly": "Foto",
+      "withPhoto": "{{text}} (con foto)"
     },
     "composer": {
       "label": "Escribe un mensaje",
       "send": "Enviar",
       "counter": "{{count}} de {{max}} caracteres",
-      "tooLong": "El mensaje puede tener como máximo {{max}} caracteres."
+      "tooLong": "El mensaje puede tener como máximo {{max}} caracteres.",
+      "photo": {
+        "attach": "Adjunta una foto",
+        "preview": "Foto para enviar",
+        "remove": "Quita la foto",
+        "tooLarge": "La foto puede ocupar como máximo 5 MB.",
+        "unsupported": "Solo se pueden enviar fotos JPEG, PNG o WebP."
+      }
     },
     "messages": {
       "label": "Mensajes del chat",
@@ -176,7 +415,7 @@
       "loading": "Cargando mensajes",
       "retryHint": "Vuelve a abrir la sala de chat",
       "empty": "Aún no hay mensajes. ¡Sé la primera persona en escribir!",
-      "revoked": "Ya no formas parte de este chat. Suscríbete al evento para volver a escribir.",
+      "revoked": "No formas parte de este chat. Suscríbete al evento para volver a escribir.",
       "backToRooms": "Volver a las salas",
       "reconnecting": "Reconectando…",
       "reconnect": "Reconectar",
@@ -185,16 +424,13 @@
         "connecting": "Conectando con el chat…",
         "reconnecting": "Se ha perdido la conexión. Podrás enviar cuando se recupere.",
         "closed": "No hay conexión con el chat."
-      }
+      },
+      "outingTitle": "Chat de la salida",
+      "outingRevoked": "No formas parte de esta salida. Apúntate para volver a escribir en este chat."
     }
   },
   "common": {
     "back": "Volver"
-  },
-  "comingSoon": {
-    "badge": "Próximamente",
-    "gamificationDesc": "Completa cuestionarios diarios, consigue logros y mejora tu racha de observador.",
-    "gamificationTitle": "Gamificación y retos"
   },
   "directChat": {
     "blocked": "Bloqueado",
@@ -206,11 +442,10 @@
     "you": "Tú: {{text}}",
     "list": {
       "title": "Conversaciones",
-      "loading": "Cargando conversaciones",
-      "userId": "Identificador de usuario",
-      "open": "Iniciar conversación",
-      "empty": "Aún no tienes conversaciones",
-      "unknownUser": "Usuario"
+      "unknownUser": "Usuario",
+      "photo": "Foto",
+      "minigameChallenge": "Reto en el minijuego de astronomía",
+      "minigameResult": "Resultado del minijuego de astronomía"
     },
     "room": {
       "loading": "Cargando conversación",
@@ -226,7 +461,6 @@
     "CHAT_ROOM_NOT_FOUND": "Esta sala de chat ya no existe.",
     "CHAT_MESSAGE_EMPTY": "El mensaje no puede estar vacío.",
     "CHAT_MESSAGE_TOO_LONG": "El mensaje es demasiado largo (máximo 1000 caracteres).",
-    "CHAT_MESSAGE_REJECTED": "Este mensaje no se puede publicar porque no cumple las normas de la comunidad.",
     "CHAT_IDEMPOTENCY_CONFLICT": "Este mensaje ya existe con otro contenido.",
     "DATABASE_UNAVAILABLE": "El servicio no está disponible ahora mismo. Vuelve a intentarlo en un rato.",
     "EMAIL_ALREADY_REGISTERED": "Este correo ya está asociado a otra cuenta.",
@@ -236,25 +470,46 @@
     "GOOGLE_SIGN_IN_EXPO_GO": "El inicio de sesión con Google no funciona en Expo Go. Usa la app instalada (build de desarrollo).",
     "GOOGLE_SIGN_IN_UNAVAILABLE": "El inicio de sesión con Google aún no está disponible.",
     "IDENTITY_PROVIDER_UNAVAILABLE": "Google no está disponible ahora mismo. Vuelve a intentarlo en un rato.",
+    "INSUFFICIENT_ROLE": "Tu rol no permite hacer esta acción.",
     "INTERNAL_ERROR": "Algo ha salido mal. Inténtalo de nuevo.",
-    "INVALID_CURSOR": "No se han podido cargar más publicaciones. Vuelve a intentarlo.",
+    "INVALID_CURSOR": "No se han podido cargar más resultados. Vuelve a intentarlo.",
     "INVALID_GOOGLE_TOKEN": "No hemos podido verificar tu cuenta de Google. Vuelve a iniciar sesión.",
     "INVALID_RESPONSE": "Algo ha salido mal. No se ha podido cargar el contenido.",
     "INVALID_SESSION": "Tu sesión ha caducado. Vuelve a iniciar sesión.",
     "MEETING_POINTS_UNAVAILABLE": "Ahora no podemos recomendar locales. Vuelve a intentarlo en un rato.",
     "NETWORK_ERROR": "No hay conexión. Comprueba la red e inténtalo de nuevo.",
     "NOT_FOUND": "No se ha encontrado lo que buscas.",
+    "OBSERVATION_TIME_OUT_OF_RANGE": "Todavía no hay previsión para este evento.",
+    "NOTIFICATION_PREFERENCE_CATEGORIES_DUPLICATED": "Has elegido una categoría más de una vez.",
+    "NOTIFICATION_PREFERENCE_LEAD_TIMES_DUPLICATED": "Has elegido una antelación más de una vez.",
+    "NOTIFICATION_PREFERENCE_LEAD_TIMES_REQUIRED": "Elige al menos cuándo te avisamos.",
+    "WEATHER_UNAVAILABLE": "Ahora no podemos consultar el tiempo. Vuelve a intentarlo en un rato.",
+    "ASTEROID_NOT_FOUND": "No hemos encontrado este asteroide.",
+    "ASTEROID_DATA_UNAVAILABLE": "Ahora no podemos consultar los asteroides. Vuelve a intentarlo en un rato.",
+    "COMMENT_FORBIDDEN": "Solo quien ha escrito este comentario puede borrarlo.",
+    "COMMENT_NOT_FOUND": "Este comentario ya no existe.",
+    "COMMENT_TEXT_EMPTY": "Escribe algo antes de comentar.",
+    "COMMENT_TEXT_TOO_LONG": "El comentario puede tener como máximo 500 caracteres.",
     "POST_FORBIDDEN": "Solo quien ha escrito esta publicación puede editarla o borrarla.",
     "POST_NOT_FOUND": "Esta publicación ya no existe.",
     "POST_TEXT_EMPTY": "Escribe algo antes de publicar.",
     "POST_TEXT_TOO_LONG": "El texto puede tener como máximo 1.000 caracteres.",
+    "PUSH_UNAVAILABLE": "No se pueden enviar las notificaciones ahora mismo. Vuelve a intentarlo en un rato.",
     "QUIZ_ALREADY_ANSWERED": "Ya has respondido la pregunta de hoy.",
     "QUIZ_EXPIRED": "Esta pregunta ya no se puede responder: ha cambiado el día.",
     "QUIZ_QUESTION_MISMATCH": "Esta ya no es la pregunta de hoy.",
+    "REPORT_ALREADY_RESOLVED": "Esta denuncia ya se ha resuelto.",
+    "REPORT_NOT_FOUND": "Esta denuncia ya no existe.",
+    "ALREADY_REPORTED": "Ya has denunciado este contenido.",
+    "REPORTED_CONTENT_NOT_FOUND": "Este contenido ya no existe.",
+    "CANNOT_REPORT_OWN_CONTENT": "No puedes denunciar tu propio contenido.",
+    "REPORT_DETAILS_TOO_LONG": "Los detalles no pueden superar los 500 caracteres.",
     "SESSION_UNAVAILABLE": "No podemos comprobar tu sesión ahora mismo. Vuelve a intentarlo en un rato.",
     "TOO_MANY_CONNECTIONS": "Tienes demasiadas conexiones abiertas a la vez (en otros dispositivos o pestañas). Cierra alguna y vuelve a intentarlo.",
     "SEND_UNCERTAIN": "No se ha podido confirmar el envío. Vuelve a intentarlo.",
     "SHARE_FAILED": "No se ha podido abrir el menú de compartir. Vuelve a intentarlo.",
+    "SHARING_UNAVAILABLE": "Este dispositivo no puede abrir el menú de compartir. Prueba desde otro.",
+    "REMINDER_EVENT_UNAVAILABLE": "Este evento ya no está disponible.",
     "OUTING_TITLE_EMPTY": "Ponle un título a la salida.",
     "OUTING_TITLE_TOO_LONG": "El título puede tener como máximo 120 caracteres.",
     "OUTING_DESCRIPTION_TOO_LONG": "La descripción puede tener como máximo 2.000 caracteres.",
@@ -275,7 +530,40 @@
     "CANNOT_MESSAGE_SELF": "No puedes enviarte mensajes a ti mismo.",
     "CONVERSATION_NOT_FOUND": "Esta conversación no existe.",
     "USER_BLOCKED": "Ahora no puedes enviar mensajes en esta conversación.",
-    "DIRECT_IDEMPOTENCY_CONFLICT": "Este mensaje ya existe con otro contenido."
+    "DIRECT_IDEMPOTENCY_CONFLICT": "Este mensaje ya existe con otro contenido.",
+    "CANNOT_SUSPEND_SELF": "No puedes suspender tu propia cuenta.",
+    "CANNOT_SUSPEND_ADMIN": "No se puede suspender una cuenta de administrador.",
+    "ACCOUNT_ALREADY_SUSPENDED": "Esta cuenta ya está suspendida.",
+    "ACCOUNT_NOT_SUSPENDABLE": "Una cuenta bloqueada o eliminada no se puede suspender ni reactivar.",
+    "INVALID_USER_CURSOR": "La página solicitada no es válida. Vuelve a cargar la lista.",
+    "CANNOT_FOLLOW_SELF": "No puedes seguirte a ti mismo.",
+    "USER_NOT_FOLLOWABLE": "No puedes seguir esta cuenta ahora mismo.",
+    "FOLLOW_BLOCKED": "No puedes seguir a este usuario.",
+    "INVALID_FOLLOW_CURSOR": "La página solicitada no es válida. Vuelve a cargar la lista.",
+    "SUSPENSION_REASON_EMPTY": "El motivo es obligatorio.",
+    "SUSPENSION_REASON_TOO_LONG": "El motivo no puede superar los 500 caracteres.",
+    "SUPERVISION_INVALID_CURSOR": "No se han podido cargar más eventos. Vuelve a cargar la lista.",
+    "SUPERVISION_INVALID_RANGE": "La fecha final no puede ser anterior a la inicial.",
+    "OUTING_AUTHOR_CANNOT_LEAVE": "Quien organiza la salida no puede dejarla. Si no vas, bórrala.",
+    "MINIGAME_CANNOT_CHALLENGE_SELF": "No puedes retarte a ti mismo.",
+    "MINIGAME_NO_CONVERSATION": "Solo puedes retar a alguien con quien tengas una conversación.",
+    "MINIGAME_CHALLENGE_NOT_FOUND": "Este reto no existe.",
+    "MINIGAME_CHALLENGE_EXPIRED": "Este reto ha caducado.",
+    "MINIGAME_ALREADY_PLAYED": "Ya has jugado este reto.",
+    "MINIGAME_NOT_STARTED": "La partida no ha empezado. Vuelve a abrir el reto.",
+    "MINIGAME_ANSWERS_INVALID": "No se han podido enviar las respuestas. Inténtalo de nuevo.",
+    "INVALID_IMAGE": "La imagen no es válida. Elige una foto JPEG, PNG o WebP.",
+    "CHAT_IMAGE_NOT_UPLOADED": "Esta foto no se ha subido desde tu cuenta o ha caducado. Vuelve a elegirla y envíala otra vez.",
+    "IMAGE_TOO_LARGE": "La imagen puede ocupar como máximo 5 MB.",
+    "MEDIA_UNAVAILABLE": "No se ha podido guardar la imagen. Vuelve a intentarlo en un rato.",
+    "STALE_WRITE": "Hay una versión más reciente en el servidor y se ha conservado esa.",
+    "PHOTO_VOTE_OWN_POST": "No puedes votar tu propia foto.",
+    "PHOTO_VOTE_NO_IMAGE": "Esta publicación no tiene foto.",
+    "PHOTO_VOTE_WRONG_EVENT": "Esta foto es de otro evento.",
+    "STORY_NOT_FOUND": "Esta foto ya no está disponible.",
+    "MODERATION_REVIEW_CONFLICT": "Este contenido ya no está pendiente de revisión: se ha resuelto, borrado o editado.",
+    "MODERATION_REVIEW_NOT_FOUND": "Este contenido ya no está en la cola de revisión. Vuelve a cargar la lista.",
+    "POST_REJECTED": "Esta publicación se ha rechazado y no se puede editar; solo puedes borrarla."
   },
   "events": {
     "category": {
@@ -288,7 +576,7 @@
       "active": "Ahora mismo no hay ningún evento activo.",
       "all": "No hay eventos activos ni en los próximos 30 días.",
       "noLocation": "Ninguno de estos eventos tiene una ubicación en el mapa.",
-      "showList": "Ver la lista",
+      "showAgenda": "Ver Eventos",
       "upcoming": "No hay eventos en los próximos 30 días.",
       "outings": "No hay salidas próximas."
     },
@@ -298,9 +586,6 @@
       "label": "Mostrar",
       "upcoming": "Futuros",
       "outings": "Salidas"
-    },
-    "list": {
-      "label": "Lista de eventos"
     },
     "loading": "Cargando eventos",
     "location": {
@@ -325,16 +610,19 @@
       "moreInfo": "Más información",
       "openHint": "Abre la ficha del evento",
       "start": "Inicio",
-      "outings": "Salidas de este evento",
-      "meetingPoints": "Puntos de encuentro"
+      "actionChat": "Chat",
+      "actionCalendar": "Calendario",
+      "actionZones": "Zonas",
+      "actionOutings": "Salidas",
+      "actionDetails": "Ficha"
+    },
+    "calendar": {
+      "preparing": "Preparando...",
+      "retry": "Inténtalo de nuevo"
     },
     "status": {
-      "active": "Activo ahora"
-    },
-    "view": {
-      "label": "Vista",
-      "list": "Lista",
-      "map": "Mapa"
+      "active": "Activo ahora",
+      "ended": "Finalizado"
     },
     "outings": {
       "kind": "Salida",
@@ -343,6 +631,8 @@
     },
     "search": {
       "categories": "Categorías",
+      "favorites": "Favoritos",
+      "mapFilters": "Filtros",
       "range": {
         "label": "Período",
         "days7": "7 días",
@@ -352,6 +642,7 @@
       "near": {
         "label": "Cerca de mí",
         "locating": "Buscando tu ubicación…",
+        "useLocation": "Usar mi ubicación",
         "denied": "Sin permiso de ubicación no se puede filtrar por proximidad. Puedes activarlo en los ajustes del dispositivo.",
         "unavailable": "No se ha podido obtener tu ubicación. Comprueba que la localización está activada y vuelve a intentarlo."
       },
@@ -372,6 +663,223 @@
     },
     "mine": {
       "empty": "Aún no sigues ningún evento. Toca la estrella de un evento para seguirlo."
+    },
+    "details": {
+      "title": "Detalles del evento",
+      "subtitle": "Qué es, cuándo se ve y sus datos técnicos.",
+      "loading": "Cargando la ficha técnica",
+      "retry": "Vuelve a intentarlo",
+      "retryHint": "Vuelve a cargar la ficha técnica",
+      "notAvailable": "no disponible",
+      "sectionData": "Datos técnicos",
+      "phase": {
+        "waxing": "Luna creciente",
+        "waning": "Luna menguante"
+      },
+      "fields": {
+        "status": "Estado",
+        "rocket": "Cohete",
+        "provider": "Proveedor",
+        "missionType": "Tipo de misión",
+        "orbit": "Órbita",
+        "pad": "Plataforma de lanzamiento",
+        "illumination": "Iluminación",
+        "distance": "Distancia",
+        "angularDiameter": "Diámetro angular",
+        "apsis": "Apsis",
+        "eclipseType": "Tipo de eclipse",
+        "umbralMagnitude": "Magnitud umbral",
+        "penumbralMagnitude": "Magnitud penumbral",
+        "zhr": "Tasa cenital (ZHR)",
+        "peak": "Máximo",
+        "period": "Periodo de actividad",
+        "radiant": "Radiante",
+        "velocity": "Velocidad de entrada",
+        "populationIndex": "Índice de población",
+        "obscuration": "Oscurecimiento",
+        "magnitude": "Magnitud",
+        "maxTime": "Máximo",
+        "duration": "Duración del eclipse visible"
+      },
+      "units": {
+        "km": "km",
+        "arcmin": "arcmin",
+        "kmPerS": "km/s",
+        "zhr": "meteoros/h"
+      },
+      "unitsSpoken": {
+        "km": "kilómetros",
+        "arcmin": "minutos de arco",
+        "kmPerS": "kilómetros por segundo",
+        "zhr": "meteoros por hora"
+      },
+      "apsis": {
+        "perigee": "Cerca del perigeo",
+        "apogee": "Cerca del apogeo"
+      },
+      "radiantCoordinates": "AR {{ra}}° · Dec {{dec}}°",
+      "radiantCoordinatesSpoken": "ascensión recta {{ra}} grados, declinación {{dec}} grados",
+      "constellations": {
+        "Boo": "Boyero",
+        "Her": "Hércules",
+        "Aqr": "Acuario",
+        "Per": "Perseo",
+        "Ori": "Orión",
+        "Leo": "Leo",
+        "Gem": "Géminis",
+        "UMi": "Osa Menor"
+      },
+      "durationCaption": "No es el tiempo de totalidad",
+      "eclipse": {
+        "solar": {
+          "total": "Total",
+          "annular": "Anular",
+          "partial": "Parcial",
+          "hybrid": "Híbrido"
+        },
+        "lunar": {
+          "total": "Total",
+          "partial": "Parcial",
+          "penumbral": "Penumbral"
+        },
+        "unknown": "Eclipse"
+      },
+      "local": {
+        "title": "Desde tu ubicación",
+        "locating": "Buscando tu ubicación…",
+        "useLocation": "Usar mi ubicación",
+        "loading": "Calculando el eclipse desde tu ubicación…",
+        "denied": "Para calcular el eclipse desde donde estás necesitamos tu ubicación. Solo se usa para eso.",
+        "browserSettingsHint": "Cambia el permiso de ubicación de este sitio desde la configuración del navegador.",
+        "ask": "Pedir el permiso otra vez",
+        "openSettings": "Abrir los ajustes",
+        "unavailable": "No se ha podido obtener tu ubicación. Comprueba que la localización está activada y vuelve a intentarlo.",
+        "notVisible": "No hay datos de este eclipse desde tu ubicación."
+      }
+    },
+    "summary": {
+      "title": "Eventos"
+    }
+  },
+  "feed": {
+    "title": "Comunidad",
+    "list": {
+      "label": "Publicaciones de la comunidad"
+    },
+    "loading": "Cargando las publicaciones...",
+    "empty": "Todavía no hay publicaciones. ¡Comparte la primera!",
+    "retry": "Volver a intentarlo",
+    "retryHint": "Volver a cargar el feed",
+    "more": "Cargar más",
+    "refresh": "Actualizar el feed",
+    "apod": {
+      "title": "Imagen del día",
+      "openHint": "Abre la imagen astronómica del día",
+      "loading": "Cargando la imagen del día...",
+      "unavailable": "La imagen del día no está disponible ahora mismo."
+    },
+    "eventTag": {
+      "openHint": "Abre el evento {{title}}"
+    },
+    "like": {
+      "add": "Me gusta",
+      "remove": "Quitar me gusta",
+      "count_one": "{{count}} me gusta",
+      "count_other": "{{count}} me gusta"
+    },
+    "comments": {
+      "title": "Comentarios",
+      "open": "Comentarios ({{count}})",
+      "openHint": "Abre los comentarios de la publicación",
+      "close": "Cerrar",
+      "loading": "Cargando los comentarios...",
+      "empty": "Todavía no hay comentarios. ¡Escribe el primero!",
+      "more": "Cargar más",
+      "retry": "Volver a intentarlo",
+      "placeholder": "Escribe un comentario...",
+      "label": "Tu comentario",
+      "send": "Enviar",
+      "counter": "{{count}} de {{max}} caracteres",
+      "delete": "Borrar comentario",
+      "confirmDelete": "¿Quieres borrar este comentario? No se puede deshacer.",
+      "count_one": "{{count}} comentario",
+      "count_other": "{{count}} comentarios"
+    },
+    "compose": {
+      "open": "Nueva publicación",
+      "title": "Nueva publicación",
+      "close": "Cerrar",
+      "placeholder": "Comparte qué observas en el cielo...",
+      "eventLabel": "Vincular a un evento (opcional)",
+      "noEvent": "Ningún evento",
+      "noEventSelected": "Ningún evento seleccionado",
+      "published": "Publicación enviada."
+    },
+    "shortcuts": {
+      "quizTitle": "Pregunta del día",
+      "quizHint": "Abre el quiz diario de astronomía",
+      "outingsTitle": "Mis salidas"
+    }
+  },
+  "follows": {
+    "announce": {
+      "followed": "Ahora sigues a {{name}}",
+      "unfollowed": "Has dejado de seguir a {{name}}"
+    },
+    "card": {
+      "close": "Cerrar",
+      "openHint": "Abre la tarjeta de {{name}}",
+      "title": "Tarjeta de {{name}}",
+      "viewProfile": "Ver perfil"
+    },
+    "counts": {
+      "followers_one": "{{count}} seguidor",
+      "followers_other": "{{count}} seguidores",
+      "following_one": "{{count}} seguido",
+      "following_other": "{{count}} seguidos"
+    },
+    "follow": {
+      "a11y": "Seguir a {{name}}",
+      "label": "Seguir"
+    },
+    "list": {
+      "empty": {
+        "followers": "Todavía no hay seguidores",
+        "following": "Este usuario todavía no sigue a nadie"
+      },
+      "emptyOwn": {
+        "followers": "Todavía no tienes seguidores",
+        "following": "Todavía no sigues a nadie"
+      },
+      "label": {
+        "followers": "Lista de seguidores",
+        "following": "Lista de seguidos"
+      },
+      "loading": "Cargando la lista...",
+      "loadingMore": "Cargando más usuarios",
+      "offline": "Las listas de seguidores y seguidos necesitan conexión.",
+      "retry": "Vuelve a intentarlo",
+      "retryHint": "Vuelve a cargar la lista de usuarios",
+      "tabs": {
+        "followers": "Seguidores",
+        "following": "Seguidos"
+      },
+      "tabsLabel": "Listas de seguidores y seguidos",
+      "title": {
+        "followers": "Seguidores",
+        "following": "Seguidos"
+      }
+    },
+    "pending": "Se enviará cuando haya conexión",
+    "retry": "Inténtalo de nuevo",
+    "unavailable": "No se ha podido saber a quién sigues: el botón está desactivado hasta que se cargue.",
+    "unfollow": {
+      "a11y": "Dejar de seguir a {{name}}",
+      "cancel": "Cancelar",
+      "confirm": "Dejar de seguir",
+      "confirmMessage": "Podrás volver a seguir esta cuenta cuando quieras.",
+      "confirmTitle": "¿Dejar de seguir a {{name}}?",
+      "label": "Dejar de seguir"
     }
   },
   "home": {
@@ -379,6 +887,34 @@
     "mapLink": "Mapa de eventos",
     "quizLink": "Pregunta del día",
     "outingsLink": "Mis salidas"
+  },
+  "zones": {
+    "title": "Zonas para observar",
+    "location": {
+      "locating": "Buscando tu ubicación",
+      "denied": "Sin permiso de ubicación no podemos recomendarte zonas. Puedes activarlo en los ajustes del dispositivo.",
+      "unavailable": "No encontramos tu ubicación. Comprueba que la ubicación del dispositivo está activada.",
+      "retry": "Vuelve a buscar la ubicación",
+      "useLocation": "Usar mi ubicación"
+    },
+    "loading": "Cargando zonas",
+    "retry": "Reintentar",
+    "retryHint": "Vuelve a pedir las zonas",
+    "empty": "No hay zonas recomendadas cerca.",
+    "list": {
+      "label": "Zonas recomendadas"
+    },
+    "row": {
+      "score": "Puntuación {{score}}",
+      "cloudCoverage": "Nubes {{percent}}%",
+      "lightPollution": "Contaminación lumínica"
+    },
+    "lightPollution": {
+      "low": "Baja",
+      "medium": "Media",
+      "high": "Alta"
+    },
+    "outOfSight": "Este evento ocurre demasiado lejos para verlo desde aquí. Te mostramos cómo está el cielo en las zonas cercanas, pero sin puntuación."
   },
   "meetingPoints": {
     "title": "Puntos de encuentro",
@@ -394,7 +930,8 @@
       "locating": "Buscando tu ubicación",
       "denied": "Sin permiso de ubicación no podemos recomendarte locales. Puedes activarlo en los ajustes del dispositivo.",
       "unavailable": "No encontramos tu ubicación. Comprueba que la ubicación del dispositivo está activada.",
-      "retry": "Vuelve a buscar la ubicación"
+      "retry": "Vuelve a buscar la ubicación",
+      "useLocation": "Usar mi ubicación"
     },
     "profile": {
       "label": "Para qué os encontráis",
@@ -434,9 +971,13 @@
     }
   },
   "profile": {
-    "followers": {
-      "desc": "Cuántas personas siguen tus observaciones y a cuántas sigues tú.",
-      "title": "Seguidores"
+    "theme": {
+      "title": "Tema",
+      "light": "Claro",
+      "dark": "Oscuro",
+      "system": "Sistema",
+      "posta": "Atardecer",
+      "vermell": "Rojo"
     },
     "language": {
       "ca": "Català",
@@ -453,6 +994,14 @@
     },
     "loading": "Cargando el perfil...",
     "memberSince": "Miembro desde {{date}}",
+    "public": {
+      "linkHint": "Abre el perfil de {{name}}",
+      "loading": "Cargando el perfil...",
+      "sendMessage": "Enviar mensaje",
+      "sendMessageHint": "Abre la conversación privada con {{name}}",
+      "title": "Perfil",
+      "unknownUser": "Usuario sin nombre"
+    },
     "retry": "Vuelve a intentarlo",
     "retryHint": "Vuelve a cargar los datos del perfil",
     "role": {
@@ -469,7 +1018,10 @@
       "hint": "Comparte observaciones y consejos con la comunidad.",
       "label": "Tu publicación",
       "publish": "Publicar",
-      "save": "Guardar"
+      "save": "Guardar",
+      "addPhoto": "Añade una foto",
+      "removePhoto": "Quita la foto",
+      "photoPreview": "Foto que se añadirá a la publicación"
     },
     "item": {
       "anonymous": "Usuario/a #{{tag}}",
@@ -478,19 +1030,29 @@
       "deleteHint": "Pide confirmación antes de borrar la publicación",
       "edit": "Editar",
       "editHint": "Edita el texto de tu publicación",
-      "edited": "editada"
+      "edited": "editada",
+      "photo": "Foto de la publicación de {{author}}"
     },
     "list": {
-      "empty": "Todavía no hay publicaciones. ¡Comparte la primera!",
       "loading": "Cargando las publicaciones",
-      "more": "Cargar más",
       "retry": "Reintentar",
-      "retryHint": "Vuelve a cargar las publicaciones",
-      "title": "Publicaciones"
+      "retryHint": "Vuelve a cargar las publicaciones"
+    },
+    "viewer": {
+      "close": "Cerrar la foto"
+    },
+    "strip": {
+      "title": "Publicaciones del evento",
+      "add": "Publica en este evento",
+      "addStory": "Publica una historia"
+    },
+    "vote": {
+      "label": "Vota",
+      "count_one": "{{count}} voto",
+      "count_other": "{{count}} votos"
     }
   },
   "quiz": {
-    "backHome": "Volver al inicio",
     "loadingLabel": "Cargando la pregunta del día",
     "optionsLabel": "Opciones de respuesta",
     "questionChanged": "La pregunta ha cambiado porque ya es otro día. Esta es la nueva.",
@@ -511,6 +1073,105 @@
     "submitHint": "Envía la opción elegida",
     "title": "Pregunta del día"
   },
+  "offline": {
+    "banner": "Sin conexión. Lo que hagas se guardará y se enviará cuando vuelvas a tener red.",
+    "saved": "Guardado. Se enviará cuando vuelvas a tener conexión.",
+    "quizSaved": "Respuesta guardada. Verás el resultado cuando tengas conexión.",
+    "bannerVolatile": "Sin conexión. Lo que hagas se enviará cuando vuelvas a tener red, pero se perderá si cierras o recargas la página.",
+    "updatedAt": "Actualizado el {{date}}",
+    "conflict": "Un cambio no se ha aplicado: había uno más reciente.",
+    "pending": {
+      "title": "Pendientes de enviar",
+      "empty": "No hay nada pendiente de enviar.",
+      "retry": "Reintentar",
+      "discard": "Descartar",
+      "keep": "Conservar",
+      "discardTitle": "¿Quieres descartar este cambio?",
+      "discardMessage": "No se enviará y no podrás recuperarlo.",
+      "noticePending_one": "{{count}} cambio pendiente de enviar",
+      "noticePending_other": "{{count}} cambios pendientes de enviar",
+      "noticeFailed_one": "{{count}} cambio no se ha podido enviar",
+      "noticeFailed_other": "{{count}} cambios no se han podido enviar",
+      "open": "Ver cambios pendientes",
+      "status": {
+        "pending": "Pendiente de enviar",
+        "sending": "Enviando…",
+        "failed": "No se ha podido enviar"
+      },
+      "kind": {
+        "unknown": "Cambio",
+        "outing_create": "Crear una salida",
+        "outing_update": "Editar una salida",
+        "outing_delete": "Borrar una salida",
+        "post_create": "Crear una publicación",
+        "post_update": "Editar una publicación",
+        "post_delete": "Borrar una publicación",
+        "subscription_subscribe": "Seguir un evento",
+        "subscription_unsubscribe": "Dejar de seguir un evento",
+        "quiz_answer": "Responder el quiz",
+        "follow_set_follow": "Seguir",
+        "follow_set_unfollow": "Dejar de seguir"
+      }
+    }
+  },
+  "notifications": {
+    "categories": {
+      "lunar": "Lunar",
+      "solar": "Solar",
+      "meteor_shower": "Lluvia de meteoros",
+      "launch": "Lanzamientos"
+    },
+    "categoriesTitle": "En qué quieres recibir avisos",
+    "denied": "Las notificaciones están desactivadas. Actívalas en los ajustes para no perderte ningún evento.",
+    "dismiss": "Cerrar",
+    "leadTimes": {
+      "1h": "1 hora antes",
+      "1d": "1 día antes",
+      "7d": "7 días antes"
+    },
+    "leadTimesTitle": "Cuándo te avisamos de los eventos",
+    "loadingLabel": "Cargando las preferencias de notificación",
+    "noLeadTimesHint": "Elige al menos cuándo te avisamos para poder guardar.",
+    "openSettings": "Abrir los ajustes",
+    "profileButton": "Notificaciones",
+    "reminders": {
+      "channel": "Recordatorios de eventos",
+      "channelDescription": "Avisos antes de los eventos astronómicos que sigues o que te interesan."
+    },
+    "retry": "Volver a intentarlo",
+    "retryHint": "Vuelve a cargar las preferencias",
+    "save": "Guardar",
+    "saving": "Guardando…",
+    "title": "Notificaciones",
+    "unavailable": "Ahora mismo no podemos activar las notificaciones en este dispositivo.",
+    "switches": {
+      "events": "Eventos",
+      "newFollowers": "Nuevos seguidores",
+      "photoVotes": "Votos a tus fotos",
+      "dailyImage": "Imagen del día",
+      "directMessages": "Mensajes privados"
+    },
+    "leave": {
+      "title": "¿Quieres salir sin guardar?",
+      "message": "Se perderán los cambios que has hecho.",
+      "keep": "Seguir editando",
+      "discard": "Salir sin guardar"
+    }
+  },
+  "reports": {
+    "dialog": {
+      "cancel": "Cancelar",
+      "confirm": "Denunciar",
+      "details": "Detalles (opcional)",
+      "message": "Lo revisará el equipo de moderación.",
+      "reasonsLabel": "Motivo de la denuncia",
+      "title": "Denuncia este contenido"
+    },
+    "menu": {
+      "report": "Denunciar"
+    },
+    "sent": "Denuncia enviada. Gracias."
+  },
   "outings": {
     "myTitle": "Mis salidas",
     "eventTitle": "Salidas del evento",
@@ -518,8 +1179,8 @@
       "label": "Lista de salidas"
     },
     "empty": {
-      "mine": "Aún no has creado ninguna salida.",
-      "event": "Aún no hay ninguna salida para este evento."
+      "mine": "Crea tu primera salida",
+      "event": "Crea la primera salida de este evento"
     },
     "loading": "Cargando salidas",
     "retry": "Vuelve a intentarlo",
@@ -529,11 +1190,19 @@
       "unknownAuthor": "Una usuaria de Perseida",
       "start": "Inicio",
       "end": "Fin",
-      "place": "Local",
       "where": "Lugar",
       "event": "Evento",
-      "edit": "Edita",
-      "delete": "Borra"
+      "edit": "Editar",
+      "delete": "Borrar",
+      "join": "Apúntame",
+      "leave": "Salir de la salida",
+      "chat": "Chat de la salida",
+      "chatShort": "Chat",
+      "leaveShort": "Salir",
+      "calendarShort": "Calendario",
+      "calendar": "Calendario: añadir la salida",
+      "joined": "Te has apuntado a la salida.",
+      "left": "Has dejado la salida."
     },
     "delete": {
       "title": "¿Quieres borrar esta salida?",
@@ -544,6 +1213,12 @@
     "form": {
       "newTitle": "Nueva salida",
       "editTitle": "Edita la salida",
+      "leave": {
+        "title": "¿Descartar cambios?",
+        "message": "Los cambios de esta salida todavía no se han guardado.",
+        "keep": "Seguir editando",
+        "discard": "Salir sin guardar"
+      },
       "title": "Título",
       "description": "Descripción (opcional)",
       "startsAt": "Inicio",
@@ -566,6 +1241,99 @@
       "longitude": "Longitud",
       "useCoordinates": "Elige estas coordenadas",
       "invalidCoordinates": "La latitud debe estar entre −90 y 90, y la longitud entre −180 y 180."
+    }
+  },
+  "minigame": {
+    "title": "Reto de astronomía",
+    "loadingLabel": "Cargando el reto",
+    "retry": "Vuelve a intentarlo",
+    "retryHint": "Vuelve a cargar el reto",
+    "opponentFallback": "la otra persona",
+    "challenge": "Reta",
+    "challengeHint": "Reta a {{name}} a 10 preguntas de astronomía",
+    "intro": {
+      "rules": "10 preguntas de astronomía. Quien acierte más, gana.",
+      "timeLimit": "Tienes 1 minuto para responderlas todas.",
+      "noLimit": "Jugarás sin cuenta atrás.",
+      "expires": "Puedes jugar hasta el {{date}}.",
+      "untimed": "Juega sin límite de tiempo",
+      "untimedHint": "La partida no tendrá cuenta atrás. En el resultado se verá que has jugado sin límite.",
+      "start": "Empezar"
+    },
+    "round": {
+      "progress": "Pregunta {{current}} de {{total}}",
+      "optionsLabel": "Opciones de respuesta",
+      "next": "Siguiente",
+      "finish": "Envía las respuestas",
+      "resend": "Vuelve a enviar",
+      "untimed": "Sin límite de tiempo",
+      "timeLeft_one": "Queda {{count}} segundo",
+      "timeLeft_other": "Quedan {{count}} segundos"
+    },
+    "outcome": {
+      "score": "Has acertado {{score}} de {{total}}",
+      "timedOut": "Las respuestas han llegado fuera de tiempo y la partida cuenta 0.",
+      "record": "¡Nuevo récord personal!",
+      "best": "Tu récord: {{score}} de {{total}}",
+      "waiting": "Cuando {{name}} juegue, verás el resultado aquí y en el chat.",
+      "waitingScore": "Has hecho {{score}} de {{total}}. Cuando {{name}} juegue, verás el resultado aquí y en el chat."
+    },
+    "result": {
+      "won": "¡Has ganado!",
+      "lost": "Ha ganado {{name}}",
+      "draw": "¡Empate!",
+      "scores": "Tú {{mine}} de {{total}} · {{name}} {{other}} de {{total}}",
+      "otherUntimed": "{{name}} ha jugado sin límite de tiempo."
+    },
+    "expired": "Este reto ha caducado antes de que jugarais los dos.",
+    "backToChat": "Vuelve al chat",
+    "card": {
+      "challengeMine": "Has retado a {{name}} al minijuego de astronomía.",
+      "challengeTheirs": "{{name}} te ha retado al minijuego de astronomía.",
+      "result": "Ya hay resultado del reto con {{name}}.",
+      "open": "Abre el reto",
+      "seeResult": "Mira el resultado"
+    }
+  },
+  "moderation": {
+    "status": {
+      "pending": "Se está evaluando",
+      "in_review": "En revisión",
+      "rejected": "Rechazado"
+    },
+    "onlyYou": "Solo tú lo ves hasta que se apruebe",
+    "onlyYouRejected": "Solo tú lo ves"
+  },
+  "stories": {
+    "viewer": {
+      "close": "Cerrar",
+      "closeLabel": "Cerrar la foto",
+      "inReview": "Se está revisando: solo la ves tú.",
+      "delete": "Borrar",
+      "deleteHint": "Pide confirmación antes de borrar la foto",
+      "cancel": "Cancelar",
+      "confirmTitle": "Borrar la foto",
+      "confirmDelete": "¿Quieres borrar esta foto? No se puede deshacer."
+    },
+    "row": {
+      "title": "Fotos de las últimas 24 h",
+      "add": "Añadir",
+      "addLabel": "Añadir una foto",
+      "loading": "Cargando las fotos",
+      "empty": "Todavía no hay fotos. ¡Comparte la primera!",
+      "retry": "Volver a intentarlo",
+      "retryHint": "Vuelve a cargar las fotos",
+      "sent": "Foto enviada. Se está revisando.",
+      "inReview": "En revisión",
+      "photo": "Foto de {{author}} del evento",
+      "photoInReview": "{{label}}, en revisión",
+      "photoUnseen": "{{label}}, sin ver"
+    },
+    "timeLeft": {
+      "hours_one": "Queda {{count}} h",
+      "hours_other": "Quedan {{count}} h",
+      "minutes_one": "Queda {{count}} min",
+      "minutes_other": "Quedan {{count}} min"
     }
   }
 }

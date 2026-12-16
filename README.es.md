@@ -6,9 +6,9 @@
 
 [English](README.md) | [Català](README.ca.md) | **Español**
 
-> 🚧 **En construcción.** El proyecto está en fase de inception/primer sprint. La estructura y el contenido siguientes describen el estado **previsto** según la documentación del proyecto y pueden cambiar.
-
 **Perseida** es una aplicación móvil multiplataforma de divulgación, exploración y seguimiento de fenómenos astronómicos, desarrollada como proyecto de PES (UPC-FIB). Este monorepo contiene la app móvil y el panel de administración, el backend, la infraestructura y la documentación del proyecto.
+
+Para empezar a contribuir, consulta la [guía de onboarding de ingeniería](obsidian_vault/guies/onboarding-enginyeria.md), que enlaza las prácticas vigentes y las fuentes de verdad del proyecto (en catalán).
 
 ## Qué ofrece la app
 
@@ -41,12 +41,12 @@ flowchart LR
     subgraph VIRTECH[Servidor Virtech - Docker Compose]
         NPM[nginx-proxy-manager<br/>TLS, sirve media + SPA admin]
         API[api<br/>FastAPI: REST + WebSocket + APScheduler]
-        MOD[moderation<br/>Kev-4B]
+        MOD[moderation<br/>SingGuard + Falconsai, no en producción]
         REDIS[(Redis 8<br/>cache + pub/sub)]
         PG[(PostgreSQL 18<br/>+ PostGIS)]
         VOL[(volumen media)]
         NPM -- proxy_pass --> API
-        API -- HTTP síncrono --> MOD
+        API -. moderación asíncrona, aún sin conectar .-> MOD
         API --> REDIS
         API --> PG
         API --- VOL
@@ -73,7 +73,7 @@ Detalles: [infraestructura](infra/README.es.md) · [arquitectura del backend](ba
 | Frontend | React Native + Expo, TypeScript, Tailwind, i18next, SQLite, `pnpm` |
 | Backend | Python, FastAPI, SQLModel + Alembic, APScheduler, `uv` |
 | Datos | PostgreSQL 18 + PostGIS, Redis 8 |
-| Moderación | Kev-4B (modelo local) |
+| Moderación | Modelos locales (reglas de spam + SingGuard para texto, Falconsai para imagen). El servicio y el cliente del backend existen; ninguna funcionalidad los usa todavía y no está desplegado en producción. La moderación asíncrona sigue prevista ([detalle](infra/README.es.md#servicio-de-moderación)) |
 | Autenticación | Google OAuth2 + PKCE |
 | Infraestructura | Docker Compose, nginx-proxy-manager, GitHub Actions, GHCR |
 | Calidad | `ruff`, `mypy`, ESLint, Prettier, `pytest`, Jest, SonarQube Cloud |

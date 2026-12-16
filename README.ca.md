@@ -6,9 +6,9 @@
 
 [English](README.md) | **Català** | [Español](README.es.md)
 
-> 🚧 **En construcció.** El projecte és en fase d'incepció/primer sprint. L'estructura i el contingut següents descriuen l'estat **previst** segons la documentació del projecte i poden canviar.
-
 **Perseida** és una aplicació mòbil multiplataforma de divulgació, exploració i seguiment de fenòmens astronòmics, desenvolupada com a projecte de PES (UPC-FIB). Aquest monorepo conté l'app mòbil i el panell d'administració, el backend, la infraestructura i la documentació del projecte.
+
+Per començar a contribuir, consulta la [guia d'onboarding d'enginyeria](obsidian_vault/guies/onboarding-enginyeria.md), que enllaça les pràctiques vigents i les fonts de veritat del projecte.
 
 ## Què ofereix l'app
 
@@ -41,12 +41,12 @@ flowchart LR
     subgraph VIRTECH[Servidor Virtech - Docker Compose]
         NPM[nginx-proxy-manager<br/>TLS, serveix media + SPA admin]
         API[api<br/>FastAPI: REST + WebSocket + APScheduler]
-        MOD[moderation<br/>Kev-4B]
+        MOD[moderation<br/>SingGuard + Falconsai, no a producció]
         REDIS[(Redis 8<br/>cache + pub/sub)]
         PG[(PostgreSQL 18<br/>+ PostGIS)]
         VOL[(volum media)]
         NPM -- proxy_pass --> API
-        API -- HTTP síncron --> MOD
+        API -. moderació asíncrona, encara sense connectar .-> MOD
         API --> REDIS
         API --> PG
         API --- VOL
@@ -73,7 +73,7 @@ Detalls: [infraestructura](infra/README.ca.md) · [arquitectura del backend](bac
 | Frontend | React Native + Expo, TypeScript, Tailwind, i18next, SQLite, `pnpm` |
 | Backend | Python, FastAPI, SQLModel + Alembic, APScheduler, `uv` |
 | Dades | PostgreSQL 18 + PostGIS, Redis 8 |
-| Moderació | Kev-4B (model local) |
+| Moderació | Models locals (regles de spam + SingGuard per al text, Falconsai per a la imatge). El servei i el client del backend existeixen; cap funcionalitat els usa encara i no està desplegat a producció. La moderació asíncrona continua prevista ([detall](infra/README.ca.md#servei-de-moderació)) |
 | Autenticació | Google OAuth2 + PKCE |
 | Infraestructura | Docker Compose, nginx-proxy-manager, GitHub Actions, GHCR |
 | Qualitat | `ruff`, `mypy`, ESLint, Prettier, `pytest`, Jest, SonarQube Cloud |

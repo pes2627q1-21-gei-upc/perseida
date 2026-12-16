@@ -11,12 +11,20 @@ from app.domain.direct_chat.models import (
     DirectConversation,
     DirectCursor,
     DirectMessage,
+    DirectMessageKind,
     DirectMessagePage,
     UserBlock,
 )
 from app.domain.shared.errors import NotFoundError
-from app.domain.shared.moderation import ModerationResult
+from app.domain.shared.moderation import ModerationStatus
 from tests.fakes.chat import ChatFakes
+
+
+def _visible_to(message: DirectMessage, reader_id: uuid.UUID) -> bool:
+    return (
+        message.moderation_status is ModerationStatus.APPROVED
+        or message.sender_id == reader_id
+    )
 
 
 class InMemoryDirectConversationRepository:
@@ -72,11 +80,13 @@ class InMemoryDirectConversationRepository:
         assert self.message_source is not None
         summaries = []
         for conversation in await self.list_of(user_id):
+            # TG-81 (#711): what the other has not got approved is not shown to
+            # this user, nor counted as unread.
             own = sorted(
                 (
                     m
                     for m in self.message_source.messages
-                    if m.conversation_id == conversation.id
+                    if m.conversation_id == conversation.id and _visible_to(m, user_id)
                 ),
                 key=lambda m: (m.sent_at, m.id),
             )
@@ -116,14 +126,33 @@ class InMemoryDirectMessageRepository:
             None,
         )
 
+    def _minigame_twin(self, message: DirectMessage) -> DirectMessage | None:
+        """Like the real repository: one minigame message per challenge and kind."""
+        if message.kind is DirectMessageKind.TEXT:
+            return None
+        return next(
+            (
+                m
+                for m in self.messages
+                if m.minigame_challenge_id == message.minigame_challenge_id
+                and m.kind is message.kind
+            ),
+            None,
+        )
+
     async def add(
         self, message: DirectMessage, *, origin: str | None = None
     ) -> DirectMessage:
-        existing = await self.find_by_client_id(
-            message.sender_id, message.client_message_id
-        )
-        if existing is not None:
-            return existing
+        if message.kind is not DirectMessageKind.TEXT:
+            twin = self._minigame_twin(message)
+            if twin is not None:
+                return twin
+        else:
+            existing = await self.find_by_client_id(
+                message.sender_id, message.client_message_id
+            )
+            if existing is not None:
+                return existing
         # Like the real repository: ``sent_at`` is strictly increasing per conversation.
         latest = max(
             (
@@ -142,10 +171,22 @@ class InMemoryDirectMessageRepository:
         return message
 
     async def page(
-        self, conversation_id: uuid.UUID, before: DirectCursor | None, limit: int
+        self,
+        conversation_id: uuid.UUID,
+        before: DirectCursor | None,
+        limit: int,
+        reader_id: uuid.UUID | None = None,
     ) -> DirectMessagePage:
+        # TG-81 (#711): the reader sees the approved messages and her own ones.
+        # Without a reader nothing is filtered, so the tests of the filter catch a
+        # service that forgets to pass it.
         newest_first = sorted(
-            (m for m in self.messages if m.conversation_id == conversation_id),
+            (
+                m
+                for m in self.messages
+                if m.conversation_id == conversation_id
+                and (reader_id is None or _visible_to(m, reader_id))
+            ),
             key=lambda m: (m.sent_at, m.id),
             reverse=True,
         )
@@ -172,6 +213,8 @@ class InMemoryDirectMessageRepository:
             for m in self.messages
             if m.conversation_id == conversation_id
             and m.sender_id != user_id
+            # Only approved content counts, like the adapter (TG-81, #711).
+            and m.moderation_status is ModerationStatus.APPROVED
             and (since is None or m.sent_at > since)
         )
 
@@ -254,12 +297,15 @@ class _LoggedMessages(InMemoryDirectMessageRepository):
         self, message: DirectMessage, *, origin: str | None = None
     ) -> DirectMessage:
         self.log.append("save")
+        twin = self._minigame_twin(message)
+        if twin is not None:
+            return twin
         # The base ``add`` would go through the overridden ``find_by_client_id``
         # and log a second "find": call the base lookup explicitly.
         existing = await InMemoryDirectMessageRepository.find_by_client_id(
             self, message.sender_id, message.client_message_id
         )
-        if existing is not None:
+        if existing is not None and message.kind is DirectMessageKind.TEXT:
             return existing
         self.messages.append(message)
         self.outbox.append((message, origin))
@@ -277,7 +323,7 @@ class _LoggedBlocks(InMemoryUserBlockRepository):
 
 
 class _Chat(ChatFakes):
-    """Limiter and moderator of the event chat, with a way to make the limiter fail."""
+    """Limiter of the event chat, with a way to make the limiter fail."""
 
     def __init__(self) -> None:
         super().__init__()
@@ -289,15 +335,12 @@ class _Chat(ChatFakes):
             raise ExternalServiceError("REDIS_UNAVAILABLE")
         return await super().hit(user_id)
 
-    async def moderate(self, text: str) -> ModerationResult:
-        return await super().moderate(text)
-
 
 class DirectChatHarness:
     """Every port of the direct chat service, all writing to one ordered ``log``.
 
-    The limiter and the moderator are those of ``ChatFakes`` (flags ``allowed`` and
-    ``approved``); they log ``"rate"`` and ``"moderate"`` into the same list.
+    The limiter is that of ``ChatFakes`` (flag ``allowed``); it logs ``"rate"`` into
+    the same list.
     """
 
     def __init__(self) -> None:

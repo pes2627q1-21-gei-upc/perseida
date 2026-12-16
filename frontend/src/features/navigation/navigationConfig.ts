@@ -1,14 +1,21 @@
 import type { Icon } from 'phosphor-react-native';
 import { Chats, House, Planet, Trophy, User } from 'phosphor-react-native';
 
-export type TabRouteName = 'index' | 'events' | 'chat' | 'gamification' | 'profile';
-export type HiddenRouteName = 'map' | 'apod' | 'quiz';
+export type TabRouteName = 'index' | 'events/index' | 'chat' | 'gamification' | 'profile';
+export type HiddenRouteName =
+  'map' | 'apod' | 'quiz' | 'notification-preferences' | 'pending' | 'locked-achievements';
 export type HiddenNestedRouteName =
   | 'meeting-points/[eventId]'
   | 'outings/index'
   | 'outings/new'
   | 'outings/[id]/index'
-  | 'outings/[id]/edit';
+  | 'outings/[id]/edit'
+  | 'zones/[eventId]'
+  | 'minigame/[challengeId]'
+  | 'users/[id]'
+  | 'follows/[id]'
+  | 'events/[id]'
+  | 'events/summary/[id]';
 
 export interface TabItem {
   name: TabRouteName;
@@ -30,7 +37,7 @@ export const TAB_CONFIG: readonly TabItem[] = [
     testID: 'tab-home',
   },
   {
-    name: 'events',
+    name: 'events/index',
     titleKey: 'nav.events',
     shortTitleKey: 'nav.short.events',
     icon: Planet,
@@ -57,7 +64,14 @@ export const TAB_CONFIG: readonly TabItem[] = [
   },
 ] as const;
 
-export const HIDDEN_ROUTES: readonly HiddenRouteName[] = ['map', 'apod', 'quiz'] as const;
+export const HIDDEN_ROUTES: readonly HiddenRouteName[] = [
+  'map',
+  'apod',
+  'quiz',
+  'notification-preferences',
+  'pending',
+  'locked-achievements',
+] as const;
 
 /**
  * Hidden routes inside a folder of the (app) group with no layout of its own (TG-352): declared
@@ -70,4 +84,10 @@ export const HIDDEN_NESTED_ROUTES: readonly HiddenNestedRouteName[] = [
   'outings/new',
   'outings/[id]/index',
   'outings/[id]/edit',
+  'zones/[eventId]',
+  'users/[id]',
+  'minigame/[challengeId]',
+  'follows/[id]',
+  'events/[id]',
+  'events/summary/[id]',
 ] as const;

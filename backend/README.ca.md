@@ -27,7 +27,7 @@ Un únic procés FastAPI integra tres responsabilitats:
 | Cache / pub-sub | Redis 8 (cache lazy amb TTL; res es persisteix només aquí) |
 | Planificador | APScheduler |
 | Autenticació | Google OAuth2 + PKCE · validació de tokens de Google via JWKS · sessió pròpia del backend (JWT) |
-| Moderació | Microservei Kev-4B (model local, crida síncrona) |
+| Moderació | Microservei local `moderation`: SingGuard (text, amb regles de spam) i Falconsai (imatges), pensat per a moderació asíncrona ([ADR-0041](../obsidian_vault/decisions/0041-moderacio-local-asincrona-amb-singguard-i-falconsai.md)); encara no el fa servir cap funcionalitat ni és desplegat a producció |
 | Dependències | `uv` (versions exactes, `uv.lock` versionat) |
 | Qualitat | `ruff` (lint + format, complexitat màx. 10), `mypy` estricte, SonarQube Cloud, `bandit` (seguretat del codi), `pip-audit` (vulnerabilitats de les dependències, OSV) |
 | Tests | `pytest`, `pytest-asyncio`, `pytest-cov`, `pytest-randomly`, `pytest-xdist`, `httpx`, `respx` |
@@ -38,7 +38,7 @@ Un únic procés FastAPI integra tres responsabilitats:
 flowchart TB
     subgraph Infrastructure
         CTRL[Controllers<br/>rutes FastAPI]
-        REPO[(Repositoris i clients<br/>PostgreSQL, Redis, NASA,<br/>Kev-4B, FCM)]
+        REPO[(Repositoris i clients<br/>PostgreSQL, Redis, NASA,<br/>moderation, FCM)]
     end
     subgraph Application
         SVC["Services<br/>(casos d'ús)"]
@@ -83,7 +83,7 @@ backend/
 │   ├── fakes/             # ports en memòria per als tests
 │   ├── fixtures/          # respostes enregistrades de NASA/meteo, dades geo
 │   ├── factories/         # usuaris, esdeveniments, missatges, fites
-│   └── moderation_dataset/# joc etiquetat d'avaluació de Kev-4B (ca/es/en)
+│   └── moderation_dataset/# conjunt d'avaluació de la moderació de text (ca/es/en)
 ├── pyproject.toml
 └── uv.lock
 ```
@@ -151,6 +151,8 @@ APScheduler (`AsyncIOScheduler`) s'executa dins del procés de l'API: s'inicia a
 |---|---|---|
 | `SCHEDULER_ENABLED` | `true` | amb `false` no s'inicia el planificador ni apareix a `/api/health` |
 | `SCHEDULER_TIMEZONE` | `UTC` | fus horari IANA del planificador |
+| `EVENT_NOTIFICATIONS_INTERVAL_SECONDS` | `300` | segons entre execucions de la tasca de recordatoris d'esdeveniments (> 0) |
+| `STORIES_PURGE_INTERVAL_SECONDS` | `900` | segons entre execucions de la purga de les publicacions de 24 h caducades (> 0) |
 
 **Registrar una tasca** (l'únic lloc): afegeix una línia a `register_jobs` de `app/infrastructure/scheduler/jobs.py`, amb el port `JobScheduler` (`app/domain/scheduler/ports.py`):
 
@@ -269,6 +271,17 @@ L'API no arrenca sense `NASA_API_KEY`. En producció ve del secret de GitHub `NA
 >
 > Límits del feed: només es guarden imatges (`.jpg`, `.jpeg`, `.png`, `.gif`, `.webp`); una entrada de vídeo es descarta (`APOD_UNAVAILABLE` si l'API tampoc pot respondre). La data d'una entrada és el dia UTC de la publicació i el text d'`explanation` i `copyright` es converteix d'HTML a text pla. La fallada d'una crida es guarda 15 minuts només quan fallen el feed **i** l'API.
 
+## Fitxa d'un esdeveniment (TG-55)
+
+`GET /api/events/{event_id}/details?lang=&lat=&lon=` (públic) retorna les dades tècniques i una explicació física curada d'un esdeveniment ([ADR-0043](../obsidian_vault/decisions/0043-dades-tecniques-dels-esdeveniments-en-jsonb-i-calcul-en-lectura.md)). `EventResponse` i el contracte amb Spotwise no canvien: la fitxa és una resposta a part, una unió discriminada per `category` (`launch`, `lunar`, `meteor_shower`, `solar`) on tots els camps hi són sempre i poden ser `null`. `lang` és `ca`, `es` o `en` (per defecte `en`); `lat` i `lon` (tots dos o cap, si no 422) només importen en els eclipsis solars. 404 `EVENT_NOT_FOUND`.
+
+- **Una font que falla no fa fallar la fitxa:** una Lluna fora de les efemèrides, l'USNO caigut o un valor fora de rang surten com a `null` amb un avís i la resposta és 200. Unes dades tècniques d'una altra categoria que la de l'esdeveniment són un error nostre: 500 `INTERNAL_ERROR`.
+- **D'on surten les dades:** llançaments (coet, proveïdor, estat, missió, òrbita, plataforma) de la mateixa crida de Launch Library 2 que l'esdeveniment; Lluna calculada en llegir amb Skyfield i les efemèrides del repositori (sense xarxa; fora del 2026-2030 no hi ha camps lunars); pluges de meteors del `technical_data` desat a l'esdeveniment; tipus d'eclipsi solar del títol de l'USNO i la vista local de l'USNO.
+- **Vista local d'un eclipsi:** `GET https://aa.usno.navy.mil/api/eclipses/solar/date` (sense clau) per al lloc arrodonit a 1 decimal (uns 11 km), a la cache de Redis 7 dies amb la clau `eclipse:local:<data>:<lat>:<lon>`, una sola crida per clau alhora i una marca de fallada de 60 s. Si l'USNO falla, la fitxa surt sense dades locals. La durada és la de l'eclipsi visible al lloc, no la de la totalitat. L'obscuració és una fracció de 0 a 1 i la durada, en segons.
+- **Mantenir les dades:** `app/infrastructure/events/data/meteor_showers.json` té les nou pluges principals de cada any, copiades de la taula 5 del [calendari de la IMO](https://www.imo.net/files/meteor-shower/cal2026.pdf) (AR/Dec del radiant en graus, velocitat, índex de població). Per afegir un any, copia'n la taula 5 (la constel·lació del radiant es va derivar una vegada de l'AR/Dec amb Skyfield; les Perseides es desen com a `Per` per decisió). `app/infrastructure/events/data/event_explanations.json` té les explicacions en ca/es/en com a text pla (mai generades en execució); una clau que no hi és cau a la del pare (`solar.x` a `solar`) i el fitxer es valida en arrencar.
+- **Privadesa i límits:** el `lat`/`lon` de l'usuari no arriben als logs (la línia d'accés d'uvicorn de `/api/events` es registra sense la query string, els avisos de l'aplicació no inclouen el lloc i NPM desactiva els logs d'accés i d'error a les rutes d'esdeveniments). Els endpoints d'esdeveniments mantenen el límit d'entrada compartit de 600 peticions per minut amb ràfega de 100. USNO té un sostre operatiu provisional de sortida del backend per procés de 30 crides per minut amb ràfega de 5, compartit entre els clients i sense dependre de la IP ni de les coordenades; no hi ha cap quota numèrica oficial publicada per USNO i les lectures resoltes des de la cache no consumeixen crides (vegeu `infra/README.ca.md`).
+- **Cap variable d'entorn nova.** La migració `73b992c432d4` afegeix la columna JSONB nul·lable `astronomical_events.technical_data`.
+
 ## Punts de trobada (Spotwise)
 
 `GET /api/meeting-points?profile=watch_party|study&lat=…&lon=…` recomana espais de Spotwise (biblioteques i cafeteries) a prop de la usuària (TG-352). Contracte: `obsidian_vault/arquitectura/contracte-spotwise.md`. Cal sessió (401 `INVALID_SESSION`, 403 si el compte és suspès o esborrat).
@@ -284,6 +297,79 @@ L'API no arrenca sense `NASA_API_KEY`. En producció ve del secret de GitHub `NA
 | `SPOTWISE_API_TOKEN` | (buida: mock) | Token que Spotwise ens passa per privat. S'envia a la capçalera `Authorization: Token …`, mai a la URL ni als logs. En producció ve del secret de GitHub `SPOTWISE_API_TOKEN`; mai en facis commit. |
 | `SPOTWISE_URL` | `http://nattech.fib.upc.edu:40420` | URL base de Spotwise (Spotwise només serveix HTTP) |
 | `SPOTWISE_TIMEOUT_SECONDS` | `5` | Temps d'espera de cada petició (el que recomana Spotwise) |
+
+## Worker i client de moderació (TG-81, TG-101)
+
+L'API arrenca un worker de moderació (`app/application/moderation/worker.py`) com a tasca del `lifespan`. Treu la cua `moderation_queue` d'un en un, per ordre d'arribada, i aplica el veredicte del servei intern `moderation` (client a `app/infrastructure/moderation`). Amb `MODERATION_ENABLED=false` (per defecte, i a producció fins que hi hagi la cua de revisió humana) aprova el contingut encuat sense cridar el servei. Encès, és fail-closed: res no s'aprova sense veredicte. Els logs no porten contingut. Contracte i comportament: `obsidian_vault/arquitectura/components/moderation.md` i `obsidian_vault/arquitectura/model-de-domini.md`.
+
+| Variable | Per defecte | Significat |
+|---|---|---|
+| `MODERATION_URL` | `http://moderation:8000` | URL base `http` o `https`. Es rebutgen en carregar els ajustos: port o host invàlid, port 0, query, fragment, credencials o un espai inicial |
+| `MODERATION_TIMEOUT_SECONDS` | `10` | Termini total d'una petició, sense l'espera del torn. Positiu i finit; el valor encara no està validat |
+| `MODERATION_ENABLED` | `false` | `true` avalua el contingut encuat amb el servei `moderation`; `false` l'aprova sense cridar el servei |
+
+## Avaluació de la moderació de text (TG-101)
+
+`scripts/evaluate_moderation.py` envia d'una en una les frases de `tests/moderation_dataset/text.jsonl` al servei `moderation` i escriu un informe en Markdown amb les deteccions i els falsos positius per idioma i grup. S'executa a mà, mai a la CI, amb el servei en marxa.
+
+Per exposar el servei en local:
+
+```bash
+docker run -d --name perseida-moderation-eval --cpus 1 --memory 2300m --memory-swap 2300m -p 127.0.0.1:8000:8000 perseida-moderation:latest
+```
+
+Espera que `http://127.0.0.1:8000/health` respongui 200 abans d'executar l'script.
+
+```bash
+cd backend                    # des de l'arrel del repositori
+uv run python -m scripts.evaluate_moderation   # opcions: --dataset PATH, --url URL
+```
+
+Després d'executar-lo, elimina el contenidor:
+
+```bash
+docker rm -f perseida-moderation-eval
+```
+
+- La URL per defecte és `http://127.0.0.1:8000`. El Docker Compose no publica cap port de `moderation`, de manera que cal arrencar un contenidor a part amb la imatge construïda en local (`perseida-moderation:latest`). El port 8000 ha d'estar lliure (l'API el fa servir per defecte).
+- Cada petició fa servir `MODERATION_TIMEOUT_SECONDS`.
+- No hi ha llindar d'aprovació i la categoria retornada no es puntua. Les peticions sense veredicte es compten a part i fan que el codi de sortida sigui 1.
+- Xifres vigents i límits: `obsidian_vault/arquitectura/components/moderation.md`.
+
+## Notificacions push (FCM, TG-73)
+
+L'API envia notificacions push als dispositius Android amb Firebase Cloud Messaging i `firebase-admin` 7.7.0 (decisió: `obsidian_vault/decisions/0036-notificacions-push-amb-fcm-directe-i-registre-de-tokens.md`; proveïdor: `obsidian_vault/arquitectura/serveis-externs.md`). L'app registra el token FCM de cada dispositiu; el xat directe és el primer consumidor (quan el destinatari no té cap WebSocket obert).
+
+| Endpoint | Què fa |
+|---|---|
+| `POST /api/devices` | Cos `{token, platform}` (`android` o `ios`). Registra o renova el token del dispositiu de l'usuari de la sessió; respon 200 `{id, platform}`. Idempotent: si el token era d'un altre usuari, passa a aquest |
+| `POST /api/devices/unregister` | Cos `{token}`. Esborra el token; 204 sempre (un token desconegut o d'un altre usuari també respon 204) |
+| `POST /api/auth/logout` | Cos opcional `{device_token}`: a més de tancar la sessió, dona de baixa aquest dispositiu. Sempre 204: un `device_token` que no és text s'ignora, i si la baixa falla no es dona de baixa (va per `google_sub` i no depèn de l'estat del compte: un compte suspès o esborrat també es dona de baixa), però el logout respon 204 igualment |
+| `POST /api/admin/devices/push-test` | Cos `{user_id, title, body}`. Envia un push de prova a tots els dispositius de l'usuari. Només rol admin: 200 `{sent}`, 403 `INSUFFICIENT_ROLE`, 503 `PUSH_UNAVAILABLE` si FCM no respon |
+
+Tots exigeixen sessió (401 `INVALID_SESSION`) i validen el cos (422 `VALIDATION_ERROR`).
+
+- Un token que FCM declara mort (`UNREGISTERED` o `INVALID_ARGUMENT`) es purga; qualsevol altre error per token (quota, servidor, credencials) el conserva. Els enviaments van en trossos de 500, amb temps d'espera i sense reintents (best effort).
+- Un push del xat directe porta com a títol el nom del remitent (`Perseida` si no es troba), com a cos el text tallat a 100 caràcters i com a dades `conversation_id`.
+- Sense `FCM_CREDENTIALS_JSON`, o amb un JSON invàlid, l'API arrenca igualment amb un enviador que no envia res i deixa un sol avís al log.
+- Els logs mai porten un token complet (només els últims 6 caràcters) ni les credencials.
+- No cobert (fora d'abast): límit de dispositius per usuari, *rate limit*, iOS (APNs).
+
+| Variable | Per defecte | Significat |
+|---|---|---|
+| `FCM_CREDENTIALS_JSON` | (buida: push desactivat) | JSON del compte de servei de Firebase **en una sola línia**. Secret: mai en facis commit. En producció ve del secret de GitHub `FCM_CREDENTIALS_JSON` |
+| `FCM_TIMEOUT_SECONDS` | `10` | Temps d'espera de cada crida a FCM |
+
+## Recordatoris d'esdeveniments (TG-75)
+
+La tasca `event-notifications` (registrada a `register_jobs`, `app/infrastructure/scheduler/jobs.py`) executa `EventNotificationService.run()` cada `EVENT_NOTIFICATIONS_INTERVAL_SECONDS` segons (`300` per defecte, ha de ser > 0) i envia un push a qui vol saber de cada esdeveniment dels propers 7 dies, una sola vegada per antelació (1 h, 1 d o 7 d) i en el seu idioma. No llança mai: un error en un esdeveniment o en un usuari es registra i la resta continua. Decisió i regles: `obsidian_vault/decisions/0040-recordatoris-d-esdeveniments-amb-el-planificador.md`.
+
+- **Qui:** usuaris actius amb almenys un dispositiu registrat que estiguin subscrits a l'esdeveniment, amb una preferència desada que hi coincideixi (categoria i radi) o que mai n'hagin desat cap (per defecte: totes les categories, 1 dia). Una preferència desada sense categories (notificacions apagades) no rep mai l'avís, encara que estigui subscrit.
+- **Una vegada:** cada avís es reclama a `event_notification_deliveries` (`UNIQUE (user_id, event_id, lead_time)`) abans d'enviar-lo; un enviament fallit, o que no arriba a cap dispositiu, es marca `failed` i no es reintenta.
+- **Esdeveniments:** la tasca els llegeix amb `EventService.upcoming(7)`, amb el mateix cache de Redis i TTL que l'API (no crida les fonts més sovint).
+- **Endpoint de prova:** `POST /api/admin/events/{event_id}/push-test` (rol admin) envia l'avís només als dispositius de l'administrador que crida, en el seu idioma i amb l'antelació que toca ara (o 1 dia), i no registra res. Respon 200 `{sent}`, 404 `EVENT_NOT_FOUND`, 403 `INSUFFICIENT_ROLE`, 503 `PUSH_UNAVAILABLE`.
+
+La tasca `stories-purge` executa `StoryService.purge_expired()` cada `STORIES_PURGE_INTERVAL_SECONDS` segons (`900` per defecte, ha de ser > 0): esborra les publicacions de 24 h caducades, sigui quin sigui el seu estat, i la seva imatge; si la imatge no es pot esborrar, la publicació es conserva i la propera execució ho torna a provar (TG-68).
 
 ## Quiz diari
 
@@ -400,7 +486,7 @@ Xat per esdeveniment astronòmic ([ADR-0033](../obsidian_vault/decisions/0033-xa
 
 Cada missatge té `id`, `room_id`, `author {id, name}`, `text` (ja net pel servidor) i `sent_at`; `author.name` és el nom del perfil (pot ser `null`) i mai el correu.
 
-**Sala del WebSocket.** `chat:event:<event_id>` (l'UUID en forma canònica), al canal de Redis `room:chat:event:<event_id>`. El client envia `subscribe` i després `message` amb `payload {"text": "...", "client_message_id": "<UUID>"}`; el `client_message_id` (UUID canònic, generat una sola vegada per missatge i reutilitzat en cada reintent) és obligatori. El servidor respon amb l'ack `{id, sent_at}` del missatge desat i envia el missatge complet a la resta de subscriptors de la sala (l'emissor no el rep una altra vegada). Errors: `VALIDATION_ERROR`, `NOT_SUBSCRIBED`, `FORBIDDEN`, `RATE_LIMITED`, `CHAT_MESSAGE_EMPTY`, `CHAT_MESSAGE_TOO_LONG` (màxim 1000 caràcters un cop net), `CHAT_MESSAGE_REJECTED`, `CHAT_IDEMPOTENCY_CONFLICT` (la mateixa clau amb una altra sala o un altre text) i `PUBSUB_UNAVAILABLE` (el missatge és desat però no s'ha pogut publicar; reintentar amb la mateixa clau el publica de nou). Quan la usuària es dona de baixa de l'esdeveniment, el servidor envia un frame `unsubscribe` de la sala.
+**Sala del WebSocket.** `chat:event:<event_id>` (l'UUID en forma canònica), al canal de Redis `room:chat:event:<event_id>`. El client envia `subscribe` i després `message` amb `payload {"text": "...", "client_message_id": "<UUID>"}`; el `client_message_id` (UUID canònic, generat una sola vegada per missatge i reutilitzat en cada reintent) és obligatori. El servidor respon amb l'ack `{id, sent_at}` del missatge desat i envia el missatge complet a la resta de subscriptors de la sala (l'emissor no el rep una altra vegada). Errors: `VALIDATION_ERROR`, `NOT_SUBSCRIBED`, `FORBIDDEN`, `RATE_LIMITED`, `CHAT_MESSAGE_EMPTY`, `CHAT_MESSAGE_TOO_LONG` (màxim 1000 caràcters un cop net), `CHAT_IDEMPOTENCY_CONFLICT` (la mateixa clau amb una altra sala o un altre text) i `PUBSUB_UNAVAILABLE` (el missatge és desat però no s'ha pogut publicar; reintentar amb la mateixa clau el publica de nou). Quan la usuària es dona de baixa de l'esdeveniment, el servidor envia un frame `unsubscribe` de la sala.
 
 **Flux d'un missatge.** Comprovació de l'esdeveniment i de la subscripció, neteja del text, comprovació d'idempotència, límit de freqüència, moderació, desat, publicació i ack; s'atura al primer error. El moderador és provisional (ho aprova tot) fins a #81.
 
@@ -445,3 +531,26 @@ Inicia sessió (`POST /api/auth/google`), subscriu-te a un esdeveniment (`PUT /a
 ## Equip
 
 Manel Alaminos · Simona Duelt · Alex Garcia · Oriol Orbea · Javier Pascual · Raquel Rubio
+
+## Dades E2E del backend (TG-361)
+
+Feu servir una base PostgreSQL/PostGIS i una instància Redis efímeres. Configureu
+`APP_ENV=e2e`, `E2E_LOGIN_ENABLED=true`, `POSTGRES_DB=perseida_e2e` i
+`REDIS_DB=15`; el host de PostgreSQL ha de ser `db` o loopback, i el de Redis
+`cache` o loopback. Configureu la resta de variables de base de dades, Redis,
+JWT, client de Google i NASA amb valors sintètics de prova. Executeu les
+migracions amb `alembic upgrade head` i després `python -m app.infrastructure.e2e.seed` abans
+d'arrencar l'API.
+
+**El seed reinicia les taules mutables i buida la base Redis 15.** No l'apunteu
+mai a dades que calgui conservar: comprovar el host no garanteix que el servei
+sigui efímer. Torneu-lo a executar entre proves només amb les altres proves
+aturades. L'esdeveniment i la sala tenen identificadors estables; l'esdeveniment
+comença demà a les 12:00 UTC perquè continuï visible. El login de prova està
+absent per defecte i l'arrencada de l'app el rebutja en producció. En mode E2E
+es desactiven el refresc d'esdeveniments, el planificador, l'HTTP extern dels
+clients del cicle de vida i FCM. Manteniu també l'entorn aïllat de la xarxa.
+
+La URL de la imatge APOD apunta a loopback per evitar peticions externes; com
+que encara no hi ha cap servidor HTTPS local d'imatges, la imatge no es mostra.
+El text APOD està disponible. Aquesta dada no verifica la representació d'imatges.

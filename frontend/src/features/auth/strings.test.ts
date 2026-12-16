@@ -1,4 +1,5 @@
 import { AppError, networkError } from '../../shared/errors';
+import i18n from '../../shared/i18n';
 import * as strings from './strings';
 import { authErrorMessage, toAuthErrorMessage } from './strings';
 
@@ -103,5 +104,21 @@ describe('Auth error messages mapping', () => {
 describe('fixed texts (US #93)', () => {
   it('TG-93 c4 no longer keeps the sign-in texts in code: they live in locales/', () => {
     expect('authStrings' in strings).toBe(false);
+  });
+});
+
+describe('ACCOUNT_SUSPENDED text in the three languages (TG-78 criterion 7)', () => {
+  afterEach(async () => {
+    await i18n.changeLanguage('ca');
+  });
+
+  it.each([
+    ['ca', 'El teu compte està suspès.'],
+    ['es', 'Tu cuenta está suspendida.'],
+    ['en', 'Your account is suspended.'],
+  ])('shows the suspended account text in %s', async (language, text) => {
+    await i18n.changeLanguage(language);
+
+    expect(authErrorMessage('ACCOUNT_SUSPENDED')).toBe(text);
   });
 });

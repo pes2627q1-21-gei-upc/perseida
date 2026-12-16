@@ -1,3 +1,4 @@
+import { useQueryClient } from '@tanstack/react-query';
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Modal, Platform, StyleSheet, Text, View } from 'react-native';
@@ -7,6 +8,8 @@ import { readingMaxWidth, type Theme, touch, useTheme } from '../../../shared/th
 import { GelButton, GlassPanel, QuietButton } from '../../../shared/ui';
 import { useAnnounceOnIos } from '../../../shared/a11y/useAnnounceOnIos';
 import type { Achievement } from '../api/getMyAchievements';
+import { recordAchievementShare } from '../api/recordAchievementShare';
+import { achievementKeys } from '../hooks/useMyAchievements';
 import { shareAchievement } from '../share/shareAchievement';
 import { CATEGORY_ICONS } from './categoryIcons';
 import { useAchievementDescription } from './useAchievementDescription';
@@ -58,8 +61,10 @@ function DialogContent({
   const styles = createStyles(theme);
   const achievementName = useAchievementName();
   const achievementDescription = useAchievementDescription();
+  const client = useQueryClient();
   const [sharing, setSharing] = useState(false);
   const [failed, setFailed] = useState(false);
+  const [copied, setCopied] = useState(false);
   const CategoryIcon = CATEGORY_ICONS[achievement.category];
   const name = achievementName(achievement);
   const shareError = failed ? errorMessage(t, 'SHARE_FAILED', true) : undefined;
@@ -69,8 +74,14 @@ function DialogContent({
   const share = async () => {
     setSharing(true);
     setFailed(false);
+    setCopied(false);
     try {
-      await shareAchievement(name, t);
+      // Once recorded, the achievements are read again: the profile behind stays mounted (TG-862).
+      const outcome = await shareAchievement(name, t, async () => {
+        await recordAchievementShare(achievement.code);
+        await client.invalidateQueries({ queryKey: achievementKeys.mine() });
+      });
+      setCopied(outcome === 'copied');
     } catch {
       // shareAchievement only throws SHARE_FAILED; closing the menu is not an error.
       setFailed(true);
@@ -106,6 +117,15 @@ function DialogContent({
             style={styles.error}
           >
             {shareError}
+          </Text>
+        ) : null}
+        {copied ? (
+          <Text
+            role="status"
+            accessibilityLiveRegion={Platform.OS === 'android' ? 'polite' : undefined}
+            style={styles.description}
+          >
+            {t('achievements.dialog.copied')}
           </Text>
         ) : null}
         <View style={styles.actions}>

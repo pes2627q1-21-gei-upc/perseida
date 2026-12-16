@@ -1,4 +1,4 @@
-import { useEffect } from 'react';
+import { type ComponentRef, useEffect, useRef } from 'react';
 import { useTranslation } from 'react-i18next';
 import {
   AccessibilityInfo,
@@ -13,29 +13,57 @@ import { errorMessage } from '../../../shared/errors';
 import { readingMaxWidth, useTheme } from '../../../shared/theme';
 import { GelButton, GlassPanel, QuietButton } from '../../../shared/ui';
 
-/** `onRetry` is only given for retryable errors (gestio-errors): the rest show just the message. */
+/**
+ * `onRetry` is only given for retryable errors (gestio-errors): the rest show just the message.
+ * `onDismiss` adds a button to close an error that is not about the data of the screen, such as
+ * the event of a reminder that is no longer available.
+ */
 type Props =
   | { state: 'loading' }
   | { state: 'empty'; message: string }
-  | { state: 'error'; code: string; onRetry?: () => void }
-  | { state: 'noLocation'; onShowList: () => void };
+  | {
+      state: 'error';
+      code: string;
+      onRetry?: () => void;
+      onDismiss?: () => void;
+    }
+  | { state: 'noLocation'; onShowAgenda: () => void };
 
 /**
  * Loading, empty and error states of the events map (TG-52, criterion 5): a glass panel in the
- * middle of the map or the list, so the map stays in view. The messages are read out by screen
+ * middle of the map, so the map stays in view. The messages are read out by screen
  * readers as they appear.
  */
 export function MapStatus(props: Props) {
   const { t } = useTranslation();
   const { colors, spacing, typography } = useTheme();
   // `onRetry` is only given for retryable errors, so it also picks the generic message.
-  const error =
-    props.state === 'error' ? errorMessage(t, props.code, props.onRetry !== undefined) : undefined;
+  let error: string | undefined;
+  if (props.state === 'error') {
+    error = errorMessage(t, props.code, props.onRetry !== undefined);
+  }
 
   useEffect(() => {
     // Android reads the live region by itself; iOS needs an explicit announcement.
     if (error && Platform.OS === 'ios') AccessibilityInfo.announceForAccessibility(error);
   }, [error]);
+
+  const alertRef = useRef<ComponentRef<typeof Text>>(null);
+  const dismissible = props.state === 'error' && props.onDismiss !== undefined;
+
+  useEffect(() => {
+    // A dismissible error comes up by itself (a reminder of an event that is gone): take the focus.
+    const alert = alertRef.current;
+    if (!dismissible || !alert) return;
+    if (Platform.OS !== 'web') {
+      AccessibilityInfo.sendAccessibilityEvent(alert, 'focus');
+      return;
+    }
+    // On the web the ref is the DOM node, which is not focusable by default.
+    const node = alert as unknown as HTMLElement;
+    node.tabIndex = -1;
+    node.focus?.();
+  }, [dismissible]);
 
   const textStyle = [typography.body, styles.text, { color: colors.text.primary }];
 
@@ -58,7 +86,12 @@ export function MapStatus(props: Props) {
             )}
             {props.state === 'error' && (
               <>
-                <Text accessibilityRole="alert" accessibilityLiveRegion="polite" style={textStyle}>
+                <Text
+                  ref={alertRef}
+                  accessibilityRole="alert"
+                  accessibilityLiveRegion="polite"
+                  style={textStyle}
+                >
                   {error}
                 </Text>
                 {props.onRetry && (
@@ -68,6 +101,9 @@ export function MapStatus(props: Props) {
                     onPress={props.onRetry}
                   />
                 )}
+                {props.onDismiss && (
+                  <QuietButton label={t('notifications.dismiss')} onPress={props.onDismiss} />
+                )}
               </>
             )}
             {props.state === 'noLocation' && (
@@ -75,7 +111,7 @@ export function MapStatus(props: Props) {
                 <Text accessibilityLiveRegion="polite" style={textStyle}>
                   {t('events.empty.noLocation')}
                 </Text>
-                <QuietButton label={t('events.empty.showList')} onPress={props.onShowList} />
+                <QuietButton label={t('events.empty.showAgenda')} onPress={props.onShowAgenda} />
               </>
             )}
           </View>

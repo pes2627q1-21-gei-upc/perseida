@@ -53,7 +53,7 @@ Preguntes d'aquesta skill (abans d'escriure):
 
 - `DomainError(code, message=None)`: `code` estable; `message` tècnic per a logs i `detail`, no per a l'usuari final (si falta, val el `code`). `ApplicationError` té la mateixa signatura i **no** hereta de `DomainError`.
 - `ApplicationError`: `UnauthorizedError` (401), `ForbiddenError` (403), `ExternalServiceError` (503, proveïdor extern caigut sense cache).
-- Status (confirmat, TG-304), a `STATUS_BY_ERROR` d'`infrastructure/api/error_handlers.py`, resolt per MRO: `NotFoundError` 404; `ConflictError` 409; `ValidationError` i `BusinessRuleViolation` 422; `UnauthorizedError` 401; `ForbiddenError` 403; `ExternalServiceError` 503; `DomainError`/`ApplicationError` base 400. Les classes d'error no porten el status: el domini no coneix HTTP.
+- Status (confirmat, TG-304), a `STATUS_BY_ERROR` d'`infrastructure/api/error_handlers.py`, resolt per MRO: `NotFoundError` 404; `ConflictError` 409; `ValidationError` i `BusinessRuleViolation` 422; `UnauthorizedError` 401; `ForbiddenError` 403; `PayloadTooLargeError` 413 (un fitxer pujat massa gran, TG-96); `ExternalServiceError` 503; `DomainError`/`ApplicationError` base 400. Les classes d'error no porten el status: el domini no coneix HTTP.
 
 ### Resposta RFC 9457 (`application/problem+json`)
 

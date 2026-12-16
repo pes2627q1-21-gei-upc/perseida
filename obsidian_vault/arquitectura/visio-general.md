@@ -2,9 +2,9 @@
 titol: "Visió general de l'arquitectura"
 tipus: arquitectura
 estat: vigent
-data: "2026-10-24"
-us: ["TG-85", "TG-37", "TG-39", "TG-89"]
-font: "README.md (arrel), infra/README.md, memòria §3.4, incepció 2 §6; Taiga: backlog (llistat de US, 2026-10-07); AGENTS.md (.agents/); ADR-0026 (TG-89)"
+data: "2026-12-12"
+us: ["TG-85", "TG-37", "TG-39", "TG-89", "TG-101", "TG-81", "TG-812"]
+font: "README.md (arrel), infra/README.md, memòria §3.4, incepció 2 §6; Taiga: backlog (llistat de US, 2026-10-07); AGENTS.md (.agents/); ADR-0026 (TG-89); estat de la moderació: infra/docker-compose.yml i backend/app/infrastructure/moderation/client.py (TG-101, #516); moderació asíncrona: ADR-0048, backend/app/infrastructure/moderation/config.py, perfil `moderation` d'infra/docker-compose.yml i infra/scripts/deploy.sh sense aquest perfil (TG-81, #714, 08/12/2026); revisió humana: ADR-0049 (TG-812, #848, 12/12/2026)"
 etiquetes: [arquitectura, visio-general, monorepo]
 ---
 
@@ -36,18 +36,19 @@ flowchart LR
     subgraph VIRTECH[Virtech server - Docker Compose]
         NPM[nginx-proxy-manager<br/>TLS, serves media + admin SPA]
         API[api<br/>FastAPI: REST + WebSocket + APScheduler]
-        MOD[moderation<br/>Kev-4B]
+        MOD[moderation<br/>SingGuard + Falconsai, no a producció]
         REDIS[(Redis 8<br/>cache + pub/sub)]
         PG[(PostgreSQL 18<br/>+ PostGIS)]
         VOL[(media volume)]
         NPM -- proxy_pass --> API
-        API -- sync HTTP --> MOD
+        API -. async moderation worker, off in production .-> MOD
         API --> REDIS
         API --> PG
         API --- VOL
         NPM --- VOL
     end
-    API --> NASA[NASA Open APIs<br/>APOD, NeoWs]
+    API --> NASA[NASA Open APIs<br/>APOD]
+    API --> JPL[JPL SSD API<br/>CAD, Sentry]
     API --> OTHER[Weather and<br/>light-pollution APIs]
     API --> FCM[Firebase Cloud Messaging]
     PHONE -- OAuth2 + PKCE --> GOOGLE[Google Identity]
@@ -64,7 +65,7 @@ flowchart LR
 | Frontend | React Native + Expo, TypeScript, Tailwind, i18next, SQLite, `pnpm` |
 | Backend | Python, FastAPI, SQLModel + Alembic, APScheduler, `uv` |
 | Dades | PostgreSQL 18 + PostGIS, Redis 8 |
-| Moderació | Kev-4B (model local) |
+| Moderació | Models locals: regles de spam + SingGuard (text), Falconsai (imatge). El servei i el client del backend existeixen; el servei no està desplegat a producció. La moderació asíncrona ([[0048-cua-persistent-de-moderacio-amb-un-sol-worker]]) i la cua de revisió humana al panell ([[0049-revisio-humana-de-moderacio-i-estat-rebutjat]], TG-812) són implementades, però a producció segueix apagada (`MODERATION_ENABLED=false`) fins que s'activi explícitament. [[0041-moderacio-local-asincrona-amb-singguard-i-falconsai]] |
 | Autenticació | Google OAuth2 + PKCE |
 | Infraestructura | Docker Compose, nginx-proxy-manager, GitHub Actions, GHCR |
 | Qualitat | `ruff`, `mypy`, ESLint, Prettier, `pytest`, Jest, SonarQube Cloud |

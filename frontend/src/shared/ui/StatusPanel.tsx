@@ -47,6 +47,8 @@ export function StatusPanel(props: StatusPanelProps) {
       {props.state === 'loading' ? (
         <GlassPanel>
           <ActivityIndicator
+            accessible
+            accessibilityRole="progressbar"
             size="large"
             color={colors.text.primary}
             accessibilityLabel={props.texts.loadingLabel}

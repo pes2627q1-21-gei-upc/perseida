@@ -8,6 +8,7 @@ from typing import Any
 from app.application.direct_chat.direct_chat_service import DirectChatService
 from app.application.shared.error_codes import RATE_LIMITED
 from app.application.shared.errors import RateLimitedError
+from app.application.shared.message_content import message_content_of
 from app.application.users.user_service import UserService
 from app.domain.direct_chat.errors import VALIDATION_ERROR
 from app.domain.realtime.models import Frame, FrameType, direct_user_channel
@@ -54,9 +55,7 @@ class DirectWsHandler:
     ) -> dict[str, Any]:
         conversation_id = _uuid(payload, "conversation_id")
         client_id = _uuid(payload, "client_message_id")
-        text = payload.get("text")
-        if not isinstance(text, str):
-            raise ValidationError(VALIDATION_ERROR, "The message needs a text.")
+        text, image_path = message_content_of(payload)
         sender = await self.user_id(sub)
         message = await self._service().send_message(
             sender,
@@ -64,10 +63,13 @@ class DirectWsHandler:
             text,
             client_message_id=client_id,
             origin=connection_id,
+            image_path=image_path,
         )
         return {
             "id": str(message.id),
             "sent_at": message.model_dump(mode="json")["sent_at"],
+            # TG-81: excluded from the dump; on a retry it is the real one
+            "moderation_status": message.moderation_status.value,
         }
 
     async def typing(self, sub: str, payload: dict[str, Any]) -> None:

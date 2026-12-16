@@ -15,6 +15,8 @@ export interface ThemeColors {
     onGlass: string;
     glassSolid: string;
     glassBorder: string;
+    /** Tinted glass of a panel that invites to create, to stand out from the cards (TG-868). */
+    glassAction: string;
     scrim: string;
   };
   text: { primary: string; secondary: string };
@@ -29,6 +31,8 @@ export interface ThemeColors {
   meteors: { head: string; tail: string }[];
   state: { success: string; warning: string; danger: string };
   focusRing: string;
+  /** A switch that is off: clearly lighter than on in `dia`; the thumb tells its state (TG-864). */
+  switchOff: { track: string; thumb: string };
   /**
    * The lake of the "Cel viu" scene: water, light, meadow around it and wild flowers.
    * Decorative: no text of the app sits on it without a glass layer, except the title and
@@ -73,6 +77,7 @@ export const colors: Record<ThemeName, ThemeColors> = {
       onGlass: 'rgba(255,255,255,0.78)',
       glassSolid: '#F4FBFE',
       glassBorder: 'rgba(255,255,255,0.65)',
+      glassAction: 'rgba(120,200,240,0.75)',
       scrim: 'rgba(2,5,16,0.55)',
     },
     text: { primary: '#10223F', secondary: '#3A4F6E' },
@@ -100,6 +105,7 @@ export const colors: Record<ThemeName, ThemeColors> = {
     ],
     state: { success: '#2A7419', warning: '#8A5A00', danger: '#B3261E' },
     focusRing: '#0B78B5',
+    switchOff: { track: '#C3D0E2', thumb: '#3A4F6E' },
     map: { background: '#020510', gloss: ['rgba(255,255,255,0.3)', 'rgba(255,255,255,0)'] },
     gel: {
       body: ['#096AA3', '#075F94'],
@@ -116,6 +122,7 @@ export const colors: Record<ThemeName, ThemeColors> = {
       onGlass: 'rgba(10,20,48,0.62)',
       glassSolid: '#1B2350',
       glassBorder: 'rgba(255,255,255,0.28)',
+      glassAction: 'rgba(20,56,120,0.72)',
       scrim: 'rgba(2,5,16,0.55)',
     },
     text: { primary: '#EAF4FF', secondary: '#B4C6E6' },
@@ -143,6 +150,7 @@ export const colors: Record<ThemeName, ThemeColors> = {
     ],
     state: { success: '#6FD65A', warning: '#F2B33D', danger: '#FF9A92' },
     focusRing: '#2EE6D6',
+    switchOff: { track: '#B4C6E6', thumb: '#1B2350' },
     map: { background: '#020510', gloss: ['rgba(255,255,255,0.3)', 'rgba(255,255,255,0)'] },
     gel: {
       body: ['#096AA3', '#075F94'],
@@ -159,6 +167,7 @@ export const colors: Record<ThemeName, ThemeColors> = {
       onGlass: 'rgba(255,255,255,0.12)',
       glassSolid: '#22305F',
       glassBorder: 'rgba(255,255,255,0.28)',
+      glassAction: 'rgba(20,64,128,0.80)',
       scrim: 'rgba(2,5,16,0.55)',
     },
     text: { primary: '#EAF4FF', secondary: '#B4C6E6' },
@@ -186,6 +195,7 @@ export const colors: Record<ThemeName, ThemeColors> = {
     ],
     state: { success: '#6FD65A', warning: '#F2B33D', danger: '#FF9A92' },
     focusRing: '#2EE6D6',
+    switchOff: { track: '#B4C6E6', thumb: '#22305F' },
     map: { background: '#020510', gloss: ['rgba(255,255,255,0.3)', 'rgba(255,255,255,0)'] },
     gel: {
       body: ['#096AA3', '#075F94'],
@@ -203,6 +213,7 @@ export const colors: Record<ThemeName, ThemeColors> = {
       onGlass: 'rgba(255,107,94,0.10)',
       glassSolid: '#3A141A',
       glassBorder: 'rgba(255,140,125,0.30)',
+      glassAction: 'rgba(70,12,16,0.80)',
       scrim: 'rgba(16,0,0,0.6)',
     },
     text: { primary: '#FFB3A7', secondary: '#E08A7E' },
@@ -229,6 +240,7 @@ export const colors: Record<ThemeName, ThemeColors> = {
     ],
     state: { success: '#FFB3A7', warning: '#FFB3A7', danger: '#FFB3A7' },
     focusRing: '#FF8A7A',
+    switchOff: { track: '#E08A7E', thumb: '#3A141A' },
     map: { background: '#14060A', gloss: ['rgba(255,255,255,0.3)', 'rgba(255,255,255,0)'] },
     gel: {
       body: ['#FF6B5E', '#FF6B5E'],

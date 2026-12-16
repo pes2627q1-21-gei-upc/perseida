@@ -8,6 +8,7 @@ import * as refreshTokenModule from '../../auth/api/refreshToken';
 import * as tokenStorage from '../../auth/tokenStorage';
 import i18n from '../../../shared/i18n';
 import { colors, touch, typography } from '../../../shared/theme';
+import { currentUserProviders } from '../../../../__mocks__/currentUser';
 
 const dia = colors.dia;
 
@@ -55,6 +56,8 @@ function renderLayout({ bottom = 0 } = {}) {
     >
       <AppLayout />
     </SafeAreaProvider>,
+    // The account cannot be read, so its language does not replace the one of the test.
+    { wrapper: currentUserProviders(null).wrapper },
   );
 }
 
@@ -89,7 +92,7 @@ describe('AppLayout Tab Navigation Structure (TG-385 #388)', () => {
     await waitFor(() => {
       const renderedTabNames = mockTabsScreens.map((s) => s.name);
       expect(renderedTabNames).toContain('index');
-      expect(renderedTabNames).toContain('events');
+      expect(renderedTabNames).toContain('events/index');
       expect(renderedTabNames).toContain('chat');
       expect(renderedTabNames).toContain('gamification');
       expect(renderedTabNames).toContain('profile');
@@ -180,13 +183,7 @@ describe('AppLayout Tab Navigation Structure (TG-385 #388)', () => {
       const labels = mockTabsScreens
         .filter((s) => !s.options.tabBarButton)
         .map((s) => s.options.tabBarAccessibilityLabel);
-      expect(labels).toEqual([
-        'Inici',
-        'Agenda, Esdeveniments',
-        'Xat',
-        'Fites, Gamificació',
-        'Perfil',
-      ]);
+      expect(labels).toEqual(['Inici', 'Esdeveniments', 'Xat', 'Fites, Gamificació', 'Perfil']);
     });
   });
 
@@ -203,8 +200,8 @@ describe('AppLayout Tab Navigation Structure (TG-385 #388)', () => {
     it.each([
       [
         'ca',
-        ['Inici', 'Agenda', 'Xat', 'Fites', 'Perfil'],
-        ['Inici', 'Agenda, Esdeveniments', 'Xat', 'Fites, Gamificació', 'Perfil'],
+        ['Inici', 'Esdeveniments', 'Xat', 'Fites', 'Perfil'],
+        ['Inici', 'Esdeveniments', 'Xat', 'Fites, Gamificació', 'Perfil'],
         ['Inici', 'Esdeveniments', 'Xat', 'Gamificació', 'Perfil'],
       ],
       [

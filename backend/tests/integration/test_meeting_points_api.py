@@ -37,6 +37,7 @@ from app.infrastructure.auth.google_verifier import (
 from app.infrastructure.auth.jwt_codec import JwtTokenCodec
 from app.infrastructure.auth.redis_session_store import RedisSessionStore
 from app.infrastructure.cache.redis_pubsub import RedisPubSub
+from app.infrastructure.cache.redis_subscriptions import RedisSubscriptions
 from app.infrastructure.meeting_points.config import SpotwiseSettings
 from app.infrastructure.meeting_points.examples import ExampleSpaceSearch
 from app.infrastructure.meeting_points.spotwise_client import SpotwiseSpaceClient
@@ -140,6 +141,7 @@ async def _client(
         app.state.session_factory = factory
         app.state.user_service = users
         app.state.redis = redis
+        app.state.redis_subscriptions = RedisSubscriptions(redis, queue_size=100)
         app.state.auth_service = AuthService(
             GoogleJwksVerifier(google, [CLIENT_ID]),
             JwtTokenCodec("i" * 40),
@@ -192,7 +194,7 @@ async def test_tg352_a_miss_calls_spotwise_and_caches_for_300_seconds(
     response = await client.get(PATH, params=WATCH_PARTY, headers=headers)
 
     assert response.status_code == 200, response.text
-    assert [space["id"] for space in response.json()] == [12]
+    assert [space["id"] for space in response.json()] == [12, 32, 33]
     assert route.call_count == 1
     request = route.calls.last.request
     assert request.headers["Authorization"] == f"Token {SPOTWISE_TOKEN}"
@@ -256,5 +258,5 @@ async def test_tg352_without_token_the_mock_answers_without_calling_spotwise(
 
         assert isinstance(app.state.space_search, ExampleSpaceSearch)
     assert response.status_code == 200, response.text
-    assert [space["id"] for space in response.json()] == [12]
+    assert [space["id"] for space in response.json()] == [12, 32, 33]
     assert route.call_count == 0

@@ -99,20 +99,55 @@ services:
       start_period: 5s
 
   moderation:
-    # Stub fins a #101 (servei Kev-4B)
-    image: nginx:1.27-alpine
+    # Imatge local (infra/moderation), no publicada a cap registre: no es descarrega mai.
+    image: perseida-moderation:latest
+    pull_policy: never
     container_name: perseida-moderation
     restart: unless-stopped
     profiles:
       - moderation
     networks:
       - internal
+    cpus: "1.0"
+    mem_limit: 2300m
     healthcheck:
-      test: ["CMD-SHELL", "wget -q --spider http://localhost/ || exit 1"]
+      # La imatge no porta wget ni curl. `urlopen` falla amb qualsevol error HTTP (p. ex. 503).
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://localhost:8000/health')"]
       interval: 10s
       timeout: 5s
       retries: 3
-      start_period: 5s
+      # Marge per carregar els models; valor sense validar.
+      start_period: 180s
+
+  libretranslate:
+    # Traducció del títol i l'explicació de l'APOD (TG-869, ADR-0052). Opcional, com `moderation`:
+    # s'activa amb el perfil `translation` i `LIBRETRANSLATE_URL=http://libretranslate:5000` a l'API.
+    # Sense, l'APOD arriba en l'anglès de la NASA.
+    image: libretranslate/libretranslate:v1.6.0
+    container_name: perseida-libretranslate
+    restart: unless-stopped
+    profiles:
+      - translation
+    environment:
+      # Només els idiomes de l'app: menys memòria i una arrencada més curta.
+      LT_LOAD_ONLY: en,ca,es
+    volumes:
+      # Els models es descarreguen la primera vegada (per això també `gateway`) i es conserven.
+      - libretranslate_models:/home/libretranslate/.local
+    networks:
+      - gateway
+      - internal
+    # La VM només té 1 CPU: mitja per a la traducció i la resta per a l'API. Amb la cache de
+    # 30 dies, només tradueix un APOD per idioma i dia.
+    cpus: "0.5"
+    mem_limit: 1500m
+    healthcheck:
+      test: ["CMD-SHELL", "./venv/bin/python scripts/healthcheck.py"]
+      interval: 30s
+      timeout: 10s
+      retries: 3
+      # Marge per descarregar i carregar els models; valor sense validar.
+      start_period: 300s
 
 networks:
   gateway:
@@ -134,3 +169,5 @@ volumes:
     name: perseida_media_data
   admin_dist:
     name: perseida_admin_dist
+  libretranslate_models:
+    name: perseida_libretranslate_models

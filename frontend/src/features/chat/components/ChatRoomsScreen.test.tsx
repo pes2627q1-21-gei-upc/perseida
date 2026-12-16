@@ -1,3 +1,4 @@
+import { freezeUpdatedAt, setConnection, updatedAtText } from '../../../../__mocks__/updatedAt';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { act, fireEvent, render, screen, waitFor } from '@testing-library/react-native';
 import { BottomTabBarHeightContext } from 'expo-router/tabs';
@@ -5,11 +6,20 @@ import { AccessibilityInfo, Platform, StyleSheet } from 'react-native';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 
 import { jsonResponse, problemResponse } from '../../../../__mocks__/apod';
-import { makeMessage, makeRoom, makeSubscribedEvent } from '../../../../__mocks__/chat';
+import {
+  makeMessage,
+  makeOutingRoom,
+  makeRoom,
+  makeSubscribedEvent,
+} from '../../../../__mocks__/chat';
+import { myOuting, otherOuting } from '../../../../__mocks__/outings';
 import { pendingResponses } from '../../../../__mocks__/pendingResponses';
-import { colors, spacing } from '../../../shared/theme';
+import { mockUserProfile } from '../../../../__mocks__/profile';
+import { type AppError, networkError } from '../../../shared/errors';
+import type { SocketStatus } from '../../../shared/realtime';
+import { spacing } from '../../../shared/theme';
 import { saveTokens } from '../../auth/tokenStorage';
-import { rowSurface } from '../rowSurface';
+import { directChatKeys } from '../../direct-chat/keys';
 import { ChatRoomsScreen } from './ChatRoomsScreen';
 
 const mockRouter = {
@@ -37,10 +47,22 @@ const SAFE_AREA = {
 
 const SUBSCRIPTIONS = '/api/me/subscriptions';
 const ROOMS = '/api/chat/rooms';
+const CONVERSATIONS = '/api/direct-conversations';
+const ME = '/api/users/me';
 
 const leonids = makeSubscribedEvent(1, { title: 'Leonids', starts_at: '2026-12-02T00:00:00Z' });
 const geminids = makeSubscribedEvent(2, { title: 'Geminids', starts_at: '2026-12-14T00:00:00Z' });
 const eclipse = makeSubscribedEvent(3, { title: 'Eclipsi', starts_at: '2026-12-20T00:00:00Z' });
+
+// The connection is its own test (useRooms.realtime.test, useSocket.test): here it stays quiet.
+const mockOpenSocket = {
+  status: 'open' as SocketStatus,
+  error: null as AppError | null,
+  subscribePrivate: jest.fn(() => () => undefined),
+  reconnect: jest.fn(),
+};
+let mockSocket = mockOpenSocket;
+jest.mock('../../../shared/realtime', () => ({ useSocket: () => mockSocket }));
 
 let client: QueryClient;
 let fetchSpy: jest.SpyInstance;
@@ -78,16 +100,34 @@ async function renderScreen(
   );
 }
 
+/** The list reads everything again, as it does when the socket says there is something new. */
+async function readAgain() {
+  await act(async () => {
+    await client.invalidateQueries();
+  });
+}
+
+/** From now on the requests to `path` stay on their way. */
+function leaveUnanswered(path: string) {
+  const answered = fetchSpy.getMockImplementation()!;
+  fetchSpy.mockImplementation((input) =>
+    new URL((input as Request).url).pathname === path ? pending.neverAnswered() : answered(input),
+  );
+}
+
 function roomIds() {
   return screen.getAllByTestId(/^chat-room-/).map((node) => node.props.testID as string);
 }
 
 beforeEach(async () => {
+  mockSocket = mockOpenSocket;
   client = new QueryClient({ defaultOptions: { queries: { retryDelay: 0 } } });
   await saveTokens({ accessToken: 'access-1', refreshToken: 'refresh-1' });
   answers = {
     [SUBSCRIPTIONS]: () => jsonResponse([leonids, geminids]),
     [ROOMS]: () => jsonResponse([]),
+    [CONVERSATIONS]: () => jsonResponse([]),
+    [ME]: () => jsonResponse(mockUserProfile),
   };
   fetchSpy = jest.spyOn(globalThis, 'fetch').mockImplementation(async (input) => {
     const { pathname } = new URL((input as Request).url);
@@ -175,15 +215,7 @@ describe('ChatRoomsScreen (TG-469)', () => {
     await renderScreen();
 
     await screen.findByText('Leonids');
-    expect(screen.getByLabelText('Sales de xat')).toBeOnTheScreen();
-  });
-
-  it('opens the direct conversation list from the chat screen (TG-65)', async () => {
-    await renderScreen();
-
-    await fireEvent.press(await screen.findByRole('button', { name: 'Converses' }));
-
-    expect(mockRouter.push).toHaveBeenCalledWith('/chat/direct');
+    expect(screen.getByLabelText('Xats')).toBeOnTheScreen();
   });
 
   it('opens the room of an event when its row is tapped (US TG-64 criteri 14)', async () => {
@@ -360,58 +392,13 @@ describe('ChatRoomsScreen beside the notch', () => {
   });
 });
 
-describe('ChatRoomsScreen reload without dragging (WCAG 2.5.1)', () => {
-  it('has a button that asks again for the subscriptions and the rooms', async () => {
+describe('ChatRoomsScreen without a refresh button (TG-865)', () => {
+  it('has no button to refresh nor to another list', async () => {
     await renderScreen();
     await screen.findByText('Leonids');
-    answers[SUBSCRIPTIONS] = () => jsonResponse([leonids, geminids]);
-
-    await fireEvent.press(screen.getByRole('button', { name: 'Actualitza' }));
-
-    expect(await screen.findByText('Geminids')).toBeOnTheScreen();
-    expect(requestsTo(SUBSCRIPTIONS)).toHaveLength(2);
-    expect(requestsTo(ROOMS)).toHaveLength(2);
-  });
-
-  // The title sits on the scene and so does the button: over the pale lake and the moon glow a
-  // quiet button with only a rim is not legible (WCAG 1.4.3). It sits on the glass of the rows,
-  // measured at 4.5:1 over the whole scene in rowSurface.test.
-  it('sits on the glass of the rows, never bare on the scene', async () => {
-    await renderScreen();
-
-    let node = (await screen.findByRole('button', { name: 'Actualitza' })).parent;
-    let surface: unknown;
-    while (node && surface === undefined) {
-      surface = StyleSheet.flatten(node.props.style)?.backgroundColor;
-      node = node.parent;
-    }
-
-    expect(surface).toBe(rowSurface(colors.dia.surface, false));
-  });
-
-  it('is also there when the list is empty, where there is nothing to drag', async () => {
-    answers[SUBSCRIPTIONS] = () => jsonResponse([]);
-
-    await renderScreen();
-
-    expect(await screen.findByRole('button', { name: 'Actualitza' })).toBeOnTheScreen();
-  });
-
-  it('is not there while loading', async () => {
-    fetchSpy.mockImplementation(() => pending.neverAnswered());
-
-    await renderScreen();
 
     expect(screen.queryByRole('button', { name: 'Actualitza' })).toBeNull();
-  });
-
-  it('is not there when the error already has its own retry', async () => {
-    answers[SUBSCRIPTIONS] = () => problemResponse(503, 'SESSION_UNAVAILABLE');
-
-    await renderScreen();
-
-    await screen.findByRole('alert');
-    expect(screen.queryByRole('button', { name: 'Actualitza' })).toBeNull();
+    expect(screen.queryByRole('button', { name: 'Converses' })).toBeNull();
   });
 });
 
@@ -423,7 +410,7 @@ describe('ChatRoomsScreen when a reload fails with the list on screen', () => {
     await renderScreen();
     await screen.findByText('Leonids');
     answers[ROOMS] = () => problemResponse(status, code);
-    await fireEvent.press(screen.getByRole('button', { name: 'Actualitza' }));
+    await readAgain();
   }
 
   it('says so in an alert and keeps the list the person already had', async () => {
@@ -469,7 +456,7 @@ describe('ChatRoomsScreen when a reload fails with the list on screen', () => {
     await screen.findByRole('button', { name: 'Explora els esdeveniments' });
     answers[SUBSCRIPTIONS] = () => problemResponse(403, 'ACCOUNT_SUSPENDED');
 
-    await fireEvent.press(screen.getByRole('button', { name: 'Actualitza' }));
+    await readAgain();
 
     expect(await screen.findByRole('alert')).toHaveTextContent('El teu compte està suspès.');
     expect(screen.getByRole('button', { name: 'Explora els esdeveniments' })).toBeOnTheScreen();
@@ -520,5 +507,358 @@ describe('ChatRoomsScreen empty state announcement', () => {
 
     await screen.findByText(EMPTY);
     expect(announce).not.toHaveBeenCalled();
+  });
+});
+
+describe('ChatRoomsScreen, the rooms of outings (TG-668)', () => {
+  const OUTINGS = `/api/outings/${myOuting.id}`;
+  const outingRoom = (text: string, sentAt: string) =>
+    makeOutingRoom({
+      id: 'room-outing',
+      outing_id: myOuting.id,
+      last_message: makeMessage(7, {
+        text,
+        sent_at: sentAt,
+        author: { id: 'author-2', name: 'Pau' },
+      }),
+    });
+
+  it('lists the room of an outing next to the events, newest message first', async () => {
+    answers[SUBSCRIPTIONS] = () => jsonResponse([leonids]);
+    answers[OUTINGS] = () => jsonResponse(myOuting);
+    answers[ROOMS] = () =>
+      jsonResponse([
+        roomOf(leonids, 'Vell', '2026-11-17T10:00:00Z'),
+        outingRoom('Porto te', '2026-11-19T10:00:00Z'),
+      ]);
+
+    await renderScreen();
+
+    await screen.findByText('Perseides al Montsec');
+    expect(screen.getByText('Pau: Porto te')).toBeOnTheScreen();
+    expect(screen.getByText('Leonids')).toBeOnTheScreen();
+    expect(roomIds()).toEqual([`chat-room-outing-${myOuting.id}`, `chat-room-${leonids.id}`]);
+  });
+
+  it('asks for the outing of each outing room, with the token, and never for the list', async () => {
+    const otherPath = `/api/outings/${otherOuting.id}`;
+    answers[OUTINGS] = () => jsonResponse(myOuting);
+    answers[otherPath] = () => jsonResponse(otherOuting);
+    answers[ROOMS] = () =>
+      jsonResponse([
+        outingRoom('Porto te', '2026-11-19T10:00:00Z'),
+        makeOutingRoom({ id: 'room-other', outing_id: otherOuting.id }),
+      ]);
+
+    await renderScreen();
+
+    expect(await screen.findByText('Perseides al Montsec')).toBeOnTheScreen();
+    expect(await screen.findByText('Nit de Leonides')).toBeOnTheScreen();
+    expect(requestsTo(OUTINGS)).toHaveLength(1);
+    expect(requestsTo(OUTINGS)[0]?.headers.get('Authorization')).toBe('Bearer access-1');
+    expect(requestsTo(otherPath)).toHaveLength(1);
+    expect(requestsTo('/api/outings')).toHaveLength(0);
+  });
+
+  it('asks for no outing at all when there is no room of an outing', async () => {
+    answers[ROOMS] = () => jsonResponse([roomOf(leonids, 'Hola', '2026-11-19T10:00:00Z')]);
+
+    await renderScreen();
+
+    await screen.findByText('Leonids');
+    const outingRequests = fetchSpy.mock.calls
+      .map(([input]) => new URL((input as Request).url).pathname)
+      .filter((path) => path.startsWith('/api/outings'));
+    expect(outingRequests).toEqual([]);
+  });
+
+  it('opens the room of the outing when its row is tapped', async () => {
+    answers[OUTINGS] = () => jsonResponse(myOuting);
+    answers[ROOMS] = () => jsonResponse([outingRoom('Porto te', '2026-11-19T10:00:00Z')]);
+    await renderScreen();
+
+    await fireEvent.press(await screen.findByTestId(`chat-room-outing-${myOuting.id}`));
+
+    expect(mockRouter.push).toHaveBeenCalledWith(`/chat/outing/${myOuting.id}`);
+  });
+
+  it('still opens the room of an event as before', async () => {
+    answers[ROOMS] = () => jsonResponse([roomOf(leonids, 'Hola', '2026-11-19T10:00:00Z')]);
+    await renderScreen();
+
+    await fireEvent.press(await screen.findByTestId(`chat-room-${leonids.id}`));
+
+    expect(mockRouter.push).toHaveBeenCalledWith(`/chat/${leonids.id}`);
+  });
+
+  it('lists an outing room even when the person follows no event', async () => {
+    answers[SUBSCRIPTIONS] = () => jsonResponse([]);
+    answers[OUTINGS] = () => jsonResponse(myOuting);
+    answers[ROOMS] = () => jsonResponse([outingRoom('Porto te', '2026-11-19T10:00:00Z')]);
+
+    await renderScreen();
+
+    expect(await screen.findByText('Perseides al Montsec')).toBeOnTheScreen();
+    expect(screen.queryByTestId('chat-rooms-empty')).toBeNull();
+  });
+
+  it('keeps the list, with a generic title, when the outings cannot be read', async () => {
+    answers[OUTINGS] = () => problemResponse(500, 'INTERNAL_ERROR');
+    answers[ROOMS] = () => jsonResponse([outingRoom('Porto te', '2026-11-19T10:00:00Z')]);
+
+    await renderScreen();
+
+    expect(await screen.findByText('Xat de la sortida')).toBeOnTheScreen();
+    expect(screen.queryByRole('alert')).toBeNull();
+  });
+});
+
+describe('ChatRoomsScreen: updated on (TG-66, review de la PR #272)', () => {
+  afterEach(async () => {
+    await setConnection(true);
+  });
+
+  it('says offline when the rooms on screen were read', async () => {
+    const clock = freezeUpdatedAt();
+    await renderScreen();
+    await screen.findByText('Leonids');
+    clock.mockRestore();
+
+    await setConnection(false);
+
+    expect(screen.getByText(updatedAtText())).toBeOnTheScreen();
+  });
+});
+
+const conversation = (overrides: Record<string, unknown> = {}) => ({
+  conversation_id: 'c-laia',
+  other_user_id: 'u-laia',
+  other_display_name: 'Laia',
+  other_avatar_url: null,
+  last_message_preview: 'Ens veiem',
+  last_message_at: '2026-11-18T10:00:00Z',
+  last_message_sender_id: 'u-laia',
+  last_message_hidden: false,
+  last_message_moderation_status: 'approved',
+  last_message_kind: 'text',
+  unread_count: 0,
+  blocked_by_me: false,
+  created_at: '2026-11-17T10:00:00Z',
+  ...overrides,
+});
+
+describe('ChatRoomsScreen, the private chats in the same list (TG-865)', () => {
+  afterEach(async () => {
+    await setConnection(true);
+  });
+
+  it('lists them among the group chats, newest message first, with the name of the other', async () => {
+    answers[ROOMS] = () =>
+      jsonResponse([
+        roomOf(leonids, 'Nou', '2026-11-19T10:00:00Z'),
+        roomOf(geminids, 'Vell', '2026-11-17T10:00:00Z'),
+      ]);
+    answers[CONVERSATIONS] = () => jsonResponse([conversation()]);
+
+    await renderScreen();
+
+    expect(await screen.findByText('Laia')).toBeOnTheScreen();
+    expect(
+      screen
+        .getAllByRole('button')
+        .map((node) => node.props.testID as string)
+        .filter(Boolean),
+    ).toEqual([
+      `chat-room-${leonids.id}`,
+      'direct-conversation-c-laia',
+      `chat-room-${geminids.id}`,
+    ]);
+  });
+
+  it('opens the private chat when its row is tapped', async () => {
+    answers[CONVERSATIONS] = () => jsonResponse([conversation()]);
+    await renderScreen();
+
+    await fireEvent.press(await screen.findByTestId('direct-conversation-c-laia'));
+
+    expect(mockRouter.push).toHaveBeenCalledWith('/chat/direct/c-laia');
+  });
+
+  it('marks my own last message', async () => {
+    answers[CONVERSATIONS] = () =>
+      jsonResponse([conversation({ last_message_sender_id: mockUserProfile.id })]);
+
+    await renderScreen();
+
+    expect(await screen.findByText('Tu: Ens veiem')).toBeOnTheScreen();
+  });
+
+  it('lists a private chat even when the person follows no event', async () => {
+    answers[SUBSCRIPTIONS] = () => jsonResponse([]);
+    answers[CONVERSATIONS] = () => jsonResponse([conversation()]);
+
+    await renderScreen();
+
+    expect(await screen.findByText('Laia')).toBeOnTheScreen();
+    expect(screen.queryByTestId('chat-rooms-empty')).toBeNull();
+  });
+
+  it('says how many private messages are unread in all', async () => {
+    answers[CONVERSATIONS] = () =>
+      jsonResponse([
+        conversation({ unread_count: 2 }),
+        conversation({ conversation_id: 'c-pau', other_display_name: 'Pau', unread_count: 3 }),
+      ]);
+
+    await renderScreen();
+
+    expect(await screen.findByLabelText('5 missatges sense llegir')).toBeOnTheScreen();
+  });
+
+  it('waits for the private chats, so that the rows do not move under the finger', async () => {
+    leaveUnanswered(CONVERSATIONS);
+
+    await renderScreen();
+    await waitFor(() => expect(requestsTo(ROOMS)).toHaveLength(1));
+
+    expect(screen.getByLabelText('Carregant sales de xat')).toBeOnTheScreen();
+    expect(screen.queryByText('Leonids')).toBeNull();
+  });
+
+  it('keeps the group chats, with an alert to try again, when the private ones fail', async () => {
+    answers[CONVERSATIONS] = () => problemResponse(503, 'DATABASE_UNAVAILABLE');
+    await renderScreen();
+    expect(await screen.findByRole('alert')).toBeOnTheScreen();
+    expect(screen.getByText('Leonids')).toBeOnTheScreen();
+    answers[CONVERSATIONS] = () => jsonResponse([conversation()]);
+
+    await fireEvent.press(screen.getByRole('button', { name: 'Torna-ho a provar' }));
+
+    expect(await screen.findByText('Laia')).toBeOnTheScreen();
+    expect(screen.queryByRole('alert')).toBeNull();
+  });
+
+  // Review de la PR #318: while it is asked again a query without data has no error either.
+  it.each([
+    ['the private chats are', CONVERSATIONS],
+    ['who is signed in is', ME],
+  ])('keeps the group chats on screen while %s asked for again', async (_, path) => {
+    answers[path] = () => problemResponse(503, 'DATABASE_UNAVAILABLE');
+    await renderScreen();
+    expect(await screen.findByRole('alert')).toBeOnTheScreen();
+    leaveUnanswered(path);
+
+    await fireEvent.press(screen.getByRole('button', { name: 'Torna-ho a provar' }));
+    // The alert goes away once it is being read again.
+    await waitFor(() => expect(screen.queryByRole('alert')).toBeNull());
+
+    expect(screen.getByText('Leonids')).toBeOnTheScreen();
+    expect(screen.queryByLabelText('Carregant sales de xat')).toBeNull();
+  });
+
+  it('keeps the group chats on screen without connection, and while it comes back', async () => {
+    await renderScreen();
+    await screen.findByText('Leonids');
+    await screen.unmount();
+    client.removeQueries({ queryKey: directChatKeys.conversations });
+    await setConnection(false);
+    await renderScreen();
+    expect(screen.getByText('Leonids')).toBeOnTheScreen();
+    leaveUnanswered(CONVERSATIONS);
+
+    await setConnection(true);
+    // The alert goes away once they are being read again.
+    await waitFor(() => expect(screen.queryByRole('alert')).toBeNull());
+
+    expect(screen.getByText('Leonids')).toBeOnTheScreen();
+  });
+
+  it('asks again who is signed in when that is what failed', async () => {
+    answers[ME] = () => problemResponse(503, 'DATABASE_UNAVAILABLE');
+    answers[CONVERSATIONS] = () => jsonResponse([conversation()]);
+    await renderScreen();
+    expect(await screen.findByRole('alert')).toBeOnTheScreen();
+    expect(screen.getByText('Leonids')).toBeOnTheScreen();
+    answers[ME] = () => jsonResponse(mockUserProfile);
+
+    await fireEvent.press(screen.getByRole('button', { name: 'Torna-ho a provar' }));
+
+    expect(await screen.findByText('Laia')).toBeOnTheScreen();
+  });
+
+  it('reads the private chats too when the list is pulled', async () => {
+    await renderScreen();
+    await screen.findByText('Leonids');
+    answers[CONVERSATIONS] = () => jsonResponse([conversation()]);
+
+    await act(async () => {
+      screen.getByTestId('chat-rooms-list').props.refreshControl.props.onRefresh();
+    });
+
+    expect(await screen.findByText('Laia')).toBeOnTheScreen();
+    expect(requestsTo(ME)).toHaveLength(1);
+  });
+});
+
+// Review de la PR #318: a connection closed for good does not open again by itself.
+describe('ChatRoomsScreen when the live connection is closed (TG-865)', () => {
+  const CLOSED = 'No hi ha connexió amb el xat.';
+  const platform = Platform.OS;
+
+  beforeEach(() => {
+    mockSocket = { ...mockOpenSocket, status: 'closed', error: networkError() };
+  });
+  afterEach(() => {
+    Platform.OS = platform;
+  });
+
+  it('says so over the list and opens it again from the button', async () => {
+    await renderScreen();
+    await screen.findByText('Leonids');
+    expect(screen.getByText(CLOSED).props.accessibilityLiveRegion).toBe('polite');
+
+    await fireEvent.press(screen.getByRole('button', { name: 'Reconnecta' }));
+
+    expect(mockOpenSocket.reconnect).toHaveBeenCalledTimes(1);
+  });
+
+  it('says so over the empty state too, which cannot be pulled', async () => {
+    answers[SUBSCRIPTIONS] = () => jsonResponse([]);
+
+    await renderScreen();
+
+    expect(await screen.findByTestId('chat-rooms-empty')).toBeOnTheScreen();
+    expect(screen.getByRole('button', { name: 'Reconnecta' })).toBeOnTheScreen();
+  });
+
+  it('is announced on iOS, where the live region is not enough', async () => {
+    Platform.OS = 'ios';
+    const announce = jest.spyOn(AccessibilityInfo, 'announceForAccessibility');
+
+    await renderScreen();
+
+    await waitFor(() => expect(announce).toHaveBeenCalledWith(CLOSED));
+  });
+
+  it.each(['open', 'connecting', 'reconnecting'] as const)(
+    'says nothing while it is %s',
+    async (status) => {
+      mockSocket = { ...mockOpenSocket, status, error: networkError() };
+
+      await renderScreen();
+      await screen.findByText('Leonids');
+
+      expect(screen.queryByText(CLOSED)).toBeNull();
+    },
+  );
+
+  // The socket is `closed`, without an error, until its first consumer opens it.
+  it('says nothing when the connection has not been opened yet', async () => {
+    mockSocket = { ...mockOpenSocket, status: 'closed' };
+
+    await renderScreen();
+    await screen.findByText('Leonids');
+
+    expect(screen.queryByText(CLOSED)).toBeNull();
   });
 });

@@ -1,10 +1,10 @@
-import type { ClassifiedEvent } from './classifyEvents';
+import { type ClassifiedEvent, hasEnded } from './classifyEvents';
 import type { Outing } from '../outings/api/outings';
 import type { MapMarker } from '../../shared/map/mapTiles';
 
 /**
- * Markers of the map: only the events with a location can go on it; the rest are in the list
- * view. `labelOf` gives each marker its accessible name.
+ * Markers of the map: only the events with a location can go on it; the rest are in the Agenda
+ * (TG-728). `labelOf` gives each marker its accessible name.
  */
 export function toMapMarkers(
   events: readonly ClassifiedEvent[],
@@ -20,7 +20,7 @@ export function toMapMarkers(
             label: labelOf(event),
             kind: 'event' as const,
             category: event.category,
-            active: event.status === 'active',
+            active: event.status === 'active' && !hasEnded(event),
           },
         ]
       : [],

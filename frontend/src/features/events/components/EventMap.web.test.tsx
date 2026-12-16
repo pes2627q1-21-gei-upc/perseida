@@ -8,10 +8,15 @@ import {
   BASE_MAP_TILES,
   MAP_ATTRIBUTION_PREFIX,
   type MapMarker,
+  WORLD_BOUNDS,
 } from '../../../shared/map/mapTiles';
 
 const mockFitBounds = jest.fn();
 const mockInvalidateSize = jest.fn();
+const mockSetMinZoom = jest.fn();
+const mockGetBoundsZoom = jest.fn(() => 3);
+const mockOn = jest.fn();
+const mockOff = jest.fn();
 
 // ResizeObserver does not exist in Jest: a fake one that lets the test notify a size change.
 let mockObservers: MockResizeObserver[] = [];
@@ -37,6 +42,10 @@ jest.mock('react-leaflet', () => {
     useMap: () => ({
       fitBounds: mockFitBounds,
       invalidateSize: mockInvalidateSize,
+      setMinZoom: mockSetMinZoom,
+      getBoundsZoom: mockGetBoundsZoom,
+      on: mockOn,
+      off: mockOff,
       getContainer: () => ({ id: 'leaflet-container' }),
     }),
   };
@@ -94,6 +103,10 @@ afterEach(() => {
   Reflect.deleteProperty(globalThis, 'ResizeObserver');
   mockInvalidateSize.mockClear();
   mockFitBounds.mockClear();
+  mockSetMinZoom.mockClear();
+  mockGetBoundsZoom.mockClear();
+  mockOn.mockClear();
+  mockOff.mockClear();
   mockHead.appendChild.mockClear();
 });
 
@@ -239,5 +252,53 @@ describe('EventMap (web)', () => {
     screen.getAllByTestId('marker')[1].props.eventHandlers.click();
 
     expect(onSelect).toHaveBeenCalledWith('e2');
+  });
+
+  // Regression (TG-966): the map opened with black bands above and below a thin strip of world.
+  it('never pans past the top or the bottom of the world', async () => {
+    await render(<EventMap markers={MARKERS} label={LABEL} onSelect={jest.fn()} />);
+
+    expect(screen.getByTestId('map').props.maxBounds).toBe(WORLD_BOUNDS);
+    expect(screen.getByTestId('map').props.maxBoundsViscosity).toBe(1);
+  });
+
+  it('never zooms out past filling the map with the world', async () => {
+    await render(<EventMap markers={MARKERS} label={LABEL} onSelect={jest.fn()} />);
+
+    // The minimum goes back to 0 first: Leaflet's getBoundsZoom never answers below it.
+    expect(mockGetBoundsZoom).toHaveBeenCalledWith(WORLD_BOUNDS, true);
+    expect(mockSetMinZoom.mock.calls).toEqual([[0], [3]]);
+  });
+
+  // Regression (TG-966): fitted first, the zoom was still animating when the minimum was set, so
+  // Leaflet did not correct it and the map ended below the minimum, with black bands.
+  it('sets the lowest zoom before fitting the markers that are already there', async () => {
+    await render(<EventMap markers={MARKERS} label={LABEL} onSelect={jest.fn()} />);
+
+    const lastMinZoom = Math.max(...mockSetMinZoom.mock.invocationCallOrder);
+    expect(lastMinZoom).toBeLessThan(mockFitBounds.mock.invocationCallOrder[0]);
+  });
+
+  it('fills the map with the world again when the map changes size', async () => {
+    await render(<EventMap markers={MARKERS} label={LABEL} onSelect={jest.fn()} />);
+    const [event, fill] = mockOn.mock.calls.find(([name]) => name === 'resize')!;
+    mockSetMinZoom.mockClear();
+    mockGetBoundsZoom.mockReturnValueOnce(2);
+
+    fill();
+
+    expect(event).toBe('resize');
+    expect(mockSetMinZoom.mock.calls).toEqual([[0], [2]]);
+  });
+
+  it('stops following the size of the map when it goes away', async () => {
+    const { unmount } = await render(
+      <EventMap markers={MARKERS} label={LABEL} onSelect={jest.fn()} />,
+    );
+    const [, fill] = mockOn.mock.calls.find(([name]) => name === 'resize')!;
+
+    await unmount();
+
+    expect(mockOff).toHaveBeenCalledWith('resize', fill);
   });
 });

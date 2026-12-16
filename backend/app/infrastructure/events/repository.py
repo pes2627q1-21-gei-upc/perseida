@@ -43,6 +43,7 @@ def to_entity(row: AstronomicalEventRow) -> AstronomicalEvent:
         ends_at=row.ends_at,
         location=location,
         source_url=row.source_url,
+        technical_data=row.technical_data,
     )
 
 
@@ -59,6 +60,7 @@ def _to_values(draft: EventDraft) -> dict[str, Any]:
         "latitude": None if location is None else location.latitude,
         "longitude": None if location is None else location.longitude,
         "source_url": draft.source_url,
+        "technical_data": draft.technical_data,
     }
 
 
@@ -72,6 +74,7 @@ _UPDATABLE = (
     "latitude",
     "longitude",
     "source_url",
+    "technical_data",
 )
 
 

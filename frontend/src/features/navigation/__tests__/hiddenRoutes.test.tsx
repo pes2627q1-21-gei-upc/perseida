@@ -6,6 +6,7 @@ import { Platform, StyleSheet, Text } from 'react-native';
 import AppLayout from '../../../app/(app)/_layout';
 import * as refreshTokenModule from '../../auth/api/refreshToken';
 import * as tokenStorage from '../../auth/tokenStorage';
+import { currentUserProviders } from '../../../../__mocks__/currentUser';
 
 // Regression (TG-385 #388): with the real router, the sub-routes hidden from the tab bar must
 // still open. `href: null` makes expo-router 58 drop the route and send the user back home.
@@ -30,15 +31,16 @@ async function renderApp() {
     {
       '(app)/_layout': AppLayout,
       '(app)/index': stub('home-route'),
-      '(app)/events': stub('events-route'),
+      '(app)/events/index': stub('events-route'),
       '(app)/chat': stub('chat-route'),
       '(app)/gamification': stub('gamification-route'),
       '(app)/profile': stub('profile-route'),
       '(app)/map': stub('map-route'),
       '(app)/apod': stub('apod-route'),
+      '(app)/notification-preferences': stub('notification-preferences-route'),
       login: stub('login-route'),
     },
-    { initialUrl: '/' },
+    { initialUrl: '/', wrapper: currentUserProviders().wrapper },
   );
   await screen.findByText('home-route');
   return app;
@@ -50,6 +52,7 @@ describe('Sub-routes hidden from the tab bar (TG-385 #388)', () => {
   it.each([
     ['/map', 'map-route'],
     ['/apod', 'apod-route'],
+    ['/notification-preferences', 'notification-preferences-route'],
   ])('%s opens from a tab instead of going back home', async (path, text) => {
     const app = await renderApp();
 
@@ -70,7 +73,7 @@ describe('Sub-routes hidden from the tab bar (TG-385 #388)', () => {
     const tabs = screen.getAllByRole(role);
     expect(tabs.map((tab) => tab.props.accessibilityLabel)).toEqual([
       'Inici',
-      'Agenda, Esdeveniments',
+      'Esdeveniments',
       'Xat',
       'Fites, Gamificació',
       'Perfil',

@@ -6,6 +6,7 @@ import { Text } from 'react-native';
 import AppLayout from '../../../app/(app)/_layout';
 import * as refreshTokenModule from '../../auth/api/refreshToken';
 import * as tokenStorage from '../../auth/tokenStorage';
+import { currentUserProviders } from '../../../../__mocks__/currentUser';
 
 // Regression found reviewing TG-352: a route inside a folder of the (app) group with no layout
 // of its own does not open unless the tab layout declares it. The outings (TG-629) live in such a
@@ -33,7 +34,7 @@ async function renderApp() {
     {
       '(app)/_layout': AppLayout,
       '(app)/index': stub('home-route'),
-      '(app)/events': stub('events-route'),
+      '(app)/events/index': stub('events-route'),
       '(app)/chat': stub('chat-route'),
       '(app)/gamification': stub('gamification-route'),
       '(app)/profile': stub('profile-route'),
@@ -45,7 +46,7 @@ async function renderApp() {
       '(app)/outings/[id]/edit': stub('edit-outing-route'),
       login: stub('login-route'),
     },
-    { initialUrl: '/' },
+    { initialUrl: '/', wrapper: currentUserProviders().wrapper },
   );
   await screen.findByText('home-route');
   return app;

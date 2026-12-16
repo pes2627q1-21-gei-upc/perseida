@@ -5,11 +5,15 @@ import {
   CodeChallengeMethod,
 } from 'expo-auth-session';
 import Constants from 'expo-constants';
-import * as Crypto from 'expo-crypto';
 import { Platform } from 'react-native';
 
 import { AppError } from '../../shared/errors';
-import { performGoogleOAuthFlow, GOOGLE_DISCOVERY, parseJwtPayload } from './googleAuth';
+import {
+  completeGoogleWebRedirect,
+  GOOGLE_DISCOVERY,
+  parseJwtPayload,
+  performGoogleOAuthFlow,
+} from './googleAuth';
 import * as googleConfig from './googleConfig';
 
 jest.mock('expo-crypto', () => ({
@@ -215,21 +219,47 @@ describe('googleAuth · performGoogleOAuthFlow', () => {
     expect(mockPromptAsync).not.toHaveBeenCalled();
   });
 
-  it('TG-43 Web: uses IdToken response type with cryptographic nonce and returns id_token when valid', async () => {
+  describe('TG-849 Web: full-page redirect (COOP same-origin cuts the popup off its opener)', () => {
+    const browser = globalThis as unknown as {
+      sessionStorage?: Storage;
+      location?: { assign: jest.Mock };
+    };
+    let store: Map<string, string>;
+    let assign: jest.Mock;
+    const mockMakeAuthUrlAsync = jest.fn();
     const originalOS = Platform.OS;
-    try {
+
+    function token(payload: Record<string, unknown>): string {
+      return `eyJhbGciOiJSUzI1NiJ9.${toBase64Url(JSON.stringify(payload))}.mock-sig`;
+    }
+
+    beforeEach(() => {
       Platform.OS = 'web';
-      const validPayload = { nonce: 'mock-uuid-nonce', sub: 'web-user' };
-      const validToken = `eyJhbGciOiJSUzI1NiJ9.${toBase64Url(JSON.stringify(validPayload))}.mock-sig`;
+      store = new Map();
+      browser.sessionStorage = {
+        getItem: (key: string) => store.get(key) ?? null,
+        setItem: (key: string, value: string) => void store.set(key, value),
+        removeItem: (key: string) => void store.delete(key),
+      } as Storage;
+      assign = jest.fn();
+      browser.location = { assign };
+      mockMakeAuthUrlAsync.mockResolvedValue('https://accounts.google.com/o/oauth2/v2/auth?x=1');
+      (AuthRequest as unknown as jest.Mock).mockImplementation(() => ({
+        promptAsync: mockPromptAsync,
+        makeAuthUrlAsync: mockMakeAuthUrlAsync,
+        state: 'mock-csrf-state',
+      }));
+    });
 
-      mockPromptAsync.mockResolvedValueOnce({
-        type: 'success',
-        params: { id_token: validToken, state: 'mock-csrf-state' },
-      });
+    afterEach(() => {
+      Platform.OS = originalOS;
+      delete browser.sessionStorage;
+      delete browser.location;
+    });
 
+    it('asks Google for an id_token with a nonce and leaves the page instead of opening a popup', async () => {
       const result = await performGoogleOAuthFlow();
 
-      expect(Crypto.randomUUID).toHaveBeenCalled();
       expect(AuthRequest).toHaveBeenCalledWith(
         expect.objectContaining({
           responseType: 'id_token',
@@ -237,35 +267,78 @@ describe('googleAuth · performGoogleOAuthFlow', () => {
           extraParams: { nonce: 'mock-uuid-nonce' },
         }),
       );
-      expect(exchangeCodeAsync).not.toHaveBeenCalled();
-      expect(result).toEqual({ type: 'success', idToken: validToken });
-    } finally {
-      Platform.OS = originalOS;
-    }
-  });
+      expect(mockMakeAuthUrlAsync).toHaveBeenCalledWith(GOOGLE_DISCOVERY);
+      expect(assign).toHaveBeenCalledWith('https://accounts.google.com/o/oauth2/v2/auth?x=1');
+      expect(mockPromptAsync).not.toHaveBeenCalled();
+      expect(result).toEqual({ type: 'redirect' });
+    });
 
-  it('TG-43 Web: rejects id_token when nonce in payload does not match generated nonce', async () => {
-    const originalOS = Platform.OS;
-    try {
-      Platform.OS = 'web';
-      const mismatchPayload = { nonce: 'different-nonce', sub: 'web-user' };
-      const mismatchToken = `eyJhbGciOiJSUzI1NiJ9.${toBase64Url(JSON.stringify(mismatchPayload))}.mock-sig`;
+    it('returns the id_token when state and nonce match what was saved before leaving', async () => {
+      await performGoogleOAuthFlow();
+      const idToken = token({ nonce: 'mock-uuid-nonce', sub: 'web-user' });
 
-      mockPromptAsync.mockResolvedValueOnce({
-        type: 'success',
-        params: { id_token: mismatchToken, state: 'mock-csrf-state' },
-      });
+      const result = completeGoogleWebRedirect(`#id_token=${idToken}&state=mock-csrf-state`);
 
-      const result = await performGoogleOAuthFlow();
+      expect(result).toEqual({ type: 'success', idToken });
+    });
+
+    it('uses the saved sign-in only once', async () => {
+      await performGoogleOAuthFlow();
+      const hash = `#id_token=${token({ nonce: 'mock-uuid-nonce' })}&state=mock-csrf-state`;
+
+      completeGoogleWebRedirect(hash);
+      const again = completeGoogleWebRedirect(hash);
+
+      expect(again.type).toBe('error');
+      if (again.type === 'error') expect(again.error.code).toBe('INVALID_GOOGLE_TOKEN');
+    });
+
+    it.each([
+      ['the state differs', `state=other-state`, { nonce: 'mock-uuid-nonce' }],
+      ['the nonce differs', `state=mock-csrf-state`, { nonce: 'different-nonce' }],
+    ])('rejects the answer when %s', async (_case, stateParam, payload) => {
+      await performGoogleOAuthFlow();
+
+      const result = completeGoogleWebRedirect(`#id_token=${token(payload)}&${stateParam}`);
 
       expect(result.type).toBe('error');
-      if (result.type === 'error') {
-        expect(result.error).toBeInstanceOf(AppError);
-        expect(result.error.code).toBe('INVALID_GOOGLE_TOKEN');
-      }
-    } finally {
-      Platform.OS = originalOS;
-    }
+      if (result.type === 'error') expect(result.error.code).toBe('INVALID_GOOGLE_TOKEN');
+    });
+
+    it('rejects an answer that no sign-in of this tab started', () => {
+      const result = completeGoogleWebRedirect(
+        `#id_token=${token({ nonce: 'mock-uuid-nonce' })}&state=mock-csrf-state`,
+      );
+
+      expect(result.type).toBe('error');
+      if (result.type === 'error') expect(result.error.code).toBe('INVALID_GOOGLE_TOKEN');
+    });
+
+    it('rejects an answer without id_token', async () => {
+      await performGoogleOAuthFlow();
+
+      const result = completeGoogleWebRedirect('#state=mock-csrf-state');
+
+      expect(result.type).toBe('error');
+      if (result.type === 'error') expect(result.error.code).toBe('INVALID_GOOGLE_TOKEN');
+    });
+
+    it('treats access_denied as a cancellation', async () => {
+      await performGoogleOAuthFlow();
+
+      expect(completeGoogleWebRedirect('#error=access_denied&state=mock-csrf-state')).toEqual({
+        type: 'cancel',
+      });
+    });
+
+    it('treats any other Google error as the provider being unavailable', async () => {
+      await performGoogleOAuthFlow();
+
+      const result = completeGoogleWebRedirect('#error=server_error&state=mock-csrf-state');
+
+      expect(result.type).toBe('error');
+      if (result.type === 'error') expect(result.error.code).toBe('IDENTITY_PROVIDER_UNAVAILABLE');
+    });
   });
 
   it('parseJwtPayload: safely decodes valid payload and returns null for invalid tokens', () => {

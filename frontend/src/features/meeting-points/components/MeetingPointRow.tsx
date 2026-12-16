@@ -58,7 +58,7 @@ export function MeetingPointRow({ point, onChoose }: Props) {
     <>
       {/* Decorative: the type reaches screen readers as text. */}
       <View accessibilityElementsHidden importantForAccessibility="no-hide-descendants">
-        <Icon size={iconSizes.md} color={colors.text.primary} weight="duotone" />
+        <Icon size={iconSizes.md} color={colors.text.primary} />
       </View>
       <View style={styles.text}>
         <Text style={styles.name}>{point.name}</Text>

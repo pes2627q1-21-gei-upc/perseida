@@ -37,6 +37,7 @@ export function useDirectConversation(conversationId: string, otherName?: string
     historyKey,
     useTransport: useDirectTransport,
     transportTarget: conversationId,
+    outboxKind: 'dm.message',
   });
 
   const markRead = useMarkRead();

@@ -87,3 +87,39 @@ def test_tg362_redis_db_out_of_range_is_rejected(redis_db: int) -> None:
         )
 
     assert {str(error["loc"][0]) for error in exc_info.value.errors()} == {"redis_db"}
+
+
+def test_tg663_the_pool_keeps_the_default_of_redis_py() -> None:
+    settings = RedisSettings(redis_host="cache", redis_port=6379, _env_file=None)
+
+    assert settings.redis_max_connections == 100
+
+
+def test_tg663_the_pool_and_the_queue_of_a_subscriber_are_configurable(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    monkeypatch.setenv("REDIS_HOST", "localhost")
+    monkeypatch.setenv("REDIS_PORT", "6379")
+    monkeypatch.setenv("REDIS_MAX_CONNECTIONS", "40")
+    monkeypatch.setenv("REDIS_PUBSUB_QUEUE_SIZE", "250")
+
+    settings = RedisSettings(_env_file=None)
+
+    assert settings.redis_max_connections == 40
+    assert settings.redis_pubsub_queue_size == 250
+
+
+def test_tg663_a_subscriber_queues_up_to_a_thousand_messages_by_default() -> None:
+    settings = RedisSettings(redis_host="cache", redis_port=6379, _env_file=None)
+
+    assert settings.redis_pubsub_queue_size == 1000
+
+
+@pytest.mark.parametrize("field", ["redis_max_connections", "redis_pubsub_queue_size"])
+def test_tg663_the_pool_and_the_queue_are_never_empty(field: str) -> None:
+    with pytest.raises(ValidationError) as exc_info:
+        RedisSettings.model_validate(
+            {"redis_host": "cache", "redis_port": 6379, field: 0}
+        )
+
+    assert {str(error["loc"][0]) for error in exc_info.value.errors()} == {field}

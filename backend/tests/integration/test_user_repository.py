@@ -2,6 +2,7 @@ import asyncio
 import os
 import uuid
 from collections.abc import AsyncIterator
+from datetime import UTC, datetime
 from pathlib import Path
 
 import pytest
@@ -137,3 +138,82 @@ async def test_concurrent_first_accesses_leave_a_single_account(
     assert len({user.id for user in results}) == 1
     assert await _count(engine, "users") == 1
     assert await _count(engine, "user_identities") == 1
+
+
+async def test_get_by_id_returns_the_account(repo: SqlUserRepository) -> None:
+    # TG-669 criteri: perfil públic consultat per id
+    user = await repo.add(_new_user())
+
+    assert await repo.get_by_id(user.id) == user
+
+
+async def test_get_by_id_returns_none_for_an_unknown_id(
+    repo: SqlUserRepository,
+) -> None:
+    assert await repo.get_by_id(uuid.uuid7()) is None
+
+
+async def test_get_by_id_returns_a_deleted_account_with_its_deleted_at(
+    repo: SqlUserRepository, engine: AsyncEngine
+) -> None:
+    # El repositori no decideix: el service tradueix deleted_at a USER_NOT_FOUND
+    user = await repo.add(_new_user())
+    deleted_at = datetime(2026, 10, 1, tzinfo=UTC)
+    async with engine.begin() as connection:
+        await connection.execute(
+            text("UPDATE users SET deleted_at = :at WHERE id = :id"),
+            {"at": deleted_at, "id": user.id},
+        )
+
+    found = await repo.get_by_id(user.id)
+
+    assert found is not None
+    assert found.deleted_at == deleted_at
+
+
+async def test_get_by_id_returns_the_suspension_fields(
+    repo: SqlUserRepository, engine: AsyncEngine
+) -> None:
+    # TG-78: el perfil/admin veu el motiu, la data i qui va suspendre
+    admin = await repo.add(_new_user())
+    user = await repo.add(_new_user())
+    at = datetime(2026, 11, 5, 10, 30, 15, 123456, tzinfo=UTC)
+    async with engine.begin() as connection:
+        await connection.execute(
+            text(
+                "UPDATE users SET status = 'suspended', suspension_reason = 'Spam', "
+                "suspended_at = :at, suspended_by = :by WHERE id = :id"
+            ),
+            {"at": at, "by": admin.id, "id": user.id},
+        )
+
+    found = await repo.get_by_id(user.id)
+
+    assert found is not None
+    assert found.suspension_reason == "Spam"
+    assert found.suspended_at == at
+    assert found.suspended_by == admin.id
+
+
+async def test_get_by_google_sub_returns_the_suspension_fields(
+    repo: SqlUserRepository, engine: AsyncEngine
+) -> None:
+    # TG-78: el login també coneix l'estat de suspensió
+    admin = await repo.add(_new_user())
+    user = await repo.add(_new_user())
+    at = datetime(2026, 11, 5, 10, 30, tzinfo=UTC)
+    async with engine.begin() as connection:
+        await connection.execute(
+            text(
+                "UPDATE users SET status = 'suspended', suspension_reason = 'Spam', "
+                "suspended_at = :at, suspended_by = :by WHERE id = :id"
+            ),
+            {"at": at, "by": admin.id, "id": user.id},
+        )
+
+    found = await repo.get_by_google_sub(user.google_sub)
+
+    assert found is not None
+    assert found.suspension_reason == "Spam"
+    assert found.suspended_at == at
+    assert found.suspended_by == admin.id

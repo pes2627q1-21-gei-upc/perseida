@@ -15,10 +15,11 @@ Cada nota té frontmatter (`tipus`, `estat`, `us`, `font`); llegeix-lo abans del
 
 ## Per on començar (agents i persones)
 
-1. [[visio-general]]
-2. [[arquitectura-fisica]] i [[backend-hexagonal]]
-3. [[definition-of-done]] i [[actualitzacio-del-vault]]
-4. [[llegir-el-vault-com-a-agent]]
+1. [[onboarding-enginyeria]]
+2. [[visio-general]]
+3. [[arquitectura-fisica]] i [[backend-hexagonal]]
+4. [[definition-of-done]] i [[actualitzacio-del-vault]]
+5. [[llegir-el-vault-com-a-agent]]
 
 ## Fonts de veritat
 
@@ -26,9 +27,9 @@ ADR acceptada > arquitectura vigent > README dels directoris. Si hi ha conflicte
 
 ## Mapa per carpetes
 
-**arquitectura/**: [[visio-general]], [[arquitectura-fisica]], [[backend-hexagonal]], [[frontend]], [[model-de-domini]], [[serveis-externs]], [[contracte-spotwise]], [[contracte-esdeveniments]], [[contracte-quiz]]
+**arquitectura/**: [[visio-general]], [[arquitectura-fisica]], [[backend-hexagonal]], [[frontend]], [[model-de-domini]], [[serveis-externs]], [[contracte-spotwise]], [[contracte-esdeveniments]], [[contracte-quiz]], [[contracte-zones-recomanades]]
 
-**arquitectura/components/**: [[api]], [[postgres]], [[redis]], [[nginx-proxy-manager]], [[moderation]], [[chat]]
+**arquitectura/components/**: [[api]], [[postgres]], [[redis]], [[nginx-proxy-manager]], [[moderation]], [[chat]], [[libretranslate]]
 
 **decisions/**
 - [[0001-monorepo-quatre-directoris|ADR-0001 Monorepo]]
@@ -37,7 +38,7 @@ ADR acceptada > arquitectura vigent > README dels directoris. Si hi ha conflicte
 - [[0004-arquitectura-hexagonal-i-tdd-al-domini|ADR-0004 Hexagonal i TDD]]
 - [[0005-redis-nomes-com-a-cache-lazy|ADR-0005 Redis cache lazy]]
 - [[0006-postgresql-postgis-font-de-veritat|ADR-0006 PostgreSQL/PostGIS]]
-- [[0007-moderacio-local-kev-4b-sincrona|ADR-0007 Moderació local]]
+- [[0007-moderacio-local-kev-4b-sincrona|ADR-0007 Moderació local (substituïda per ADR-0041)]]
 - [[0008-google-oauth2-pkce-jwks-i-sessio-propia|ADR-0008 Google OAuth2 PKCE]]
 - [[0009-nginx-proxy-manager-serveix-media-i-spa-admin|ADR-0009 Nginx Proxy Manager]]
 - [[0010-gitflow-i-politica-de-pull-requests|ADR-0010 Gitflow i PR]]
@@ -66,6 +67,24 @@ ADR acceptada > arquitectura vigent > README dels directoris. Si hi ha conflicte
 - [[0033-xat-per-esdeveniment-sala-missatge-i-flux|ADR-0033 Xat per esdeveniment: sala, missatge i flux]]
 - [[0034-outbox-xat-directe|ADR-0034 Outbox transaccional per al xat directe]]
 - [[0035-copies-de-seguretat-de-postgresql-al-cd|ADR-0035 Còpies de seguretat de PostgreSQL al CD]]
+- [[0036-notificacions-push-amb-fcm-directe-i-registre-de-tokens|ADR-0036 Notificacions push amb FCM directe i registre de tokens]]
+- [[0037-fonts-de-meteorologia-i-contaminacio-luminica|ADR-0037 Fonts de meteorologia i contaminació lumínica]]
+- [[0038-xat-per-sortida-sala-generalitzada-i-participants|ADR-0038 Xat per sortida: sala generalitzada i participants]]
+- [[0039-fonts-d-asteroides-propers-cad-i-sentry|ADR-0039 Fonts dels asteroides propers: CAD i Sentry de JPL]]
+- [[0040-recordatoris-d-esdeveniments-amb-el-planificador|ADR-0040 Recordatoris d'esdeveniments amb el planificador]]
+- [[0041-moderacio-local-asincrona-amb-singguard-i-falconsai|ADR-0041 Moderació local asíncrona]]
+- [[0042-una-connexio-de-pub-sub-per-proces|ADR-0042 Una connexió de pub/sub per procés]]
+- [[0043-dades-tecniques-dels-esdeveniments-en-jsonb-i-calcul-en-lectura|ADR-0043 Dades tècniques dels esdeveniments: JSONB, càlcul en lectura i circumstàncies locals]]
+- [[0044-imatges-de-les-publicacions-al-volum-de-media|ADR-0044 Imatges de les publicacions al volum de media]]
+- [[0045-configuracio-avancada-de-npm-desplegada-pel-cd|ADR-0045 Configuració avançada del proxy host desplegada pel CD]]
+- [[0046-xat-a-la-cua-persistent-del-client|ADR-0046 Xat a la cua persistent del client]]
+- [[0047-seguiment-d-usuaris-escriptures-substituibles-i-conjunt-persistent|ADR-0047 Seguiment d'usuaris]]
+- [[0048-cua-persistent-de-moderacio-amb-un-sol-worker|ADR-0048 Cua persistent de moderació amb un sol worker]]
+- [[0049-revisio-humana-de-moderacio-i-estat-rebutjat|ADR-0049 Revisió humana de moderació i estat rebutjat]]
+- [[0050-interruptors-per-tipus-d-avis-sense-proximitat|ADR-0050 Interruptors per tipus d'avís sense proximitat]]
+- [[0051-avisos-socials-i-de-la-imatge-del-dia|ADR-0051 Avisos socials i de la imatge del dia]]
+- [[0052-traduccio-de-l-apod-amb-libretranslate|ADR-0052 Traducció de l'APOD amb LibreTranslate]]
+- [[0053-fotos-als-xats|ADR-0053 Fotos als xats]]
 
 **convencions/**: [[gitflow]], [[definition-of-done]], [[qualitat]], [[seguretat]], [[testing]], [[retroalimentacio-de-testing]], [[assistents-ia]], [[actualitzacio-del-vault]], [[notes-obsidian]]
 
@@ -73,7 +92,7 @@ ADR acceptada > arquitectura vigent > README dels directoris. Si hi ha conflicte
 
 **estat/**: les sessions de treball són a `estat/sessions/` i el registre d'errors de testing a `estat/errors/` ([[errors-de-testing.base]]); l'estat de les US és a Taiga
 
-**guies/**: [[llegir-el-vault-com-a-agent]], [[arrencada]], [[skills-de-disseny-de-tercers]], [[pr-apilades-amb-gh-stack]]
+**guies/**: [[onboarding-enginyeria]], [[llegir-el-vault-com-a-agent]], [[arrencada]], [[proves-e2e]], [[skills-de-disseny-de-tercers]], [[pr-apilades-amb-gh-stack]]
 
 ## Plantilles
 

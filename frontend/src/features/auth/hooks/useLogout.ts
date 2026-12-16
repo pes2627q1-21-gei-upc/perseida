@@ -3,6 +3,7 @@ import { useRouter } from 'expo-router';
 
 import { AppError } from '../../../shared/errors';
 import { logout } from '../api/logout';
+import { getRegisteredDeviceToken } from '../deviceToken';
 import { clearSession } from '../session';
 import { getTokens } from '../tokenStorage';
 
@@ -19,10 +20,16 @@ export function useLogout() {
   const queryClient = useQueryClient();
 
   return useMutation({
+    // Signing out does not wait for the network (TG-66, criteri 7).
+    networkMode: 'always',
     mutationFn: async () => {
       try {
         const tokens = await getTokens();
-        if (tokens) await logout(tokens.accessToken);
+        if (tokens) {
+          // Reading the marker must never stop the server from closing the session.
+          const deviceToken = await getRegisteredDeviceToken().catch(() => null);
+          await logout(tokens.accessToken, deviceToken ?? undefined);
+        }
       } finally {
         await clearSession(queryClient);
       }

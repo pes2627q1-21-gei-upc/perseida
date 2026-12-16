@@ -43,12 +43,28 @@ describe('GelIconButton (TG-469)', () => {
     expect(onPress).not.toHaveBeenCalled();
   });
 
+  it('when it opens and closes something, says whether it is open (WCAG 4.1.2)', async () => {
+    const { rerender } = await render(
+      <GelIconButton label={LABEL} icon={icon} onPress={jest.fn()} expanded={false} />,
+    );
+    expect(screen.getByRole('button', { name: LABEL })).toBeCollapsed();
+
+    await rerender(<GelIconButton label={LABEL} icon={icon} onPress={jest.fn()} expanded />);
+    expect(screen.getByRole('button', { name: LABEL })).toBeExpanded();
+  });
+
   it('is a round, comfortable touch target (WCAG 2.5.8)', async () => {
     await render(<GelIconButton label={LABEL} icon={icon} onPress={jest.fn()} />);
 
     const style = StyleSheet.flatten(screen.getByRole('button', { name: LABEL }).props.style);
     expect(style.minHeight).toBeGreaterThanOrEqual(48);
     expect(style.width).toBe(style.minHeight);
+  });
+
+  it('is a 96 pt circle with large, for the only action of a screen (TG-868)', async () => {
+    await render(<GelIconButton label={LABEL} icon={icon} onPress={jest.fn()} large />);
+
+    expect(screen.getByRole('button', { name: LABEL })).toHaveStyle({ width: 96, minHeight: 96 });
   });
 
   it('draws the icon on a positioned layer above the gel layers, so the web does not paint it behind them', async () => {
@@ -71,4 +87,23 @@ describe('GelIconButton (TG-469)', () => {
     expect(layer.props.pointerEvents).toBe('none');
     expect(within(layer).queryByTestId('icon')).not.toBeOnTheScreen();
   });
+
+  // The gloss ends where the icon starts, so the icon keeps its contrast on the body.
+  it.each([
+    ['default', false, 48, 12],
+    ['large', true, 96, 32],
+  ])(
+    '%s: has its exact size and a gloss that stops above the icon',
+    async (_, large, size, gloss) => {
+      await render(
+        <GelIconButton label={LABEL} icon={icon} onPress={jest.fn()} large={large || undefined} />,
+      );
+
+      expect(screen.getByRole('button', { name: LABEL })).toHaveStyle({
+        width: size,
+        minHeight: size,
+      });
+      expect(screen.getByTestId('gel-icon-button-gloss')).toHaveStyle({ height: gloss });
+    },
+  );
 });

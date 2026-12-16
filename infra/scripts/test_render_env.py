@@ -35,6 +35,20 @@ def run_check(
 
 
 class CheckTest(unittest.TestCase):
+    def test_tg361_rejects_enabled_e2e_login_from_variables_or_secrets(self) -> None:
+        for secrets, variables in [
+            ({"DB_PASSWORD": "x"}, {"DB_PORT": "5432", "E2E_LOGIN_ENABLED": "true"}),
+            ({"DB_PASSWORD": "x", "E2E_LOGIN_ENABLED": "1"}, {"DB_PORT": "5432"}),
+        ]:
+            with self.subTest(secrets=secrets, variables=variables):
+                code, err = run_check(secrets, variables)
+                self.assertEqual(code, 1)
+                self.assertIn("E2E_LOGIN_ENABLED", err)
+
+    def test_tg361_allows_explicitly_disabled_e2e_login(self) -> None:
+        code, _ = run_check({"DB_PASSWORD": "x"}, {"DB_PORT": "5432", "E2E_LOGIN_ENABLED": "false"})
+        self.assertEqual(code, 0)
+
     def test_real_template_does_not_require_optional_websocket_settings(self) -> None:
         template = SCRIPT.parents[1] / ".env.example"
         names = ["WS_AUTH_TIMEOUT_SECONDS", "WS_HEARTBEAT_SECONDS", "WS_MAX_ROOMS",
@@ -63,6 +77,24 @@ class CheckTest(unittest.TestCase):
         self.assertIsNotNone(optional)
         self.assertNotIn("BACKUP_DIR", exclude.group(1).split())
         self.assertIn("BACKUP_DIR", optional.group(1).split())
+
+    def test_cd_workflow_makes_spotwise_url_optional(self) -> None:
+        import re
+
+        cd = (SCRIPT.parents[2] / ".github" / "workflows" / "cd.yml").read_text(encoding="utf-8")
+        optional = re.search(r"^\s*ENV_OPTIONAL:(.*)$", cd, re.MULTILINE)
+        self.assertIsNotNone(optional)
+        self.assertIn("SPOTWISE_URL", optional.group(1).split())
+
+    def test_cd_workflow_makes_the_apod_translator_optional(self) -> None:
+        # TG-869: LibreTranslate is switched on with GitHub variables, never required.
+        import re
+
+        cd = (SCRIPT.parents[2] / ".github" / "workflows" / "cd.yml").read_text(encoding="utf-8")
+        optional = re.search(r"^\s*ENV_OPTIONAL:(.*)$", cd, re.MULTILINE)
+        self.assertIsNotNone(optional)
+        for name in ("COMPOSE_PROFILES", "LIBRETRANSLATE_URL", "LIBRETRANSLATE_TIMEOUT_SECONDS"):
+            self.assertIn(name, optional.group(1).split())
 
     def test_everything_defined_passes(self) -> None:
         code, _ = run_check({"DB_PASSWORD": "x"}, {"DB_PORT": "5432"}, "DB_PASSWORD")
@@ -151,6 +183,56 @@ class OptionalNamesTest(unittest.TestCase):
         self.assertEqual(code, 0, err)
         self.assertNotIn("BACKUP_DIR", out)
         self.assertEqual(out, "DB_PORT='5432'\n")
+
+
+# One-line service account JSON: double quotes and literal backslash-n inside the
+# private key, no single quotes and no real line breaks (TG-73).
+FCM_JSON = (
+    '{"type": "service_account", "project_id": "perseida-test", '
+    '"private_key": "-----BEGIN PRIVATE KEY-----\\nMIIEvQIBADAN\\n'
+    '-----END PRIVATE KEY-----\\n", "client_email": "fcm@perseida-test.iam"}'
+)
+
+
+def run_with_fcm(command: str, value: str) -> tuple[int, str, str]:
+    with tempfile.TemporaryDirectory() as tmp:
+        template = Path(tmp, ".env.example")
+        template.write_text("DB_PORT=\nFCM_CREDENTIALS_JSON=\n", encoding="utf-8")
+        env = {
+            **os.environ,
+            "ENV_TEMPLATE": str(template),
+            "ENV_SECRET_ONLY": "FCM_CREDENTIALS_JSON",
+            "SECRETS_JSON": json.dumps({"FCM_CREDENTIALS_JSON": value}),
+            "VARS_JSON": json.dumps({"DB_PORT": "5432"}),
+        }
+        done = subprocess.run(
+            [sys.executable, str(SCRIPT), command], env=env, capture_output=True
+        )
+    return (
+        done.returncode,
+        done.stdout.decode("utf-8", "replace"),
+        done.stderr.decode("utf-8", "replace"),
+    )
+
+
+class FcmCredentialsTest(unittest.TestCase):
+    def test_one_line_service_account_json_passes_check(self) -> None:
+        self.assertNotIn("\n", FCM_JSON)
+        self.assertNotIn("'", FCM_JSON)
+        code, _, err = run_with_fcm("check", FCM_JSON)
+        self.assertEqual(code, 0, err)
+
+    def test_render_keeps_the_service_account_json_intact_in_single_quotes(self) -> None:
+        code, out, err = run_with_fcm("render", FCM_JSON)
+        self.assertEqual(code, 0, err)
+        self.assertIn(f"FCM_CREDENTIALS_JSON='{FCM_JSON}'\n", out)
+
+    def test_a_value_with_a_real_line_break_is_rejected(self) -> None:
+        multiline = FCM_JSON.replace("\\n", "\n")
+        code, _, err = run_with_fcm("check", multiline)
+        self.assertEqual(code, 1)
+        self.assertIn("FCM_CREDENTIALS_JSON", err)
+        self.assertNotIn("PRIVATE KEY", err)
 
 
 if __name__ == "__main__":

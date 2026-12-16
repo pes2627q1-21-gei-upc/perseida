@@ -1,4 +1,4 @@
-from collections.abc import Callable
+from collections.abc import Awaitable, Callable
 from dataclasses import dataclass
 from datetime import UTC, datetime, timedelta
 from uuid import uuid4
@@ -11,6 +11,7 @@ from app.application.auth.errors import (
 from app.application.shared.errors import ForbiddenError, UnauthorizedError
 from app.domain.auth.models import (
     AccountStatus,
+    GoogleIdentity,
     SessionClaims,
     SessionTokens,
     TokenType,
@@ -65,6 +66,14 @@ class AuthService:
         self._ensure_can_log_in(await self._accounts.get_status(identity, language))
         return await self._issue_pair(identity.google_sub, str(uuid4()))
 
+    async def login_test_identity(
+        self, identity: GoogleIdentity, prepare: Callable[[], Awaitable[None]]
+    ) -> SessionTokens:
+        """Issue a normal session for an identity validated by the E2E adapter."""
+        self._ensure_can_log_in(await self._accounts.get_status(identity))
+        await prepare()
+        return await self._issue_pair(identity.google_sub, str(uuid4()))
+
     async def refresh(self, refresh_token: str) -> SessionTokens:
         """Exchange a refresh token for a new pair; the old refresh is revoked.
 
@@ -92,8 +101,10 @@ class AuthService:
         """
         return await self._validate(access_token, TokenType.ACCESS)
 
-    async def logout(self, token: str) -> None:
+    async def logout(self, token: str) -> str | None:
         """Revoke the whole session (access and refresh) the token belongs to.
+
+        Returns the ``sub`` of the closed session, or None if the token is invalid.
 
         Idempotent: a token that is invalid or already revoked is not an error. An
         access token that has expired (they last minutes) still closes the session:
@@ -106,8 +117,9 @@ class AuthService:
         try:
             claims = self._codec.decode(token, verify_expiry=False)
         except UnauthorizedError:
-            return
+            return None
         await self._store.revoke_session(claims.sub, claims.sid)
+        return claims.sub
 
     @staticmethod
     def _ensure_can_log_in(status: AccountStatus) -> None:

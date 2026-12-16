@@ -1,5 +1,12 @@
 import { jsonResponse, problemResponse } from '../../../../__mocks__/apod';
-import { EVENT_ID, makeMessage, makePage, makeRoom } from '../../../../__mocks__/chat';
+import {
+  EVENT_ID,
+  OUTING_ID,
+  makeMessage,
+  makeOutingRoom,
+  makePage,
+  makeRoom,
+} from '../../../../__mocks__/chat';
 import { AppError } from '../../../shared/errors';
 import { _resetActiveRefreshPromise } from '../../auth/api/refreshToken';
 import { clearTokens, saveTokens } from '../../auth/tokenStorage';
@@ -257,5 +264,69 @@ describe('fetchMessages', () => {
     const failure = await fetchMessages(EVENT_ID).catch((error: unknown) => error);
 
     expect(failure).toMatchObject({ code: 'INVALID_RESPONSE' });
+  });
+});
+
+describe('the room of an outing (TG-668)', () => {
+  it('opens it with PUT /api/outings/{id}/chat/room and no body', async () => {
+    const room = makeOutingRoom();
+    const calls = mockFetch(() => jsonResponse(room));
+
+    await expect(ensureRoom(OUTING_ID, 'outing')).resolves.toEqual(room);
+
+    expect(calls).toHaveLength(1);
+    expect(calls[0]?.method).toBe('PUT');
+    expect(calls[0]?.url.pathname).toBe(`/api/outings/${OUTING_ID}/chat/room`);
+    expect(calls[0]?.auth).toBe('Bearer access-1');
+    expect(calls[0]?.body).toBe('');
+  });
+
+  it('still opens the room of an event when no kind is given', async () => {
+    const calls = mockFetch(() => jsonResponse(makeRoom()));
+
+    await ensureRoom(EVENT_ID);
+
+    expect(calls[0]?.url.pathname).toBe(`/api/events/${EVENT_ID}/chat/room`);
+  });
+
+  it('reads its history with limit=50 and the cursor as before', async () => {
+    const calls = mockFetch(() => jsonResponse(makePage([makeMessage(1)])));
+
+    await fetchMessages(OUTING_ID, 'c1', 'outing');
+
+    expect(calls[0]?.method).toBe('GET');
+    expect(calls[0]?.url.pathname).toBe(`/api/outings/${OUTING_ID}/chat/messages`);
+    expect(calls[0]?.url.searchParams.get('limit')).toBe('50');
+    expect(calls[0]?.url.searchParams.get('before')).toBe('c1');
+  });
+
+  it('reads the first page of its history with no before', async () => {
+    const calls = mockFetch(() => jsonResponse(makePage([])));
+
+    await fetchMessages(OUTING_ID, undefined, 'outing');
+
+    expect(calls[0]?.url.searchParams.has('before')).toBe(false);
+  });
+
+  it('fails with INVALID_RESPONSE when a 2xx answer has no data', async () => {
+    mockFetch(() => new Response(null, { status: 204 }));
+
+    expect(await ensureRoom(OUTING_ID, 'outing').catch((e: unknown) => e)).toMatchObject({
+      code: 'INVALID_RESPONSE',
+    });
+    expect(
+      await fetchMessages(OUTING_ID, undefined, 'outing').catch((e: unknown) => e),
+    ).toMatchObject({
+      code: 'INVALID_RESPONSE',
+    });
+  });
+
+  it('turns OUTING_NOT_FOUND (404) into an AppError', async () => {
+    mockFetch(() => problemResponse(404, 'OUTING_NOT_FOUND'));
+
+    expect(await ensureRoom(OUTING_ID, 'outing').catch((e: unknown) => e)).toMatchObject({
+      code: 'OUTING_NOT_FOUND',
+      status: 404,
+    });
   });
 });

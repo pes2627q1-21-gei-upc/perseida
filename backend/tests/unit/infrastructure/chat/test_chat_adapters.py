@@ -5,15 +5,10 @@ from pydantic import ValidationError as PydanticValidationError
 
 from app.application.chat.chat_service import ChatService
 from app.domain.chat.errors import CHAT_MESSAGE_TOO_LONG
+from app.domain.chat.models import RoomTarget
 from app.domain.shared.errors import ValidationError
 from app.infrastructure.chat.config import ChatSettings
-from app.infrastructure.chat.moderator import ApproveAllModerator
 from tests.fakes.chat import ChatFakes
-
-
-@pytest.mark.parametrize("text", ["", "hello", "anything\n🔥"])
-async def test_tg444_moderator_approves_all(text: str) -> None:
-    assert (await ApproveAllModerator().moderate(text)).approved
 
 
 def test_tg446_settings_defaults_and_bounds() -> None:
@@ -30,11 +25,13 @@ def test_tg446_settings_defaults_and_bounds() -> None:
 
 async def test_tg446_configured_maximum_checks_cleaned_text_before_rate() -> None:
     env = ChatFakes()
-    service = ChatService(env, env, env, env, env, env, message_max_length=3)
+    service = ChatService(
+        env, env, env, env, env, outing_participants=env, message_max_length=3
+    )
     assert (
         await service.send_message(
             env.user,
-            env.event,
+            RoomTarget.event(env.event),
             " abc ",
             client_message_id=uuid.uuid4(),
             author_name=None,
@@ -44,7 +41,7 @@ async def test_tg446_configured_maximum_checks_cleaned_text_before_rate() -> Non
     with pytest.raises(ValidationError) as exc:
         await service.send_message(
             env.user,
-            env.event,
+            RoomTarget.event(env.event),
             "abcd",
             client_message_id=uuid.uuid4(),
             author_name=None,

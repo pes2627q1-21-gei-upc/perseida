@@ -34,5 +34,6 @@ export const useSharedValue = <T>(value: T) => {
 };
 export const useAnimatedStyle = (style: () => object) => style();
 export const withTiming = (value: number) => value;
+export const withSpring = (value: number) => value;
 export const withDelay = (_delay: number, animation: unknown) => animation;
 export const withRepeat = (animation: unknown) => animation;

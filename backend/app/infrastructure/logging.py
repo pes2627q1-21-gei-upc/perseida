@@ -18,6 +18,28 @@ _UVICORN_LOGGERS = ("uvicorn", "uvicorn.error", "uvicorn.access")
 _QUIET_LOGGERS = ("httpx", "httpcore")
 
 
+# The query of the sheet of an event carries the user's place (``lat``, ``lon``).
+_PRIVATE_QUERY_PREFIX = "/api/events"
+_ACCESS_PATH_ARG = 2  # uvicorn: (client, method, full_path, http_version, status)
+
+
+class StripEventsQueryFilter(logging.Filter):
+    """Drop the query string from the access lines of ``/api/events`` paths so
+    the user's coordinates never reach the logs; method, path and status stay."""
+
+    def filter(self, record: logging.LogRecord) -> bool:
+        args = record.args
+        if isinstance(args, tuple) and len(args) > _ACCESS_PATH_ARG:
+            path = args[_ACCESS_PATH_ARG]
+            if isinstance(path, str) and path.startswith(_PRIVATE_QUERY_PREFIX):
+                record.args = (
+                    *args[:_ACCESS_PATH_ARG],
+                    path.partition("?")[0],
+                    *args[_ACCESS_PATH_ARG + 1 :],
+                )
+        return True
+
+
 class JsonFormatter(logging.Formatter):
     """Render each record as one JSON line, including ``extra`` fields."""
 
@@ -53,5 +75,8 @@ def configure_logging(level: int = logging.INFO) -> None:
         uvicorn_logger = logging.getLogger(name)
         uvicorn_logger.handlers = []
         uvicorn_logger.propagate = True
+    access = logging.getLogger("uvicorn.access")
+    if not any(isinstance(f, StripEventsQueryFilter) for f in access.filters):
+        access.addFilter(StripEventsQueryFilter())
     for name in _QUIET_LOGGERS:
         logging.getLogger(name).setLevel(logging.WARNING)

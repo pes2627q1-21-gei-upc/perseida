@@ -9,10 +9,14 @@ dependencies = [
     "asyncpg==0.32.0",
     "defusedxml==0.7.1",
     "fastapi==0.143.1",
+    "firebase-admin==7.7.0",
     "httpx==0.28.1",
+    "icalendar==7.3.2",
+    "pillow==13.0.0",
     "pydantic==2.14.1",
     "pydantic-settings==2.16.0",
     "pyjwt[crypto]==2.15.1",
+    "python-multipart==0.0.34",
     "redis==8.1.0",
     "skyfield==1.55",
     "sqlalchemy[asyncio]==2.1.4",
@@ -75,6 +79,11 @@ ignore_missing_imports = true
 [[tool.mypy.overrides]]
 # Skyfield and jplephem (TG-50) ship no type information.
 module = ["skyfield.*", "jplephem.*"]
+ignore_missing_imports = true
+
+[[tool.mypy.overrides]]
+# firebase-admin (TG-73) ships no type information.
+module = ["firebase_admin.*"]
 ignore_missing_imports = true
 
 [[tool.mypy.overrides]]
@@ -146,6 +155,7 @@ forbidden_modules = [
     "app.domain.auth",
     "app.domain.events",
     "app.domain.health",
+    "app.domain.moderation",
     "app.domain.realtime",
     "app.domain.scheduler",
     "app.domain.users",
@@ -154,6 +164,7 @@ forbidden_modules = [
     "app.application.auth",
     "app.application.events",
     "app.application.health",
+    "app.application.moderation",
     "app.application.realtime",
     "app.application.users",
 ]
@@ -169,6 +180,7 @@ forbidden_modules = [
     "app.domain.auth",
     "app.domain.events",
     "app.domain.health",
+    "app.domain.moderation",
     "app.domain.quiz",
     "app.domain.realtime",
     "app.domain.scheduler",
@@ -179,9 +191,221 @@ forbidden_modules = [
     "app.application.auth",
     "app.application.events",
     "app.application.health",
+    "app.application.moderation",
     "app.application.quiz",
     "app.application.realtime",
     "app.application.streaks",
+    "app.application.users",
+]
+# TG-668: leaving an outing announces the lost chat room on the revocation channel
+# (names of rooms and channels of the realtime protocol), as the events do.
+ignore_imports = [
+    "app.application.outings.outing_service -> app.domain.realtime.models",
+]
+[[tool.importlinter.contracts]]
+# TG-62: a follow only holds user ids; the service that follows maps the state of the
+# account (deleted, active) to what the domain rules take, so nothing of the users
+# is imported.
+name = "The follows do not import other features"
+type = "forbidden"
+source_modules = [
+    "app.domain.follows",
+    "app.application.follows",
+]
+forbidden_modules = [
+    "app.domain.achievements",
+    "app.domain.apod",
+    "app.domain.asteroids",
+    "app.domain.auth",
+    "app.domain.chat",
+    "app.domain.devices",
+    "app.domain.direct_chat",
+    "app.domain.events",
+    "app.domain.health",
+    "app.domain.meeting_points",
+    "app.domain.minigame",
+    "app.domain.moderation",
+    "app.domain.notifications",
+    "app.domain.observation_zones",
+    "app.domain.outings",
+    "app.domain.posts",
+    "app.domain.quiz",
+    "app.domain.realtime",
+    "app.domain.reports",
+    "app.domain.scheduler",
+    "app.domain.streaks",
+    "app.domain.supervision",
+    "app.domain.users",
+    "app.application.achievements",
+    "app.application.apod",
+    "app.application.asteroids",
+    "app.application.auth",
+    "app.application.chat",
+    "app.application.devices",
+    "app.application.direct_chat",
+    "app.application.events",
+    "app.application.health",
+    "app.application.meeting_points",
+    "app.application.minigame",
+    "app.application.moderation",
+    "app.application.notifications",
+    "app.application.observation_zones",
+    "app.application.outings",
+    "app.application.posts",
+    "app.application.quiz",
+    "app.application.realtime",
+    "app.application.reports",
+    "app.application.streaks",
+    "app.application.supervision",
+    "app.application.users",
+]
+
+[[tool.importlinter.contracts]]
+# TG-74: the notification preferences keep their own category enum (a test checks it
+# against EventCategory); Location lives in app.domain.shared.
+name = "The notifications do not import other features"
+type = "forbidden"
+source_modules = [
+    "app.domain.notifications",
+    "app.application.notifications",
+]
+forbidden_modules = [
+    "app.domain.achievements",
+    "app.domain.apod",
+    "app.domain.auth",
+    "app.domain.chat",
+    "app.domain.direct_chat",
+    "app.domain.events",
+    "app.domain.health",
+    "app.domain.meeting_points",
+    "app.domain.moderation",
+    "app.domain.observation_zones",
+    "app.domain.outings",
+    "app.domain.posts",
+    "app.domain.quiz",
+    "app.domain.realtime",
+    "app.domain.scheduler",
+    "app.domain.streaks",
+    "app.domain.users",
+    "app.application.achievements",
+    "app.application.apod",
+    "app.application.auth",
+    "app.application.chat",
+    "app.application.direct_chat",
+    "app.application.events",
+    "app.application.health",
+    "app.application.meeting_points",
+    "app.application.moderation",
+    "app.application.outings",
+    "app.application.posts",
+    "app.application.quiz",
+    "app.application.realtime",
+    "app.application.streaks",
+    "app.application.users",
+]
+# TG-75: the reminders (domain rules and ports) take the event they remind of.
+ignore_imports = [
+    "app.domain.notifications.reminders -> app.domain.events.models",
+    "app.domain.notifications.ports -> app.domain.events.models",
+    # The service that sends them orchestrates the events (EventService, the stored
+    # event and its not-found error); nothing of the events imports it back.
+    "app.application.notifications.event_notification_service -> app.application.events.event_service",
+    "app.application.notifications.event_notification_service -> app.domain.events.errors",
+    "app.application.notifications.event_notification_service -> app.domain.events.models",
+    "app.application.notifications.event_notification_service -> app.domain.events.ports",
+]
+
+[[tool.importlinter.contracts]]
+# TG-79: the supervision only reads other features' tables in the infrastructure;
+# its domain and application import none of them.
+name = "The supervision does not import other features"
+type = "forbidden"
+source_modules = ["app.domain.supervision", "app.application.supervision"]
+forbidden_modules = [
+    "app.domain.achievements",
+    "app.domain.apod",
+    "app.domain.auth",
+    "app.domain.chat",
+    "app.domain.devices",
+    "app.domain.direct_chat",
+    "app.domain.events",
+    "app.domain.health",
+    "app.domain.meeting_points",
+    "app.domain.moderation",
+    "app.domain.notifications",
+    "app.domain.observation_zones",
+    "app.domain.outings",
+    "app.domain.posts",
+    "app.domain.quiz",
+    "app.domain.realtime",
+    "app.domain.scheduler",
+    "app.domain.streaks",
+    "app.domain.users",
+    "app.application.achievements",
+    "app.application.apod",
+    "app.application.auth",
+    "app.application.chat",
+    "app.application.devices",
+    "app.application.direct_chat",
+    "app.application.events",
+    "app.application.health",
+    "app.application.meeting_points",
+    "app.application.moderation",
+    "app.application.notifications",
+    "app.application.outings",
+    "app.application.posts",
+    "app.application.quiz",
+    "app.application.realtime",
+    "app.application.streaks",
+    "app.application.users",
+]
+[[tool.importlinter.contracts]]
+# TG-97: the minigame finds who can be challenged through its own port
+# (ChallengeAudience) and reports to the achievements through ActivityLog.
+name = "The minigame does not import other features"
+type = "forbidden"
+source_modules = ["app.domain.minigame", "app.application.minigame"]
+forbidden_modules = [
+    "app.domain.achievements",
+    "app.domain.apod",
+    "app.domain.asteroids",
+    "app.domain.auth",
+    "app.domain.chat",
+    "app.domain.devices",
+    "app.domain.direct_chat",
+    "app.domain.events",
+    "app.domain.health",
+    "app.domain.meeting_points",
+    "app.domain.notifications",
+    "app.domain.observation_zones",
+    "app.domain.outings",
+    "app.domain.posts",
+    "app.domain.quiz",
+    "app.domain.realtime",
+    "app.domain.reports",
+    "app.domain.scheduler",
+    "app.domain.streaks",
+    "app.domain.supervision",
+    "app.domain.users",
+    "app.application.achievements",
+    "app.application.apod",
+    "app.application.asteroids",
+    "app.application.auth",
+    "app.application.chat",
+    "app.application.devices",
+    "app.application.direct_chat",
+    "app.application.events",
+    "app.application.health",
+    "app.application.meeting_points",
+    "app.application.notifications",
+    "app.application.observation_zones",
+    "app.application.outings",
+    "app.application.posts",
+    "app.application.quiz",
+    "app.application.realtime",
+    "app.application.reports",
+    "app.application.streaks",
+    "app.application.supervision",
     "app.application.users",
 ]
 [[tool.importlinter.contracts]]
@@ -193,6 +417,7 @@ forbidden_modules = [
     "app.domain.auth",
     "app.domain.events",
     "app.domain.health",
+    "app.domain.moderation",
     "app.domain.quiz",
     "app.domain.realtime",
     "app.domain.scheduler",
@@ -201,6 +426,7 @@ forbidden_modules = [
     "app.application.auth",
     "app.application.events",
     "app.application.health",
+    "app.application.moderation",
     "app.application.quiz",
     "app.application.realtime",
     "app.application.users",
@@ -218,6 +444,7 @@ forbidden_modules = [
     "app.domain.chat",
     "app.domain.events",
     "app.domain.health",
+    "app.domain.moderation",
     "app.domain.quiz",
     "app.domain.realtime",
     "app.domain.scheduler",
@@ -228,9 +455,64 @@ forbidden_modules = [
     "app.application.chat",
     "app.application.events",
     "app.application.health",
+    "app.application.moderation",
     "app.application.quiz",
     "app.application.realtime",
     "app.application.streaks",
+    "app.application.users",
+]
+
+[[tool.importlinter.contracts]]
+# TG-68: the stories ask whether an event exists through their own port (EventLookup)
+# and share the image rules with the posts through app.domain.shared.images.
+name = "The stories do not import other features"
+type = "forbidden"
+source_modules = ["app.domain.stories", "app.application.stories"]
+forbidden_modules = [
+    "app.domain.achievements",
+    "app.domain.apod",
+    "app.domain.asteroids",
+    "app.domain.auth",
+    "app.domain.chat",
+    "app.domain.devices",
+    "app.domain.direct_chat",
+    "app.domain.events",
+    "app.domain.health",
+    "app.domain.meeting_points",
+    "app.domain.minigame",
+    "app.domain.moderation",
+    "app.domain.notifications",
+    "app.domain.observation_zones",
+    "app.domain.outings",
+    "app.domain.posts",
+    "app.domain.quiz",
+    "app.domain.realtime",
+    "app.domain.reports",
+    "app.domain.scheduler",
+    "app.domain.streaks",
+    "app.domain.supervision",
+    "app.domain.users",
+    "app.application.achievements",
+    "app.application.apod",
+    "app.application.asteroids",
+    "app.application.auth",
+    "app.application.chat",
+    "app.application.devices",
+    "app.application.direct_chat",
+    "app.application.events",
+    "app.application.health",
+    "app.application.meeting_points",
+    "app.application.minigame",
+    "app.application.moderation",
+    "app.application.notifications",
+    "app.application.observation_zones",
+    "app.application.outings",
+    "app.application.posts",
+    "app.application.quiz",
+    "app.application.realtime",
+    "app.application.reports",
+    "app.application.streaks",
+    "app.application.supervision",
     "app.application.users",
 ]
 
@@ -247,6 +529,7 @@ forbidden_modules = [
     "app.domain.chat",
     "app.domain.events",
     "app.domain.health",
+    "app.domain.moderation",
     "app.domain.outings",
     "app.domain.posts",
     "app.domain.quiz",
@@ -260,6 +543,7 @@ forbidden_modules = [
     "app.application.chat",
     "app.application.events",
     "app.application.health",
+    "app.application.moderation",
     "app.application.outings",
     "app.application.posts",
     "app.application.quiz",
@@ -268,11 +552,10 @@ forbidden_modules = [
     "app.application.users",
 ]
 [[tool.importlinter.contracts]]
-# TG-70: the observation zones keep their own entity; Location lives in
-# app.domain.shared. TG-71 will add app.application.observation_zones here.
-name = "The observation zones do not import other features"
+# TG-73: the push devices only know user ids; the sender (FCM) lives in infrastructure.
+name = "The push devices do not import other features"
 type = "forbidden"
-source_modules = ["app.domain.observation_zones"]
+source_modules = ["app.domain.devices", "app.application.devices"]
 forbidden_modules = [
     "app.domain.achievements",
     "app.domain.apod",
@@ -282,6 +565,8 @@ forbidden_modules = [
     "app.domain.events",
     "app.domain.health",
     "app.domain.meeting_points",
+    "app.domain.moderation",
+    "app.domain.observation_zones",
     "app.domain.outings",
     "app.domain.posts",
     "app.domain.quiz",
@@ -297,6 +582,7 @@ forbidden_modules = [
     "app.application.events",
     "app.application.health",
     "app.application.meeting_points",
+    "app.application.moderation",
     "app.application.outings",
     "app.application.posts",
     "app.application.quiz",
@@ -304,3 +590,182 @@ forbidden_modules = [
     "app.application.streaks",
     "app.application.users",
 ]
+
+[[tool.importlinter.contracts]]
+name = "The push devices do not import frameworks, drivers or the FCM SDK"
+type = "forbidden"
+source_modules = ["app.domain.devices", "app.application.devices"]
+forbidden_modules = ["fastapi", "sqlmodel", "sqlalchemy", "redis", "asyncpg", "httpx", "firebase_admin"]
+allow_indirect_imports = true
+
+[[tool.importlinter.contracts]]
+# TG-70: the observation zones keep their own entity; Location lives in
+# app.domain.shared. TG-71 will add app.application.observation_zones here.
+name = "The observation zones do not import other features"
+type = "forbidden"
+source_modules = ["app.domain.observation_zones"]
+forbidden_modules = [
+    "app.domain.achievements",
+    "app.domain.apod",
+    "app.domain.auth",
+    "app.domain.chat",
+    "app.domain.direct_chat",
+    "app.domain.events",
+    "app.domain.health",
+    "app.domain.meeting_points",
+    "app.domain.moderation",
+    "app.domain.outings",
+    "app.domain.posts",
+    "app.domain.quiz",
+    "app.domain.realtime",
+    "app.domain.scheduler",
+    "app.domain.streaks",
+    "app.domain.users",
+    "app.application.achievements",
+    "app.application.apod",
+    "app.application.auth",
+    "app.application.chat",
+    "app.application.direct_chat",
+    "app.application.events",
+    "app.application.health",
+    "app.application.meeting_points",
+    "app.application.moderation",
+    "app.application.outings",
+    "app.application.posts",
+    "app.application.quiz",
+    "app.application.realtime",
+    "app.application.streaks",
+    "app.application.users",
+]
+
+[[tool.importlinter.contracts]]
+# TG-54: the asteroids only know JPL's data; nothing is shared with the events.
+name = "The asteroids do not import other features"
+type = "forbidden"
+source_modules = ["app.domain.asteroids", "app.application.asteroids"]
+forbidden_modules = [
+    "app.domain.achievements",
+    "app.domain.apod",
+    "app.domain.auth",
+    "app.domain.chat",
+    "app.domain.direct_chat",
+    "app.domain.devices",
+    "app.domain.events",
+    "app.domain.health",
+    "app.domain.meeting_points",
+    "app.domain.moderation",
+    "app.domain.notifications",
+    "app.domain.observation_zones",
+    "app.domain.outings",
+    "app.domain.posts",
+    "app.domain.quiz",
+    "app.domain.realtime",
+    "app.domain.scheduler",
+    "app.domain.streaks",
+    "app.domain.users",
+    "app.application.achievements",
+    "app.application.apod",
+    "app.application.auth",
+    "app.application.chat",
+    "app.application.direct_chat",
+    "app.application.devices",
+    "app.application.events",
+    "app.application.health",
+    "app.application.meeting_points",
+    "app.application.moderation",
+    "app.application.notifications",
+    "app.application.observation_zones",
+    "app.application.outings",
+    "app.application.posts",
+    "app.application.quiz",
+    "app.application.realtime",
+    "app.application.streaks",
+    "app.application.users",
+]
+
+[[tool.importlinter.contracts]]
+name = "The asteroids do not import frameworks or drivers"
+type = "forbidden"
+source_modules = ["app.domain.asteroids", "app.application.asteroids"]
+forbidden_modules = ["fastapi", "sqlmodel", "sqlalchemy", "redis", "asyncpg", "httpx"]
+allow_indirect_imports = true
+
+[[tool.importlinter.contracts]]
+# TG-101: the moderation only evaluates content; what other features need from it
+# lives in app.domain.shared.
+name = "The moderation does not import other features"
+type = "forbidden"
+source_modules = ["app.domain.moderation", "app.application.moderation"]
+forbidden_modules = [
+    "app.domain.achievements",
+    "app.domain.apod",
+    "app.domain.asteroids",
+    "app.domain.auth",
+    "app.domain.chat",
+    "app.domain.devices",
+    "app.domain.direct_chat",
+    "app.domain.events",
+    "app.domain.health",
+    "app.domain.meeting_points",
+    "app.domain.notifications",
+    "app.domain.observation_zones",
+    "app.domain.outings",
+    "app.domain.posts",
+    "app.domain.quiz",
+    "app.domain.realtime",
+    "app.domain.reports",
+    "app.domain.scheduler",
+    "app.domain.streaks",
+    "app.domain.supervision",
+    "app.domain.users",
+    "app.application.achievements",
+    "app.application.apod",
+    "app.application.asteroids",
+    "app.application.auth",
+    "app.application.chat",
+    "app.application.devices",
+    "app.application.direct_chat",
+    "app.application.events",
+    "app.application.health",
+    "app.application.meeting_points",
+    "app.application.notifications",
+    "app.application.observation_zones",
+    "app.application.outings",
+    "app.application.posts",
+    "app.application.quiz",
+    "app.application.realtime",
+    "app.application.reports",
+    "app.application.streaks",
+    "app.application.supervision",
+    "app.application.users",
+]
+
+[[tool.importlinter.contracts]]
+# ADR-0016: the modules of a layer do not import each other. The chat, the direct chat
+# and the posts enqueue their content for moderation inside their own transaction
+# through the queue table of app.infrastructure.persistence, not through the moderation
+# module (TG-81, review of the PR of task 3/8).
+name = "The content infrastructure does not import the moderation one"
+type = "forbidden"
+source_modules = [
+    "app.infrastructure.chat",
+    "app.infrastructure.direct_chat",
+    "app.infrastructure.posts",
+]
+forbidden_modules = ["app.infrastructure.moderation"]
+allow_indirect_imports = true
+
+[[tool.importlinter.contracts]]
+# ADR-0016: the modules of a layer do not import each other. The moderation worker
+# reaches the chat, the direct chat and the posts through ports (ModeratedContent),
+# whose adapters live in each module and are composed in app.main (TG-81, second
+# review of the PR of task 4/8).
+name = "The moderation infrastructure does not import the content ones"
+type = "forbidden"
+source_modules = ["app.infrastructure.moderation"]
+forbidden_modules = [
+    "app.infrastructure.chat",
+    "app.infrastructure.direct_chat",
+    "app.infrastructure.posts",
+]
+allow_indirect_imports = true

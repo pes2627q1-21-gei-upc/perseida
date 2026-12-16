@@ -1,4 +1,5 @@
-import { fireEvent, render, screen } from '@testing-library/react-native';
+import { fireEvent, render, screen, within } from '@testing-library/react-native';
+import { StyleSheet, Text, useWindowDimensions } from 'react-native';
 
 import { colors } from '../theme';
 import { ConfirmDialog } from './ConfirmDialog';
@@ -96,5 +97,82 @@ describe('ConfirmDialog', () => {
     expect(screen.getByRole('button', { name: 'Esborra' }).props.accessibilityState.busy).toBe(
       false,
     );
+  });
+
+  it('shows what the screen puts inside it (a form), between the message and the buttons (TG-80)', async () => {
+    await renderDialog({ children: <Text>Motius de la denúncia</Text> });
+
+    expect(screen.getByText('Motius de la denúncia')).toBeOnTheScreen();
+  });
+
+  it('shows no extra content by default', async () => {
+    await renderDialog();
+
+    expect(screen.queryByText('Motius de la denúncia')).toBeNull();
+  });
+
+  it('cannot be confirmed while confirmDisabled is set, and says so (TG-80)', async () => {
+    const { onConfirm } = await renderDialog({ confirmDisabled: true });
+
+    const confirm = screen.getByRole('button', { name: 'Esborra' });
+    expect(confirm.props.accessibilityState.disabled).toBe(true);
+    await fireEvent.press(confirm);
+    expect(onConfirm).not.toHaveBeenCalled();
+  });
+
+  it('can be confirmed by default', async () => {
+    await renderDialog();
+
+    expect(screen.getByRole('button', { name: 'Esborra' }).props.accessibilityState.disabled).toBe(
+      false,
+    );
+  });
+});
+
+describe('ConfirmDialog, long content (TG-80, text size and keyboard)', () => {
+  /** Reads the height of the window the same way the dialog does. */
+  function WindowHeight({ onHeight }: { onHeight: (height: number) => void }) {
+    onHeight(useWindowDimensions().height);
+    return null;
+  }
+
+  it('scrolls what the screen puts inside it, with a height limited by the window', async () => {
+    let windowHeight = 0;
+    await renderDialog({
+      children: (
+        <>
+          <Text>Motius de la denúncia</Text>
+          <WindowHeight onHeight={(height) => (windowHeight = height)} />
+        </>
+      ),
+    });
+
+    const scroll = screen.getByTestId('confirm-dialog-content');
+    expect(within(scroll).getByText('Motius de la denúncia')).toBeOnTheScreen();
+    const { maxHeight } = StyleSheet.flatten(scroll.props.style);
+    expect(typeof maxHeight).toBe('number');
+    expect(maxHeight as number).toBeGreaterThan(0);
+    expect(maxHeight as number).toBeLessThan(windowHeight);
+  });
+
+  // `confirm-dialog-keyboard` is the KeyboardAvoidingView of the dialog. Its host view does not
+  // keep `behavior`, and Jest has no layout to measure: how far it moves is checked on a device.
+  it('keeps the panel, its field and its buttons inside the view that avoids the keyboard (WCAG 2.4.11)', async () => {
+    await renderDialog({ children: <Text>Motius de la denúncia</Text> });
+
+    const avoiding = screen.getByTestId('confirm-dialog-keyboard');
+    expect(within(avoiding).getByTestId('confirm-dialog-content')).toBeOnTheScreen();
+    expect(within(avoiding).getByRole('button', { name: 'Esborra' })).toBeOnTheScreen();
+    expect(within(avoiding).getByRole('button', { name: 'Cancel·la' })).toBeOnTheScreen();
+  });
+
+  it('keeps both buttons outside the scrollable part, so they are never covered', async () => {
+    await renderDialog({ children: <Text>Motius de la denúncia</Text> });
+
+    const scroll = screen.getByTestId('confirm-dialog-content');
+    expect(within(scroll).queryByRole('button', { name: 'Esborra' })).toBeNull();
+    expect(within(scroll).queryByRole('button', { name: 'Cancel·la' })).toBeNull();
+    expect(screen.getByRole('button', { name: 'Esborra' })).toBeOnTheScreen();
+    expect(screen.getByRole('button', { name: 'Cancel·la' })).toBeOnTheScreen();
   });
 });

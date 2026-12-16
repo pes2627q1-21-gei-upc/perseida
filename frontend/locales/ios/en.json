@@ -1,0 +1,5 @@
+{
+  "ios": {
+    "NSPhotoLibraryUsageDescription": "Perseida only accesses your photos when you choose one to add to a post."
+  }
+}

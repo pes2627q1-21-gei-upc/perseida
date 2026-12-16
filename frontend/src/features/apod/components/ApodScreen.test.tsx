@@ -4,14 +4,18 @@ import { AccessibilityInfo, Image, Linking } from 'react-native';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 
 import { apodImage, apodVideo, jsonResponse, problemResponse } from '../../../../__mocks__/apod';
+import { freezeUpdatedAt, setConnection, updatedAtText } from '../../../../__mocks__/updatedAt';
 import ApodScreen from '../../../app/(app)/apod';
 import i18n from '../../../shared/i18n';
 import { formatApodDate } from '../formatApodDate';
 import { apodKeys } from '../hooks/useApodToday';
+import { useDailyActivity } from '../hooks/useDailyActivity';
 import { keepInPlayer, PLAYER_REFERER } from './ApodVideo';
 
 const mockRouter = { back: jest.fn(), canGoBack: jest.fn(() => true), replace: jest.fn() };
 jest.mock('expo-router', () => ({ useRouter: () => mockRouter }));
+// Counting the day on focus has its own tests (useDailyActivity.test.tsx).
+jest.mock('../hooks/useDailyActivity', () => ({ useDailyActivity: jest.fn() }));
 
 // The native WebView does not run under Jest: a plain View keeps its props for the assertions.
 jest.mock('react-native-webview', () => {
@@ -53,6 +57,28 @@ afterEach(() => {
 });
 
 describe('APOD screen', () => {
+  it('TG-869 asks for the APOD in the language of the app', async () => {
+    const urls: string[] = [];
+    jest.spyOn(globalThis, 'fetch').mockImplementation(async (input, init) => {
+      urls.push((input instanceof Request ? input : new Request(input, init)).url);
+      return jsonResponse(apodImage);
+    });
+
+    await renderScreen();
+
+    expect(await screen.findByText(apodImage.title)).toBeTruthy();
+    expect(new URL(urls[0]).searchParams.get('lang')).toBe('ca');
+  });
+
+  it('TG-862 counts the day of the streak when the image of the day is opened', async () => {
+    jest.spyOn(globalThis, 'fetch').mockImplementation(async () => jsonResponse(apodImage));
+
+    await renderScreen();
+
+    expect(await screen.findByText(apodImage.title)).toBeTruthy();
+    expect(useDailyActivity).toHaveBeenCalled();
+  });
+
   it('TG-117 shows the loading state until the data arrives (criterion 4)', async () => {
     let respond!: (response: Response) => void;
     jest.spyOn(globalThis, 'fetch').mockImplementation(
@@ -100,7 +126,7 @@ describe('APOD screen', () => {
     const image = await screen.findByTestId('apod-image');
     expect(image.props.source).toEqual({ uri: apodImage.url });
     expect(image.props.resizeMode).toBe('contain');
-    expect(image.props.accessibilityLabel).toBe(apodImage.title);
+    expect(image.props.accessibilityLabel).toBe(`${i18n.t('apod.imageLabel')}: ${apodImage.title}`);
     expect(screen.queryByTestId('apod-video')).toBeNull();
   });
 
@@ -320,7 +346,7 @@ describe('APOD screen', () => {
     const nextApod = { ...apodImage, url: 'https://apod.nasa.gov/apod/image/m31.jpg' };
 
     // Same path as a later refetch (pull-to-refresh, focus): new data with the screen still open.
-    client.setQueryData(apodKeys.today(), nextApod);
+    client.setQueryData(apodKeys.today('ca'), nextApod);
 
     expect((await screen.findByTestId('apod-image')).props.source).toEqual({ uri: nextApod.url });
     expect(screen.queryByText("No s'ha pogut carregar la imatge o el vídeo.")).toBeNull();
@@ -380,5 +406,23 @@ describe('keepInPlayer', () => {
 
     expect(keepInPlayer(request('intent://evil.example#Intent;end'), video)).toBe(false);
     expect(openURL).not.toHaveBeenCalled();
+  });
+});
+
+describe('APOD: updated on (TG-66 #793, PR 5b)', () => {
+  afterEach(async () => {
+    await setConnection(true);
+  });
+
+  it('says offline when the data on screen was read', async () => {
+    jest.spyOn(globalThis, 'fetch').mockImplementation(async () => jsonResponse(apodImage));
+    const clock = freezeUpdatedAt();
+    await renderScreen();
+    await screen.findByText(apodImage.title);
+    clock.mockRestore();
+
+    await setConnection(false);
+
+    expect(screen.getByText(updatedAtText())).toBeOnTheScreen();
   });
 });

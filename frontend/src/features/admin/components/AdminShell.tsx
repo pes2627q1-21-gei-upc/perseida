@@ -1,3 +1,5 @@
+import { usePathname, useRouter } from 'expo-router';
+import { House } from 'phosphor-react-native';
 import { type ComponentRef, type ReactNode, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Pressable, ScrollView, Text, View } from 'react-native';
@@ -5,26 +7,32 @@ import { type EdgeInsets, useSafeAreaInsets } from 'react-native-safe-area-conte
 
 import { moveFocusTo } from '../../../shared/a11y/moveFocusTo';
 import { focusRingShadow, type Theme, useTheme } from '../../../shared/theme';
-import { GlassPanel, SkyBackground } from '../../../shared/ui';
+import { GlassPanel, QuietButton, SkyBackground } from '../../../shared/ui';
 import { LogoutButton } from '../../auth/components/LogoutButton';
+import { LanguageMenu } from '../../language';
 
 /**
  * Frame of every page of the admin panel (TG-77 criteri 6): the sky scene, a glass top bar with
- * the name of the app and the sign-out button, and the page under it. Made for a laptop: the
- * content keeps to the desktop width and scrolls when the window is short. For the keyboard and
- * the screen reader (criteri 8): a link to skip the bar, and the bar and the page as regions.
+ * the name of the app, and the page under it. Language, sign-out and a home destination are
+ * available throughout the admin panel (TG-937).
+ * Made for a laptop: the content keeps to the desktop width and scrolls when the window is short.
+ * For the keyboard and the screen reader (criteri 8): a link to skip the bar, and the bar and the
+ * page as regions.
  */
 export function AdminShell({ children }: { children: ReactNode }) {
   const { t } = useTranslation();
   const theme = useTheme();
   const insets = useSafeAreaInsets();
+  const router = useRouter();
+  // Every section hangs from the home: only there is there nowhere to go back to (TG-905).
+  const isHome = usePathname() === '/panel';
   const main = useRef<ComponentRef<typeof View>>(null);
   const [skipFocused, setSkipFocused] = useState(false);
   const styles = shellStyles(theme, insets);
 
   return (
     <SkyBackground>
-      <View style={styles.root}>
+      <View testID="admin-shell" style={styles.root}>
         {/* First thing the keyboard reaches; invisible until it has the focus (WCAG 2.4.1). */}
         <View
           testID="skip-link-ring"
@@ -51,12 +59,32 @@ export function AdminShell({ children }: { children: ReactNode }) {
             <Text style={styles.skipText}>{t('admin.skipToContent')}</Text>
           </Pressable>
         </View>
-        <View role="banner" accessibilityLabel={t('admin.topBar.label')} style={styles.column}>
-          <GlassPanel>
+        <View
+          role="banner"
+          accessibilityLabel={t('admin.topBar.label')}
+          style={[styles.column, styles.banner]}
+        >
+          {/* Not clipped: the status texts of the language menu hang below the bar. */}
+          <GlassPanel clip={false}>
             <View style={styles.bar}>
+              {!isHome && (
+                <QuietButton
+                  iconOnly
+                  label={t('admin.topBar.backHome')}
+                  onPress={() => router.push('/panel')}
+                  icon={
+                    <View
+                      accessibilityElementsHidden
+                      importantForAccessibility="no-hide-descendants"
+                    >
+                      <House size={theme.iconSizes.md} color={theme.colors.text.primary} />
+                    </View>
+                  }
+                />
+              )}
               {/* The name of the app is not translated (US #93). */}
               <Text style={styles.appName}>Perseida</Text>
-              <LogoutButton />
+              <LanguageMenu placement="inline" />
             </View>
           </GlassPanel>
         </View>
@@ -71,6 +99,9 @@ export function AdminShell({ children }: { children: ReactNode }) {
             {children}
           </View>
         </ScrollView>
+        <View testID="logout-corner" style={styles.logoutCorner}>
+          <LogoutButton iconOnly />
+        </View>
       </View>
     </SkyBackground>
   );
@@ -108,14 +139,30 @@ function shellStyles(theme: Theme, insets: EdgeInsets) {
       paddingHorizontal: spacing.md,
     },
     skipText: { ...typography.bodyStrong, color: colors.text.primary },
+    // Over the page below, so the status texts of the language menu are drawn on top of it.
+    banner: { zIndex: 1 },
     bar: {
       flexDirection: 'row',
+      // On a narrow phone the buttons go to a second line instead of out of the bar.
+      flexWrap: 'wrap',
       alignItems: 'center',
       justifyContent: 'space-between',
       gap: spacing.md,
     },
-    appName: { ...typography.title, color: colors.text.primary },
-    scroll: { paddingTop: spacing.lg, paddingBottom: insets.bottom + spacing.lg },
+    appName: { ...typography.title, color: colors.text.primary, flexGrow: 1 },
+    // Leave room under every route's floating sign-out action.
+    scroll: {
+      paddingTop: spacing.lg,
+      paddingBottom: insets.bottom + spacing.lg + theme.touch.min + spacing.md,
+    },
+    // Solid behind the button: it floats over whatever scrolls under it.
+    logoutCorner: {
+      position: 'absolute',
+      right: insets.right + spacing.md,
+      bottom: insets.bottom + spacing.md,
+      borderRadius: theme.radii.pill,
+      backgroundColor: colors.surface.glassSolid,
+    },
   } as const;
 }
 // Stryker restore all

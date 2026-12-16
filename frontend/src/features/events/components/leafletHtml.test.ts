@@ -6,6 +6,7 @@ import {
   BASE_MAP_TILES,
   MAP_ATTRIBUTION_PREFIX,
   type MapMarker,
+  WORLD_BOUNDS,
 } from '../../../shared/map/mapTiles';
 
 const MARKERS: MapMarker[] = [
@@ -157,5 +158,22 @@ describe('buildLeafletHtml', () => {
 
     expect(html).not.toContain('</script><script>alert(1)');
     expect(html).not.toContain('<img src=x');
+  });
+
+  // Regression (TG-966): the map opened with black bands above and below a thin strip of world.
+  it('never pans past the top or the bottom of the world', () => {
+    const html = buildLeafletHtml(MARKERS, 'Mapa', STYLE, ZOOM);
+
+    expect(html).toContain(`maxBounds: ${JSON.stringify(WORLD_BOUNDS)}, maxBoundsViscosity: 1`);
+  });
+
+  it('never zooms out past filling the map with the world, also after a resize', () => {
+    const html = buildLeafletHtml(MARKERS, 'Mapa', STYLE, ZOOM);
+
+    expect(html).toContain(
+      `function fillWithWorld() { map.setMinZoom(0); map.setMinZoom(map.getBoundsZoom(${JSON.stringify(WORLD_BOUNDS)}, true)); }`,
+    );
+    expect(html).toContain('fillWithWorld();');
+    expect(html).toContain("map.on('resize', fillWithWorld);");
   });
 });

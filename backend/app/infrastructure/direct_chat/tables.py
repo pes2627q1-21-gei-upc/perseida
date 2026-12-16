@@ -70,11 +70,34 @@ class DirectMessageRow(SQLModel, table=True):
     __tablename__ = "direct_messages"
     __table__: ClassVar[Table]
     __table_args__ = (
+        CheckConstraint(
+            "moderation_status IN ('pending', 'approved', 'in_review', 'rejected')",
+            name="moderation_status",
+        ),
         # Safety net on top of the domain; the maximum is enforced by the column
         # type (String(1000)).
-        CheckConstraint("length(text) >= 1", name="text_not_empty"),
+        CheckConstraint(
+            "length(text) >= 1 OR image_path IS NOT NULL", name="text_not_empty"
+        ),
+        # TG-97: a minigame message points to its challenge; a text one, never.
+        CheckConstraint(
+            "kind IN ('text', 'minigame_challenge', 'minigame_result')", name="kind"
+        ),
+        CheckConstraint(
+            "(kind = 'text') = (minigame_challenge_id IS NULL)",
+            name="minigame_challenge",
+        ),
         # Idempotency (like TG-654): one key per sender; it also serves the lookup.
         UniqueConstraint("sender_id", "client_message_id"),
+        # TG-97: one message of each minigame kind per challenge. Apart from the key
+        # of the clients, so no text a client sends can take its place.
+        Index(
+            "ix_direct_messages_minigame",
+            "minigame_challenge_id",
+            "kind",
+            unique=True,
+            postgresql_where=sa_text("kind <> 'text'"),
+        ),
         # History by keyset: newest first inside a conversation (also serves the
         # conversation FK and the unread count).
         Index(
@@ -102,12 +125,38 @@ class DirectMessageRow(SQLModel, table=True):
         )
     )
     text: str = Field(sa_column=Column(String(1000), nullable=False))
+    # Photo uploaded before the message (TG-949), relative to the media root.
+    image_path: str | None = Field(
+        default=None, sa_column=Column(String(255), nullable=True)
+    )
     sent_at: datetime = Field(
         sa_column=Column(
             DateTime(timezone=True), nullable=False, server_default=sa_text("now()")
         )
     )
     client_message_id: uuid.UUID = Field(sa_column=Column(Uuid(), nullable=False))
+    # Hidden by moderation when a report of it is reviewed (TG-740); the thread keeps it
+    # without its text.
+    hidden_at: datetime | None = Field(
+        default=None,
+        sa_column=Column(DateTime(timezone=True), nullable=True),
+    )
+    # What the message is (TG-97): a text of a user, or a minigame message that
+    # points to its challenge (no foreign key: the minigame owns that table).
+    kind: str = Field(
+        default="text",
+        sa_column=Column(String(30), nullable=False, server_default=sa_text("'text'")),
+    )
+    minigame_challenge_id: uuid.UUID | None = Field(
+        default=None, sa_column=Column(Uuid(), nullable=True)
+    )
+    # Moderation state (TG-81): pending until the moderator decides; the rows that
+    # existed before the migration are approved.
+    moderation_status: str = Field(
+        sa_column=Column(
+            String(16), nullable=False, server_default=sa_text("'pending'")
+        ),
+    )
 
 
 class UserBlockRow(SQLModel, table=True):

@@ -7,6 +7,7 @@ import AppLayout from '../../../app/(app)/_layout';
 import MeetingPointsRoute from '../../../app/(app)/meeting-points/[eventId]';
 import * as refreshTokenModule from '../../auth/api/refreshToken';
 import * as tokenStorage from '../../auth/tokenStorage';
+import { currentUserProviders } from '../../../../__mocks__/currentUser';
 
 // The screen has its own tests: here only that the route opens inside the app, off the tab bar.
 jest.mock('../../meeting-points/components/MeetingPointsScreen', () => {
@@ -41,7 +42,7 @@ async function renderApp(initialUrl: string) {
     {
       '(app)/_layout': AppLayout,
       '(app)/index': stub('home-route'),
-      '(app)/events': stub('events-route'),
+      '(app)/events/index': stub('events-route'),
       '(app)/chat': stub('chat-route'),
       '(app)/gamification': stub('gamification-route'),
       '(app)/profile': stub('profile-route'),
@@ -50,7 +51,7 @@ async function renderApp(initialUrl: string) {
       '(app)/meeting-points/[eventId]': MeetingPointsRoute,
       login: stub('login-route'),
     },
-    { initialUrl },
+    { initialUrl, wrapper: currentUserProviders().wrapper },
   );
 }
 
@@ -84,7 +85,7 @@ describe('Meeting points route (TG-352, criterion 4)', () => {
     const role = Platform.OS === 'ios' ? 'button' : 'tab';
     expect(screen.getAllByRole(role).map((tab) => tab.props.accessibilityLabel)).toEqual([
       'Inici',
-      'Agenda, Esdeveniments',
+      'Esdeveniments',
       'Xat',
       'Fites, Gamificació',
       'Perfil',

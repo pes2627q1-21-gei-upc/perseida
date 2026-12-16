@@ -25,7 +25,11 @@ from app.infrastructure.api.correlation import CorrelationIdMiddleware
 from app.infrastructure.auth.dependencies import get_auth_service, get_session_store
 from app.infrastructure.cache.dependencies import get_pubsub
 from app.infrastructure.chat.config import ChatSettings
-from app.infrastructure.chat.ws_handler import CHAT_ROOM_PREFIX, ChatWsHandler
+from app.infrastructure.chat.ws_handler import (
+    CHAT_OUTING_ROOM_PREFIX,
+    CHAT_ROOM_PREFIX,
+    ChatWsHandler,
+)
 from app.infrastructure.realtime.dependencies import (
     get_direct_handler,
     get_realtime_config,
@@ -53,8 +57,26 @@ def _conn(**state: Any) -> HTTPConnection:
 def test_the_chat_handler_is_registered_under_the_prefix_of_the_chat_rooms() -> None:
     handlers = get_room_handlers(_conn(), ChatSettings())
 
-    assert list(handlers) == [CHAT_ROOM_PREFIX]
+    # TG-668: the rooms of the outings have their own handler under their prefix
+    assert list(handlers) == [CHAT_ROOM_PREFIX, CHAT_OUTING_ROOM_PREFIX]
     assert isinstance(handlers[CHAT_ROOM_PREFIX], ChatWsHandler)
+    assert isinstance(handlers[CHAT_OUTING_ROOM_PREFIX], ChatWsHandler)
+    assert handlers[CHAT_ROOM_PREFIX] is not handlers[CHAT_OUTING_ROOM_PREFIX]
+
+
+async def test_tg668_the_outing_handler_builds_its_services_over_the_app_too() -> None:
+    state = {
+        "session_factory": MagicMock(),
+        "redis": MagicMock(),
+        "user_service": UserService(InMemoryUserRepository()),
+    }
+    handler = get_room_handlers(_conn(**state), ChatSettings())[CHAT_OUTING_ROOM_PREFIX]
+    room = f"{CHAT_OUTING_ROOM_PREFIX}{uuid.uuid7()}"
+
+    with pytest.raises(UnauthorizedError) as exc:  # no account for this sub
+        await handler.subscribe(RoomRequest(sub="nobody", conn_id="c", room=room))
+
+    assert exc.value.code == "INVALID_SESSION"
 
 
 def test_the_handlers_do_not_touch_the_app_state_until_a_chat_frame_arrives() -> None:

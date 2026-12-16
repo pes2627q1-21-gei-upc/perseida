@@ -24,9 +24,27 @@ COUNTS = {
     "quiz_answers": text("SELECT count(*) FROM quiz_answers"),
     "daily_streaks": text("SELECT count(*) FROM daily_streaks"),
     "event_subscriptions": text("SELECT count(*) FROM event_subscriptions"),
+    "follows": text("SELECT count(*) FROM follows"),
+    "user_activities": text("SELECT count(*) FROM user_activities"),
     "outings": text("SELECT count(*) FROM outings"),
-    "event_chat_rooms": text("SELECT count(*) FROM event_chat_rooms"),
+    "outing_participants": text("SELECT count(*) FROM outing_participants"),
+    "chat_rooms": text("SELECT count(*) FROM chat_rooms"),
     "chat_messages": text("SELECT count(*) FROM chat_messages"),
+    "minigame_challenges": text("SELECT count(*) FROM minigame_challenges"),
+    "minigame_plays": text("SELECT count(*) FROM minigame_plays"),
+    # TG-81: the queue has no FK; a test that queues content must remove its rows.
+    "moderation_queue": text("SELECT count(*) FROM moderation_queue"),
+    # TG-812: no FK to the content; a test that leaves content in review must
+    # remove its rows.
+    "moderation_review": text("SELECT count(*) FROM moderation_review"),
+    # TG-812: the content a moderator decides, the outbox of an approved direct
+    # message and the blocks that stop its delivery.
+    "astronomical_events": text("SELECT count(*) FROM astronomical_events"),
+    "posts": text("SELECT count(*) FROM posts"),
+    "direct_conversations": text("SELECT count(*) FROM direct_conversations"),
+    "direct_messages": text("SELECT count(*) FROM direct_messages"),
+    "direct_message_outbox": text("SELECT count(*) FROM direct_message_outbox"),
+    "user_blocks": text("SELECT count(*) FROM user_blocks"),
 }
 
 

@@ -1,0 +1,184 @@
+{
+  "launch": {
+    "ca": {
+      "title": "Com arriba un coet a l'espai",
+      "body": "Un coet crema combustible a gran velocitat i la força de reacció l'empeny cap amunt. Per quedar en òrbita no n'hi ha prou amb pujar: cal assolir uns 7,8 km/s de velocitat horitzontal, i per això les etapes es separen i es deixen caure quan es buiden. L'hora de llançament pot canviar per meteorologia o per ajustos tècnics."
+    },
+    "es": {
+      "title": "Cómo llega un cohete al espacio",
+      "body": "Un cohete quema combustible a gran velocidad y la fuerza de reacción lo empuja hacia arriba. Para quedar en órbita no basta con subir: hay que alcanzar unos 7,8 km/s de velocidad horizontal, y por eso las etapas se separan y se sueltan cuando se vacían. La hora de lanzamiento puede cambiar por la meteorología o por ajustes técnicos."
+    },
+    "en": {
+      "title": "How a rocket reaches space",
+      "body": "A rocket burns fuel at high speed and the reaction force pushes it upward. To stay in orbit, climbing is not enough: it must reach about 7.8 km/s of horizontal speed, which is why stages separate and are dropped once empty. Launch times can shift because of weather or technical adjustments."
+    }
+  },
+  "meteor_shower": {
+    "ca": {
+      "title": "Pols de cometa que es crema al cel",
+      "body": "Una pluja d'estels apareix quan la Terra creua el rastre de pols que deixa un cometa o un asteroide. Aquests grans, sovint tan petits com un gra de sorra, entren a l'atmosfera a desenes de quilòmetres per segon i es consumeixen deixant una estela lluminosa. El màxim d'activitat dura unes hores, i la lluna plena pot amagar els meteors més dèbils."
+    },
+    "es": {
+      "title": "Polvo de cometa que arde en el cielo",
+      "body": "Una lluvia de estrellas aparece cuando la Tierra atraviesa el rastro de polvo que deja un cometa o un asteroide. Esos granos, a menudo tan pequeños como un grano de arena, entran en la atmósfera a decenas de kilómetros por segundo y se consumen dejando una estela luminosa. El máximo de actividad dura unas horas, y la luna llena puede ocultar los meteoros más débiles."
+    },
+    "en": {
+      "title": "Comet dust burning up in the sky",
+      "body": "A meteor shower happens when the Earth crosses the trail of dust left by a comet or an asteroid. These grains, often as small as a grain of sand, enter the atmosphere at tens of kilometres per second and burn up, leaving a bright streak. Peak activity lasts a few hours, and a full Moon can hide the faintest meteors."
+    }
+  },
+  "lunar": {
+    "ca": {
+      "title": "La Lluna i les seves fases",
+      "body": "Segons la posició que té la Lluna respecte del Sol, en veiem més o menys part il·luminada. Aquests canvis són les fases lunars i es repeteixen aproximadament cada 29,5 dies. De vegades la Lluna, el Sol i la Terra s'alineen i es produeix un eclipsi."
+    },
+    "es": {
+      "title": "La Luna y sus fases",
+      "body": "Según la posición de la Luna respecto al Sol, vemos más o menos parte iluminada. Esos cambios son las fases lunares y se repiten aproximadamente cada 29,5 días. A veces la Luna, el Sol y la Tierra se alinean y se produce un eclipse."
+    },
+    "en": {
+      "title": "The Moon and its phases",
+      "body": "Depending on the Moon's position relative to the Sun, we see more or less of it lit. These changes are the lunar phases, and they repeat about every 29.5 days. Sometimes the Moon, the Sun and the Earth line up and an eclipse happens."
+    }
+  },
+  "lunar.new_moon": {
+    "ca": {
+      "title": "Quan la Lluna es fa invisible",
+      "body": "A la lluna nova, la Lluna és entre la Terra i el Sol i ens mostra la cara que no està il·luminada. No es veu, perquè surt i es pon amb el Sol i la part il·luminada mira cap a l'altre costat. Passa aproximadament cada 29,5 dies, i les nits sense Lluna són les millors per observar estrelles i la Via Làctia."
+    },
+    "es": {
+      "title": "Cuando la Luna se vuelve invisible",
+      "body": "En la luna nueva, la Luna está entre la Tierra y el Sol y nos muestra la cara que no está iluminada. No se ve, porque sale y se pone con el Sol y la parte iluminada mira hacia el otro lado. Ocurre aproximadamente cada 29,5 días, y las noches sin Luna son las mejores para observar estrellas y la Vía Láctea."
+    },
+    "en": {
+      "title": "When the Moon becomes invisible",
+      "body": "At new moon, the Moon lies between the Earth and the Sun and shows us its unlit side. It cannot be seen, because it rises and sets with the Sun and its lit half faces away from us. It happens about every 29.5 days, and moonless nights are the best for watching stars and the Milky Way."
+    }
+  },
+  "lunar.full_moon": {
+    "ca": {
+      "title": "La cara il·luminada de la Lluna",
+      "body": "A la lluna plena, la Terra és entre el Sol i la Lluna, i veiem tot el disc il·luminat. La Lluna surt quan el Sol es pon i es pon quan ell surt. Passa aproximadament cada 29,5 dies, i la seva llum intensa dificulta veure objectes de cel profund i meteors dèbils."
+    },
+    "es": {
+      "title": "La cara iluminada de la Luna",
+      "body": "En la luna llena, la Tierra está entre el Sol y la Luna, y vemos todo el disco iluminado. La Luna sale cuando el Sol se pone y se pone cuando él sale. Ocurre aproximadamente cada 29,5 días, y su luz intensa dificulta ver objetos de cielo profundo y meteoros débiles."
+    },
+    "en": {
+      "title": "The Moon's fully lit face",
+      "body": "At full moon, the Moon sits on the opposite side of the Earth from the Sun, and we see the whole disc lit up. The Moon rises as the Sun sets and sets as it rises. It happens about every 29.5 days, and its bright light makes deep-sky objects and faint meteors harder to see."
+    }
+  },
+  "lunar.eclipse.total": {
+    "ca": {
+      "title": "La Lluna dins l'ombra de la Terra",
+      "body": "En un eclipsi lunar total, la lluna plena travessa del tot l'ombra de la Terra. No desapareix: la llum del Sol que es doblega a l'atmosfera terrestre li arriba vermellosa, i per això es veu de color coure. La totalitat pot durar fins a gairebé dues hores, i es veu des de tot l'hemisferi nocturn, sense protecció especial."
+    },
+    "es": {
+      "title": "La Luna dentro de la sombra de la Tierra",
+      "body": "En un eclipse lunar total, la luna llena atraviesa por completo la sombra de la Tierra. No desaparece: la luz del Sol que se curva en la atmósfera terrestre le llega enrojecida, y por eso se ve de color cobre. La totalidad puede durar hasta casi dos horas, y se ve desde todo el hemisferio nocturno, sin protección especial."
+    },
+    "en": {
+      "title": "The Moon inside Earth's shadow",
+      "body": "In a total lunar eclipse, the full Moon passes completely into the Earth's shadow. It does not vanish: sunlight bent through Earth's atmosphere reaches it reddened, so it looks coppery. Totality can last up to almost two hours, and it is visible from the whole night side of the Earth without special protection."
+    }
+  },
+  "lunar.eclipse.partial": {
+    "ca": {
+      "title": "Una mossegada d'ombra a la Lluna",
+      "body": "En un eclipsi lunar parcial, només una part de la Lluna entra a la zona més fosca de l'ombra de la Terra, l'umbra. Aquesta zona es veu com una mossegada fosca que creix i després es retira. Passa quan el Sol, la Terra i la Lluna gairebé s'alineen, però no del tot, i es pot mirar a simple vista."
+    },
+    "es": {
+      "title": "Un mordisco de sombra en la Luna",
+      "body": "En un eclipse lunar parcial, solo una parte de la Luna entra en la zona más oscura de la sombra de la Tierra, la umbra. Esa zona se ve como un mordisco oscuro que crece y luego se retira. Ocurre cuando el Sol, la Tierra y la Luna casi se alinean, pero no del todo, y se puede mirar a simple vista."
+    },
+    "en": {
+      "title": "A bite of shadow on the Moon",
+      "body": "In a partial lunar eclipse, only part of the Moon enters the Earth's darkest shadow, the umbra. That area looks like a dark bite that grows and then recedes. It happens when the Sun, the Earth and the Moon almost line up, but not perfectly, and it can be watched with the naked eye."
+    }
+  },
+  "lunar.eclipse.penumbral": {
+    "ca": {
+      "title": "Una ombra suau i gairebé invisible",
+      "body": "En un eclipsi lunar penumbral, la Lluna només travessa la penombra, la part exterior i tènue de l'ombra de la Terra. Sol enfosquir-la tan poc que a simple vista gairebé no s'aprecia, i de vegades només es nota com un gris lleuger a un costat. Per això és el tipus d'eclipsi lunar menys vistós."
+    },
+    "es": {
+      "title": "Una sombra suave y casi invisible",
+      "body": "En un eclipse lunar penumbral, la Luna solo atraviesa la penumbra, la parte exterior y tenue de la sombra de la Tierra. Suele oscurecerla tan poco que a simple vista casi no se aprecia, y a veces solo se nota como un gris ligero en un lado. Por eso es el tipo de eclipse lunar menos vistoso."
+    },
+    "en": {
+      "title": "A faint, almost invisible shadow",
+      "body": "In a penumbral lunar eclipse, the Moon only crosses the penumbra, the faint outer part of the Earth's shadow. It usually dims the Moon so little that it is barely noticeable to the naked eye, sometimes showing only as a slight grey on one side. That makes it the least spectacular type of lunar eclipse."
+    }
+  },
+  "solar": {
+    "ca": {
+      "title": "Quan la Lluna tapa el Sol",
+      "body": "Un eclipsi solar passa quan la lluna nova s'interposa entre la Terra i el Sol i en projecta l'ombra sobre una zona de la Terra. Només es veu complet des d'aquesta franja, i la resta del planeta el pot veure parcial o no veure'l. Mai no s'ha de mirar el Sol directament: calen ulleres d'eclipsi homologades."
+    },
+    "es": {
+      "title": "Cuando la Luna tapa el Sol",
+      "body": "Un eclipse solar ocurre cuando la luna nueva se interpone entre la Tierra y el Sol y proyecta su sombra sobre una zona de la Tierra. Solo se ve completo desde esa franja, y el resto del planeta puede verlo parcial o no verlo. Nunca hay que mirar el Sol directamente: hacen falta gafas de eclipse homologadas."
+    },
+    "en": {
+      "title": "When the Moon covers the Sun",
+      "body": "A solar eclipse happens when the new Moon passes between the Earth and the Sun and casts its shadow on part of the Earth. It is only seen in full from that strip, while the rest of the planet may see it partially or not at all. Never look at the Sun directly: certified eclipse glasses are required."
+    }
+  },
+  "solar.total": {
+    "ca": {
+      "title": "El dia es converteix en nit",
+      "body": "En un eclipsi solar total, la Lluna tapa del tot el disc del Sol, perquè és prou propera i sembla igual de gran. Dins la franja de totalitat, d'uns pocs centenars de quilòmetres d'amplada, el cel s'enfosqueix i apareix la corona solar. La totalitat dura com a màxim uns 7 minuts i és molt rara en un mateix lloc, de mitjana un cop cada molts segles. Les ulleres d'eclipsi homologades són necessàries durant les fases parcials abans i després; només dins la franja de totalitat es pot mirar sense protecció ocular, i només mentre la Lluna tapa completament la cara brillant del Sol."
+    },
+    "es": {
+      "title": "El día se convierte en noche",
+      "body": "En un eclipse solar total, la Luna tapa por completo el disco del Sol, porque está lo bastante cerca y parece igual de grande. Dentro de la franja de totalidad, de unos pocos cientos de kilómetros de ancho, el cielo se oscurece y aparece la corona solar. La totalidad dura como máximo unos 7 minutos y es muy rara en un mismo lugar, de media una vez cada muchos siglos. Se necesitan gafas de eclipse homologadas durante las fases parciales anteriores y posteriores; solo dentro de la franja de totalidad se puede mirar sin protección ocular, y solo mientras la Luna tapa por completo la cara brillante del Sol."
+    },
+    "en": {
+      "title": "Day turns into night",
+      "body": "In a total solar eclipse, the Moon completely covers the Sun's disc, because it is close enough to look just as large. Inside the narrow band of totality, a few hundred kilometres wide, the sky darkens and the solar corona appears. Totality lasts at most about 7 minutes and is very rare at any one place, on average once every several centuries. Use certified eclipse glasses during the partial phases before and after totality. Looking without eye protection is safe only inside the path of totality and only while the Moon completely covers the Sun's bright face."
+    }
+  },
+  "solar.annular": {
+    "ca": {
+      "title": "Un anell de foc al cel",
+      "body": "En un eclipsi solar anul·lar, la Lluna és massa lluny de la Terra, prop de l'apogeu, i sembla més petita que el Sol. Per això no el tapa del tot i en deixa un anell lluminós al voltant, anomenat anell de foc. El cel no s'enfosqueix tant com en una totalitat i cal protegir els ulls durant tot l'eclipsi."
+    },
+    "es": {
+      "title": "Un anillo de fuego en el cielo",
+      "body": "En un eclipse solar anular, la Luna está demasiado lejos de la Tierra, cerca del apogeo, y parece más pequeña que el Sol. Por eso no lo tapa del todo y deja un anillo luminoso a su alrededor, llamado anillo de fuego. El cielo no se oscurece tanto como en una totalidad y hay que proteger los ojos durante todo el eclipse."
+    },
+    "en": {
+      "title": "A ring of fire in the sky",
+      "body": "In an annular solar eclipse, the Moon is too far from the Earth, near apogee, and looks smaller than the Sun. It therefore does not cover it completely and leaves a bright ring around it, called the ring of fire. The sky does not darken as much as in totality, and your eyes must stay protected throughout."
+    }
+  },
+  "solar.partial": {
+    "ca": {
+      "title": "El Sol amb una mossegada",
+      "body": "En un eclipsi solar parcial, la Lluna tapa només una part del disc solar, perquè l'ombra principal passa per sobre o per sota de la Terra. El Sol es veu com una mitja lluna lluminosa. Com més lluny s'és de la línia central de l'ombra, menys gran és la part tapada, i cal sempre protecció ocular homologada."
+    },
+    "es": {
+      "title": "El Sol con un mordisco",
+      "body": "En un eclipse solar parcial, la Luna tapa solo una parte del disco solar, porque la sombra principal pasa por encima o por debajo de la Tierra. El Sol se ve como una media luna luminosa. Cuanto más lejos se está de la línea central de la sombra, menor es la parte tapada, y siempre hace falta protección ocular homologada."
+    },
+    "en": {
+      "title": "The Sun with a bite taken out",
+      "body": "In a partial solar eclipse, the Moon covers only part of the Sun's disc, because the main shadow passes above or below the Earth. The Sun looks like a bright crescent. The farther you are from the centre line of the shadow, the smaller the covered part, and certified eye protection is always required."
+    }
+  },
+  "solar.hybrid": {
+    "ca": {
+      "title": "Un eclipsi que canvia pel camí",
+      "body": "Un eclipsi solar híbrid és anul·lar en alguns punts del recorregut i total en d'altres. Passa perquè la curvatura de la Terra fa que la distància fins a la Lluna canviï lleugerament segons el punt, i la Lluna tan aviat sembla prou gran com massa petita. És un tipus poc freqüent entre els eclipsis solars. Cal protecció ocular homologada durant totes les fases parcials i anulars. Només es pot mirar sense protecció durant la totalitat, dins la franja de totalitat, quan la Lluna cobreix completament el disc brillant del Sol."
+    },
+    "es": {
+      "title": "Un eclipse que cambia por el camino",
+      "body": "Un eclipse solar híbrido es anular en algunos puntos del recorrido y total en otros. Ocurre porque la curvatura de la Tierra hace que la distancia hasta la Luna cambie ligeramente según el punto, y la Luna tan pronto parece lo bastante grande como demasiado pequeña. Es un tipo poco frecuente entre los eclipses solares. Se necesita protección ocular homologada durante todas las fases parciales y anulares. Solo se puede mirar sin protección durante la totalidad, dentro de la franja de totalidad, cuando la Luna cubre completamente el disco brillante del Sol."
+    },
+    "en": {
+      "title": "An eclipse that changes along the way",
+      "body": "A hybrid solar eclipse is annular at some points along its path and total at others. It happens because the curvature of the Earth makes the distance to the Moon change slightly from point to point, so the Moon looks big enough in one place and too small in another. It is an uncommon type of solar eclipse. Certified eye protection is required during all partial and annular phases. You may look without protection only during totality, inside the path of totality, when the Moon completely covers the bright face of the Sun."
+    }
+  }
+}

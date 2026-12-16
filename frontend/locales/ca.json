@@ -47,13 +47,21 @@
     "dialog": {
       "close": "Tancar",
       "share": "Compartir",
-      "shareHint": "Comparteix la fita \"{{name}}\""
+      "shareHint": "Comparteix la fita \"{{name}}\"",
+      "copied": "Text copiat al porta-retalls."
     },
     "empty": "Encara no hi ha fites en aquesta categoria.",
     "gallery": {
-      "title": "Les teves insígnies"
+      "none": "Encara no has aconseguit cap insígnia.",
+      "title": "Les teves insígnies",
+      "viewMore": "Veure més",
+      "viewMoreHint": "Mostra les insígnies bloquejades"
     },
     "loading": "Carregant les fites...",
+    "locked": {
+      "none": "Ja tens totes les insígnies.",
+      "title": "Insígnies bloquejades"
+    },
     "names": {
       "ambaixador_del_cosmos": "Ambaixador del cosmos",
       "astrofisic": "Astrofísic",
@@ -94,14 +102,16 @@
     "progressA11y": "{{name}}, {{current}} de {{goal}}",
     "progressDays_one": "{{current}}/{{count}} dia",
     "progressDays_other": "{{current}}/{{count}} dies",
+    "quizButton": "Pregunta del dia",
     "retry": "Torna-ho a provar",
     "retryHint": "Torna a carregar les fites",
+    "screenTitle": "Fites",
     "shareText": "He desbloquejat \"{{name}}\" a Perseida!",
     "streakStart": "Obre la imatge astronòmica del dia per començar la teva ratxa.",
     "title": "Les teves properes fites",
     "trophy": {
       "openHint": "Obre la descripció",
-      "pending": "Fita pendent"
+      "locked": "Insígnia bloquejada: {{name}}. {{description}} {{current}} de {{goal}}"
     }
   },
   "admin": {
@@ -115,14 +125,232 @@
       "message": "El teu compte no té permís per entrar al panell d'administració.",
       "title": "Sense accés"
     },
+    "reports": {
+      "detailsLabel": "Comentari del denunciant: {{details}}",
+      "empty": "No hi ha denúncies amb aquests filtres.",
+      "list": {
+        "label": "Llista de denúncies"
+      },
+      "loading": "Carregant les denúncies",
+      "more": "Carrega'n més",
+      "reason": {
+        "harassment": "Assetjament",
+        "offensive": "Contingut ofensiu",
+        "other": "Altre motiu",
+        "spam": "Brossa"
+      },
+      "resolve": {
+        "dismissed": "Descartada",
+        "name": "{{action}}: denúncia de {{type}} per {{reason}}",
+        "reviewed": "Revisada"
+      },
+      "resolved": {
+        "dismissed": "Denúncia marcada com a descartada.",
+        "reviewed": "Denúncia marcada com a revisada."
+      },
+      "retry": "Torna-ho a provar",
+      "retryHint": "Torna a carregar les denúncies",
+      "status": {
+        "dismissed": "Descartades",
+        "label": "Estat de les denúncies",
+        "pending": "Pendents",
+        "reviewed": "Revisades"
+      },
+      "title": "Denúncies",
+      "type": {
+        "chat_message": "Xat d'esdeveniment",
+        "direct_message": "Missatge directe",
+        "all": "Tots els tipus",
+        "label": "Tipus de contingut",
+        "outing": "Sortida",
+        "post": "Publicació"
+      },
+      "image": "Imatge de la publicació denunciada"
+    },
     "skipToContent": "Salta al contingut",
+    "supervision": {
+      "events": {
+        "allCategories": "Totes",
+        "categoryLabel": "Categoria",
+        "empty": "No hi ha cap esdeveniment amb aquests filtres.",
+        "list": { "label": "Llista d'esdeveniments" },
+        "loadMore": "Carrega'n més",
+        "loading": "Carregant els esdeveniments...",
+        "outings_one": "{{count}} sortida",
+        "outings_other": "{{count}} sortides",
+        "period": {
+          "all": "Tots",
+          "next30": "Propers 30 dies",
+          "next90": "Propers 90 dies",
+          "past30": "Últims 30 dies"
+        },
+        "periodLabel": "Període",
+        "posts_one": "{{count}} publicació",
+        "posts_other": "{{count}} publicacions",
+        "retryHint": "Torna a carregar els esdeveniments",
+        "shown_one": "Es mostra {{count}} esdeveniment.",
+        "shown_other": "Es mostren {{count}} esdeveniments.",
+        "source": {
+          "catalog": "Catàleg propi",
+          "launch_library_2": "Launch Library 2",
+          "skyfield": "Skyfield",
+          "usno": "USNO"
+        },
+        "subscriptions_one": "{{count}} subscripció",
+        "subscriptions_other": "{{count}} subscripcions",
+        "title": "Esdeveniments publicats"
+      },
+      "metrics": {
+        "activeLast7Days": "Actius els últims 7 dies",
+        "activeToday": "Actius avui",
+        "chat_messages": "Missatges de xat",
+        "figure": "{{label}}: {{value}}",
+        "last30Days": "Últims 30 dies",
+        "last7Days": "Últims 7 dies",
+        "loading": "Carregant les mètriques...",
+        "new_users": "Registres nous",
+        "outings": "Sortides creades",
+        "posts": "Publicacions",
+        "retryHint": "Torna a carregar les mètriques",
+        "subscriptions": "Subscripcions a esdeveniments",
+        "title": "Mètriques d'ús",
+        "totalUsers": "Usuaris",
+        "updatedAt": "Dades de les {{time}}. S'actualitzen cada 5 minuts. Els períodes són dies sencers en UTC, avui inclòs.",
+        "windowFigure": "{{metric}}, {{window}}: {{value}}"
+      },
+      "retry": "Torna-ho a provar",
+      "title": "Supervisió"
+    },
     "topBar": {
+      "backHome": "Torna a l'inici del panell",
       "label": "Barra superior del panell"
+    },
+    "users": {
+      "title": "Usuaris",
+      "search": {
+        "label": "Cerca usuaris",
+        "placeholder": "Cerca per nom o correu"
+      },
+      "filter": {
+        "label": "Filtra per estat",
+        "all": "Tots",
+        "active": "Actius",
+        "suspended": "Suspesos",
+        "banned": "Bloquejats"
+      },
+      "list": {
+        "label": "Llista d'usuaris"
+      },
+      "loading": "Carregant els usuaris",
+      "empty": {
+        "none": "Encara no hi ha cap usuari.",
+        "filtered": "No hi ha cap usuari per a aquests criteris."
+      },
+      "retry": "Torna-ho a provar",
+      "retryHint": "Torna a carregar els usuaris",
+      "loadMore": "Carrega'n més",
+      "count_one": "{{count}} usuari",
+      "count_other": "{{count}} usuaris",
+      "columns": {
+        "name": "Nom",
+        "email": "Correu",
+        "role": "Rol",
+        "status": "Estat",
+        "memberSince": "Membre des de"
+      },
+      "role": {
+        "user": "Observador",
+        "moderator": "Moderador",
+        "admin": "Administrador"
+      },
+      "status": {
+        "active": "Actiu",
+        "suspended": "Suspès",
+        "banned": "Bloquejat"
+      },
+      "noName": "Sense nom",
+      "suspension": {
+        "reason": "Motiu: {{reason}}",
+        "on": "Suspès el {{date}}",
+        "by": "per {{name}}",
+        "byAdmin": "per un administrador"
+      },
+      "actions": {
+        "suspend": "Suspèn",
+        "suspendUser": "Suspèn usuari",
+        "reactivate": "Reactiva",
+        "disabled": {
+          "self": "No et pots suspendre a tu mateix.",
+          "admin": "No es pot suspendre un altre administrador."
+        }
+      },
+      "suspendDialog": {
+        "title": "Suspèn el compte",
+        "message": "Estàs a punt de suspendre el compte de {{name}}. No podrà fer servir l'app fins que el reactivis.",
+        "reasonLabel": "Motiu de la suspensió",
+        "reasonPlaceholder": "Explica per què se suspèn el compte",
+        "counter": "{{count}}/{{max}}",
+        "errors": {
+          "required": "Escriu el motiu de la suspensió.",
+          "tooLong": "El motiu no pot passar de {{max}} caràcters.",
+          "invalid": "El motiu no és vàlid."
+        },
+        "continue": "Continua",
+        "cancel": "Cancel·la",
+        "back": "Enrere",
+        "confirmTitle": "Vols suspendre aquest compte?",
+        "confirmMessage": "Se suspendrà el compte de {{name}} amb aquest motiu: {{reason}}",
+        "confirm": "Suspèn el compte"
+      },
+      "reactivateDialog": {
+        "title": "Vols reactivar aquest compte?",
+        "message": "El compte de {{name}} tornarà a estar actiu.",
+        "confirm": "Reactiva",
+        "cancel": "Cancel·la"
+      },
+      "feedback": {
+        "suspended": "S'ha suspès el compte de {{name}}.",
+        "reactivated": "S'ha reactivat el compte d'{{name}}.",
+        "reactivated_consonant": "S'ha reactivat el compte de {{name}}."
+      }
+    },
+    "moderation": {
+      "anonymous": "Anònim",
+      "categoryLabel": "Categoria: {{category}}",
+      "editTag": "Edició",
+      "empty": "No hi ha contingut pendent de revisió.",
+      "image": "Imatge de la publicació en revisió",
+      "list": {
+        "label": "Llista de revisió de moderació"
+      },
+      "loading": "Carregant la cua de revisió",
+      "more": "Carrega'n més",
+      "resolve": {
+        "approve": "Aprova",
+        "name": "{{action}}: {{type}} de {{author}}",
+        "reject": "Rebutja"
+      },
+      "resolved": {
+        "approve": "Contingut aprovat i publicat.",
+        "reject": "Contingut rebutjat."
+      },
+      "retry": "Torna-ho a provar",
+      "retryHint": "Torna a carregar la cua de revisió",
+      "title": "Revisió de moderació",
+      "type": {
+        "chat_message": "Xat d'esdeveniment",
+        "direct_message": "Missatge directe",
+        "all": "Tots els tipus",
+        "label": "Tipus de contingut",
+        "post": "Publicació"
+      }
     }
   },
   "apod": {
+    "imageLabel": "Imatge astronòmica del dia",
     "loadingLabel": "Carregant l'APOD",
     "mediaError": "No s'ha pogut carregar la imatge o el vídeo.",
+    "openVideo": "Obre el vídeo en una pestanya nova",
     "retry": "Torna-ho a provar",
     "retryHint": "Torna a carregar l'APOD",
     "title": "Imatge del dia",
@@ -130,21 +358,23 @@
   },
   "auth": {
     "continueWithGoogle": "Continua amb Google",
+    "testLogin": "Inicia la sessió de prova",
     "logout": "Tanca la sessió",
     "logoutHint": "Tanca la sessió d'aquest dispositiu i torna a la pantalla d'inici de sessió",
     "logoutNotConfirmed": "S'ha tancat la sessió en aquest dispositiu, però no s'ha pogut confirmar al servidor.",
-    "tagline": "Mira cap amunt"
+    "tagline": "Mira cap amunt",
+    "signingIn": "S'està iniciant la sessió…"
   },
   "chat": {
     "title": "Xat",
     "loading": "Carregant sales de xat",
     "retry": "Torna-ho a provar",
     "retryHint": "Torna a carregar les sales de xat",
-    "refresh": "Actualitza",
     "noMessages": "Encara no hi ha missatges",
     "unknownAuthor": "Una usuària de Perseida",
     "list": {
-      "label": "Sales de xat"
+      "label": "Xats",
+      "outing": "Sortida"
     },
     "empty": {
       "message": "Encara no t'has subscrit a cap esdeveniment. Subscriu-te'n a un per xerrar amb la comunitat.",
@@ -157,15 +387,24 @@
       "sendingLabel": "{{author}}: {{text}}. Enviant",
       "sending": "Enviant",
       "failed": "No s'ha pogut enviar el missatge.",
-      "uncertain": "És possible que el missatge ja s'hagi enviat. Si el reintentes, no es duplicarà.",
       "retry": "Reintenta",
-      "discard": "Descarta"
+      "discard": "Descarta",
+      "hidden": "Missatge ocultat per moderació",
+      "photoOnly": "Foto",
+      "withPhoto": "{{text}} (amb foto)"
     },
     "composer": {
       "label": "Escriu un missatge",
       "send": "Envia",
       "counter": "{{count}} de {{max}} caràcters",
-      "tooLong": "El missatge pot tenir com a màxim {{max}} caràcters."
+      "tooLong": "El missatge pot tenir com a màxim {{max}} caràcters.",
+      "photo": {
+        "attach": "Adjunta una foto",
+        "preview": "Foto per enviar",
+        "remove": "Treu la foto",
+        "tooLarge": "La foto pot ocupar com a màxim 5 MB.",
+        "unsupported": "Només es poden enviar fotos JPEG, PNG o WebP."
+      }
     },
     "messages": {
       "label": "Missatges del xat",
@@ -176,7 +415,7 @@
       "loading": "Carregant missatges",
       "retryHint": "Torna a obrir la sala de xat",
       "empty": "Encara no hi ha missatges. Sigues la primera persona a escriure!",
-      "revoked": "Ja no formes part d'aquest xat. Subscriu-te a l'esdeveniment per tornar-hi a escriure.",
+      "revoked": "No formes part d'aquest xat. Subscriu-te a l'esdeveniment per tornar-hi a escriure.",
       "backToRooms": "Torna a les sales",
       "reconnecting": "Reconnectant…",
       "reconnect": "Reconnecta",
@@ -185,16 +424,13 @@
         "connecting": "Connectant amb el xat…",
         "reconnecting": "S'ha perdut la connexió. Podràs enviar quan es recuperi.",
         "closed": "No hi ha connexió amb el xat."
-      }
+      },
+      "outingTitle": "Xat de la sortida",
+      "outingRevoked": "No formes part d'aquesta sortida. Apunta-t'hi per tornar a escriure en aquest xat."
     }
   },
   "common": {
     "back": "Torna"
-  },
-  "comingSoon": {
-    "badge": "Pròximament",
-    "gamificationDesc": "Completa qüestionaris diaris, aconsegueix assoliments i millora la teva ratxa d'observador.",
-    "gamificationTitle": "Gamificació i reptes"
   },
   "directChat": {
     "blocked": "Bloquejat",
@@ -206,11 +442,10 @@
     "you": "Tu: {{text}}",
     "list": {
       "title": "Converses",
-      "loading": "Carregant converses",
-      "userId": "Identificador d'usuari",
-      "open": "Inicia conversa",
-      "empty": "Encara no tens converses",
-      "unknownUser": "Usuari"
+      "unknownUser": "Usuari",
+      "photo": "Foto",
+      "minigameChallenge": "Repte al minijoc d'astronomia",
+      "minigameResult": "Resultat del minijoc d'astronomia"
     },
     "room": {
       "loading": "Carregant conversa",
@@ -226,7 +461,6 @@
     "CHAT_ROOM_NOT_FOUND": "Aquesta sala de xat ja no existeix.",
     "CHAT_MESSAGE_EMPTY": "El missatge no pot estar buit.",
     "CHAT_MESSAGE_TOO_LONG": "El missatge és massa llarg (màxim 1000 caràcters).",
-    "CHAT_MESSAGE_REJECTED": "Aquest missatge no es pot publicar perquè no compleix les normes de la comunitat.",
     "CHAT_IDEMPOTENCY_CONFLICT": "Aquest missatge ja existeix amb un altre contingut.",
     "DATABASE_UNAVAILABLE": "El servei no està disponible ara mateix. Torna-ho a provar d'aquí a una estona.",
     "EMAIL_ALREADY_REGISTERED": "Aquest correu ja està associat a un altre compte.",
@@ -236,25 +470,46 @@
     "GOOGLE_SIGN_IN_EXPO_GO": "L'inici de sessió amb Google no funciona a Expo Go. Usa l'app instal·lada (build de desenvolupament).",
     "GOOGLE_SIGN_IN_UNAVAILABLE": "L'inici de sessió amb Google encara no està disponible.",
     "IDENTITY_PROVIDER_UNAVAILABLE": "Google no està disponible ara mateix. Torna-ho a provar d'aquí a una estona.",
+    "INSUFFICIENT_ROLE": "El teu rol no permet fer aquesta acció.",
     "INTERNAL_ERROR": "Alguna cosa ha anat malament. Torna-ho a provar.",
-    "INVALID_CURSOR": "No s'han pogut carregar més publicacions. Torna-ho a provar.",
+    "INVALID_CURSOR": "No s'han pogut carregar més resultats. Torna-ho a provar.",
     "INVALID_GOOGLE_TOKEN": "No hem pogut verificar el teu compte de Google. Torna a iniciar sessió.",
     "INVALID_RESPONSE": "Alguna cosa ha anat malament. No s'ha pogut carregar el contingut.",
     "INVALID_SESSION": "La teva sessió ha caducat. Torna a iniciar sessió.",
     "MEETING_POINTS_UNAVAILABLE": "Ara no podem recomanar locals. Torna-ho a provar d'aquí a una estona.",
     "NETWORK_ERROR": "No hi ha connexió. Comprova la xarxa i torna-ho a provar.",
     "NOT_FOUND": "No s'ha trobat el que busques.",
+    "OBSERVATION_TIME_OUT_OF_RANGE": "Encara no hi ha previsió per a aquest esdeveniment.",
+    "NOTIFICATION_PREFERENCE_CATEGORIES_DUPLICATED": "Has triat una categoria més d'un cop.",
+    "NOTIFICATION_PREFERENCE_LEAD_TIMES_DUPLICATED": "Has triat una antelació més d'un cop.",
+    "NOTIFICATION_PREFERENCE_LEAD_TIMES_REQUIRED": "Tria almenys quan t'avisem.",
+    "WEATHER_UNAVAILABLE": "Ara no podem consultar el temps. Torna-ho a provar d'aquí a una estona.",
+    "ASTEROID_NOT_FOUND": "No hem trobat aquest asteroide.",
+    "ASTEROID_DATA_UNAVAILABLE": "Ara no podem consultar els asteroides. Torna-ho a provar d'aquí a una estona.",
+    "COMMENT_FORBIDDEN": "Només qui ha escrit aquest comentari el pot esborrar.",
+    "COMMENT_NOT_FOUND": "Aquest comentari ja no existeix.",
+    "COMMENT_TEXT_EMPTY": "Escriu alguna cosa abans de comentar.",
+    "COMMENT_TEXT_TOO_LONG": "El comentari pot tenir com a màxim 500 caràcters.",
     "POST_FORBIDDEN": "Només qui ha escrit aquesta publicació la pot editar o esborrar.",
     "POST_NOT_FOUND": "Aquesta publicació ja no existeix.",
     "POST_TEXT_EMPTY": "Escriu alguna cosa abans de publicar.",
     "POST_TEXT_TOO_LONG": "El text pot tenir com a màxim 1.000 caràcters.",
+    "PUSH_UNAVAILABLE": "No es poden enviar les notificacions ara mateix. Torna-ho a provar d'aquí a una estona.",
     "QUIZ_ALREADY_ANSWERED": "Ja has respost la pregunta d'avui.",
     "QUIZ_EXPIRED": "Aquesta pregunta ja no es pot respondre: ha canviat el dia.",
     "QUIZ_QUESTION_MISMATCH": "Aquesta ja no és la pregunta d'avui.",
+    "REPORT_ALREADY_RESOLVED": "Aquesta denúncia ja s'ha resolt.",
+    "REPORT_NOT_FOUND": "Aquesta denúncia ja no existeix.",
+    "ALREADY_REPORTED": "Ja has denunciat aquest contingut.",
+    "REPORTED_CONTENT_NOT_FOUND": "Aquest contingut ja no existeix.",
+    "CANNOT_REPORT_OWN_CONTENT": "No pots denunciar el teu propi contingut.",
+    "REPORT_DETAILS_TOO_LONG": "Els detalls no poden passar de 500 caràcters.",
     "SESSION_UNAVAILABLE": "No podem comprovar la teva sessió ara mateix. Torna-ho a provar d'aquí a una estona.",
     "TOO_MANY_CONNECTIONS": "Tens massa connexions obertes alhora (en altres dispositius o pestanyes). Tanca'n alguna i torna-ho a provar.",
     "SEND_UNCERTAIN": "No s'ha pogut confirmar l'enviament. Torna-ho a provar.",
     "SHARE_FAILED": "No s'ha pogut obrir el menú de compartir. Torna-ho a provar.",
+    "SHARING_UNAVAILABLE": "Aquest dispositiu no pot obrir el menú de compartir. Prova-ho des d'un altre.",
+    "REMINDER_EVENT_UNAVAILABLE": "Aquest esdeveniment ja no està disponible.",
     "OUTING_TITLE_EMPTY": "Posa un títol a la sortida.",
     "OUTING_TITLE_TOO_LONG": "El títol pot tenir com a màxim 120 caràcters.",
     "OUTING_DESCRIPTION_TOO_LONG": "La descripció pot tenir com a màxim 2.000 caràcters.",
@@ -275,7 +530,40 @@
     "CANNOT_MESSAGE_SELF": "No et pots enviar missatges a tu mateix.",
     "CONVERSATION_NOT_FOUND": "Aquesta conversa no existeix.",
     "USER_BLOCKED": "Ara no pots enviar missatges en aquesta conversa.",
-    "DIRECT_IDEMPOTENCY_CONFLICT": "Aquest missatge ja existeix amb un altre contingut."
+    "DIRECT_IDEMPOTENCY_CONFLICT": "Aquest missatge ja existeix amb un altre contingut.",
+    "CANNOT_SUSPEND_SELF": "No pots suspendre el teu propi compte.",
+    "CANNOT_SUSPEND_ADMIN": "No es pot suspendre un compte d'administrador.",
+    "ACCOUNT_ALREADY_SUSPENDED": "Aquest compte ja està suspès.",
+    "ACCOUNT_NOT_SUSPENDABLE": "Un compte bloquejat o eliminat no es pot suspendre ni reactivar.",
+    "INVALID_USER_CURSOR": "La pàgina demanada no és vàlida. Torna a carregar la llista.",
+    "CANNOT_FOLLOW_SELF": "No et pots seguir a tu mateix.",
+    "USER_NOT_FOLLOWABLE": "No pots seguir aquest compte ara mateix.",
+    "FOLLOW_BLOCKED": "No pots seguir aquest usuari.",
+    "INVALID_FOLLOW_CURSOR": "La pàgina demanada no és vàlida. Torna a carregar la llista.",
+    "SUSPENSION_REASON_EMPTY": "El motiu és obligatori.",
+    "SUSPENSION_REASON_TOO_LONG": "El motiu no pot passar de 500 caràcters.",
+    "SUPERVISION_INVALID_CURSOR": "No s'han pogut carregar més esdeveniments. Torna a carregar la llista.",
+    "SUPERVISION_INVALID_RANGE": "La data final no pot ser anterior a la inicial.",
+    "OUTING_AUTHOR_CANNOT_LEAVE": "Qui organitza la sortida no la pot deixar. Si no hi vas, esborra-la.",
+    "MINIGAME_CANNOT_CHALLENGE_SELF": "No et pots reptar a tu mateix.",
+    "MINIGAME_NO_CONVERSATION": "Només pots reptar algú amb qui tinguis una conversa.",
+    "MINIGAME_CHALLENGE_NOT_FOUND": "Aquest repte no existeix.",
+    "MINIGAME_CHALLENGE_EXPIRED": "Aquest repte ha caducat.",
+    "MINIGAME_ALREADY_PLAYED": "Ja has jugat aquest repte.",
+    "MINIGAME_NOT_STARTED": "La partida no ha començat. Torna a obrir el repte.",
+    "MINIGAME_ANSWERS_INVALID": "No s'han pogut enviar les respostes. Torna-ho a provar.",
+    "INVALID_IMAGE": "La imatge no és vàlida. Tria una foto JPEG, PNG o WebP.",
+    "CHAT_IMAGE_NOT_UPLOADED": "Aquesta foto no s'ha pujat des del teu compte o ha caducat. Torna a triar-la i envia-la un altre cop.",
+    "IMAGE_TOO_LARGE": "La imatge pot ocupar com a màxim 5 MB.",
+    "MEDIA_UNAVAILABLE": "No s'ha pogut desar la imatge. Torna-ho a provar d'aquí a una estona.",
+    "STALE_WRITE": "Hi ha una versió més nova al servidor i s'ha conservat aquella.",
+    "PHOTO_VOTE_OWN_POST": "No pots votar la teva pròpia foto.",
+    "PHOTO_VOTE_NO_IMAGE": "Aquesta publicació no té foto.",
+    "PHOTO_VOTE_WRONG_EVENT": "Aquesta foto és d'un altre esdeveniment.",
+    "STORY_NOT_FOUND": "Aquesta foto ja no està disponible.",
+    "MODERATION_REVIEW_CONFLICT": "Aquest contingut ja no està pendent de revisió: s'ha resolt, esborrat o editat.",
+    "MODERATION_REVIEW_NOT_FOUND": "Aquest contingut ja no és a la cua de revisió. Torna a carregar la llista.",
+    "POST_REJECTED": "Aquesta publicació s'ha rebutjat i no es pot editar; només la pots esborrar."
   },
   "events": {
     "category": {
@@ -288,7 +576,7 @@
       "active": "Ara mateix no hi ha cap esdeveniment actiu.",
       "all": "No hi ha esdeveniments actius ni en els pròxims 30 dies.",
       "noLocation": "Cap d'aquests esdeveniments té una ubicació al mapa.",
-      "showList": "Veure la llista",
+      "showAgenda": "Veure els esdeveniments",
       "upcoming": "No hi ha esdeveniments en els pròxims 30 dies.",
       "outings": "No hi ha sortides properes."
     },
@@ -298,9 +586,6 @@
       "label": "Mostra",
       "upcoming": "Futurs",
       "outings": "Sortides"
-    },
-    "list": {
-      "label": "Llista d'esdeveniments"
     },
     "loading": "Carregant esdeveniments",
     "location": {
@@ -325,16 +610,19 @@
       "moreInfo": "Més informació",
       "openHint": "Obre la fitxa de l'esdeveniment",
       "start": "Inici",
-      "outings": "Sortides d'aquest esdeveniment",
-      "meetingPoints": "Punts de trobada"
+      "actionChat": "Chat",
+      "actionCalendar": "Calendari",
+      "actionZones": "Zones",
+      "actionOutings": "Sortides",
+      "actionDetails": "Fitxa"
+    },
+    "calendar": {
+      "preparing": "Preparant...",
+      "retry": "Torna-ho a provar"
     },
     "status": {
-      "active": "Actiu ara"
-    },
-    "view": {
-      "label": "Vista",
-      "list": "Llista",
-      "map": "Mapa"
+      "active": "Actiu ara",
+      "ended": "Finalitzat"
     },
     "outings": {
       "kind": "Sortida",
@@ -343,6 +631,8 @@
     },
     "search": {
       "categories": "Categories",
+      "favorites": "Favorits",
+      "mapFilters": "Filtres",
       "range": {
         "label": "Període",
         "days7": "7 dies",
@@ -352,6 +642,7 @@
       "near": {
         "label": "A prop meu",
         "locating": "Buscant la teva ubicació…",
+        "useLocation": "Utilitza la meva ubicació",
         "denied": "Sense permís d'ubicació no es pot filtrar per proximitat. El pots activar a la configuració del dispositiu.",
         "unavailable": "No s'ha pogut obtenir la teva ubicació. Comprova que la localització està activada i torna-ho a provar."
       },
@@ -372,6 +663,223 @@
     },
     "mine": {
       "empty": "Encara no segueixes cap esdeveniment. Toca l'estrella d'un esdeveniment per seguir-lo."
+    },
+    "details": {
+      "title": "Detalls de l'esdeveniment",
+      "subtitle": "Què és, quan es veu i les seves dades tècniques.",
+      "loading": "Carregant la fitxa tècnica",
+      "retry": "Torna-ho a provar",
+      "retryHint": "Torna a carregar la fitxa tècnica",
+      "notAvailable": "no disponible",
+      "sectionData": "Dades tècniques",
+      "phase": {
+        "waxing": "Lluna creixent",
+        "waning": "Lluna minvant"
+      },
+      "fields": {
+        "status": "Estat",
+        "rocket": "Coet",
+        "provider": "Proveïdor",
+        "missionType": "Tipus de missió",
+        "orbit": "Òrbita",
+        "pad": "Plataforma de llançament",
+        "illumination": "Il·luminació",
+        "distance": "Distància",
+        "angularDiameter": "Diàmetre angular",
+        "apsis": "Apsi",
+        "eclipseType": "Tipus d'eclipsi",
+        "umbralMagnitude": "Magnitud umbral",
+        "penumbralMagnitude": "Magnitud penombral",
+        "zhr": "Taxa zenital (ZHR)",
+        "peak": "Màxim",
+        "period": "Període d'activitat",
+        "radiant": "Radiant",
+        "velocity": "Velocitat d'entrada",
+        "populationIndex": "Índex de població",
+        "obscuration": "Obscuració",
+        "magnitude": "Magnitud",
+        "maxTime": "Màxim",
+        "duration": "Durada de l'eclipsi visible"
+      },
+      "units": {
+        "km": "km",
+        "arcmin": "arcmin",
+        "kmPerS": "km/s",
+        "zhr": "meteors/h"
+      },
+      "unitsSpoken": {
+        "km": "quilòmetres",
+        "arcmin": "minuts d'arc",
+        "kmPerS": "quilòmetres per segon",
+        "zhr": "meteors per hora"
+      },
+      "apsis": {
+        "perigee": "A prop del perigeu",
+        "apogee": "A prop de l'apogeu"
+      },
+      "radiantCoordinates": "AR {{ra}}° · Dec {{dec}}°",
+      "radiantCoordinatesSpoken": "ascensió recta {{ra}} graus, declinació {{dec}} graus",
+      "constellations": {
+        "Boo": "Bover",
+        "Her": "Hèrcules",
+        "Aqr": "Aquari",
+        "Per": "Perseu",
+        "Ori": "Orió",
+        "Leo": "Lleó",
+        "Gem": "Bessons",
+        "UMi": "Óssa Menor"
+      },
+      "durationCaption": "No és el temps de totalitat",
+      "eclipse": {
+        "solar": {
+          "total": "Total",
+          "annular": "Anular",
+          "partial": "Parcial",
+          "hybrid": "Híbrid"
+        },
+        "lunar": {
+          "total": "Total",
+          "partial": "Parcial",
+          "penumbral": "Penombral"
+        },
+        "unknown": "Eclipsi"
+      },
+      "local": {
+        "title": "Des de la teva ubicació",
+        "locating": "Buscant la teva ubicació…",
+        "useLocation": "Utilitza la meva ubicació",
+        "loading": "Calculant l'eclipsi des de la teva ubicació…",
+        "denied": "Per calcular l'eclipsi des d'on ets necessitem la teva ubicació. Només s'usa per a això.",
+        "browserSettingsHint": "Canvia el permís d'ubicació d'aquest lloc des de la configuració del navegador.",
+        "ask": "Demana el permís un altre cop",
+        "openSettings": "Obre la configuració",
+        "unavailable": "No s'ha pogut obtenir la teva ubicació. Comprova que la localització està activada i torna-ho a provar.",
+        "notVisible": "No hi ha dades d'aquest eclipsi des de la teva ubicació."
+      }
+    },
+    "summary": {
+      "title": "Esdeveniments"
+    }
+  },
+  "feed": {
+    "title": "Comunitat",
+    "list": {
+      "label": "Publicacions de la comunitat"
+    },
+    "loading": "Carregant les publicacions...",
+    "empty": "Encara no hi ha publicacions. Comparteix la primera!",
+    "retry": "Torna-ho a provar",
+    "retryHint": "Torna a carregar el feed",
+    "more": "Carrega'n més",
+    "refresh": "Actualitza el feed",
+    "apod": {
+      "title": "Imatge del dia",
+      "openHint": "Obre la imatge astronòmica del dia",
+      "loading": "Carregant la imatge del dia...",
+      "unavailable": "La imatge del dia no està disponible ara mateix."
+    },
+    "eventTag": {
+      "openHint": "Obre l'esdeveniment {{title}}"
+    },
+    "like": {
+      "add": "Fes m'agrada",
+      "remove": "Treu el m'agrada",
+      "count_one": "{{count}} m'agrada",
+      "count_other": "{{count}} m'agrada"
+    },
+    "comments": {
+      "title": "Comentaris",
+      "open": "Comentaris ({{count}})",
+      "openHint": "Obre els comentaris de la publicació",
+      "close": "Tanca",
+      "loading": "Carregant els comentaris...",
+      "empty": "Encara no hi ha comentaris. Escriu el primer!",
+      "more": "Carrega'n més",
+      "retry": "Torna-ho a provar",
+      "placeholder": "Escriu un comentari...",
+      "label": "El teu comentari",
+      "send": "Envia",
+      "counter": "{{count}} de {{max}} caràcters",
+      "delete": "Esborra el comentari",
+      "confirmDelete": "Vols esborrar aquest comentari? No es pot desfer.",
+      "count_one": "{{count}} comentari",
+      "count_other": "{{count}} comentaris"
+    },
+    "compose": {
+      "open": "Nova publicació",
+      "title": "Nova publicació",
+      "close": "Tanca",
+      "placeholder": "Comparteix què observes al cel...",
+      "eventLabel": "Vincula a un esdeveniment (opcional)",
+      "noEvent": "Cap esdeveniment",
+      "noEventSelected": "Cap esdeveniment seleccionat",
+      "published": "Publicació enviada."
+    },
+    "shortcuts": {
+      "quizTitle": "Pregunta del dia",
+      "quizHint": "Obre el quiz diari d'astronomia",
+      "outingsTitle": "Les meves sortides"
+    }
+  },
+  "follows": {
+    "announce": {
+      "followed": "Ara segueixes {{name}}",
+      "unfollowed": "Has deixat de seguir {{name}}"
+    },
+    "card": {
+      "close": "Tanca",
+      "openHint": "Obre la targeta de {{name}}",
+      "title": "Targeta de {{name}}",
+      "viewProfile": "Veure perfil"
+    },
+    "counts": {
+      "followers_one": "{{count}} seguidor",
+      "followers_other": "{{count}} seguidors",
+      "following_one": "{{count}} seguit",
+      "following_other": "{{count}} seguits"
+    },
+    "follow": {
+      "a11y": "Segueix {{name}}",
+      "label": "Segueix"
+    },
+    "list": {
+      "empty": {
+        "followers": "Encara no hi ha seguidors",
+        "following": "Aquest usuari encara no segueix ningú"
+      },
+      "emptyOwn": {
+        "followers": "Encara no tens seguidors",
+        "following": "Encara no segueixes ningú"
+      },
+      "label": {
+        "followers": "Llista de seguidors",
+        "following": "Llista de seguits"
+      },
+      "loading": "Carregant la llista...",
+      "loadingMore": "Carregant més usuaris",
+      "offline": "Les llistes de seguidors i seguits necessiten connexió.",
+      "retry": "Torna-ho a provar",
+      "retryHint": "Torna a carregar la llista d'usuaris",
+      "tabs": {
+        "followers": "Seguidors",
+        "following": "Seguits"
+      },
+      "tabsLabel": "Llistes de seguidors i seguits",
+      "title": {
+        "followers": "Seguidors",
+        "following": "Seguits"
+      }
+    },
+    "pending": "S'enviarà quan hi hagi connexió",
+    "retry": "Torna-ho a provar",
+    "unavailable": "No s'ha pogut saber a qui segueixes: el botó està desactivat fins que es carregui.",
+    "unfollow": {
+      "a11y": "Deixa de seguir {{name}}",
+      "cancel": "Cancel·la",
+      "confirm": "Deixa de seguir",
+      "confirmMessage": "Podràs tornar a seguir aquest compte quan vulguis.",
+      "confirmTitle": "Deixar de seguir {{name}}?",
+      "label": "Deixa de seguir"
     }
   },
   "home": {
@@ -379,6 +887,34 @@
     "mapLink": "Mapa d'esdeveniments",
     "quizLink": "Pregunta del dia",
     "outingsLink": "Les meves sortides"
+  },
+  "zones": {
+    "title": "Zones per observar",
+    "location": {
+      "locating": "Buscant la teva ubicació",
+      "denied": "Sense permís d'ubicació no et podem recomanar zones. El pots activar a la configuració del dispositiu.",
+      "unavailable": "No trobem la teva ubicació. Comprova que la ubicació del dispositiu està activada.",
+      "retry": "Torna a buscar la ubicació",
+      "useLocation": "Utilitza la meva ubicació"
+    },
+    "loading": "Carregant zones",
+    "retry": "Torna-ho a provar",
+    "retryHint": "Torna a demanar les zones",
+    "empty": "No hi ha zones recomanades a prop.",
+    "list": {
+      "label": "Zones recomanades"
+    },
+    "row": {
+      "score": "Puntuació {{score}}",
+      "cloudCoverage": "Núvols {{percent}}%",
+      "lightPollution": "Contaminació lumínica"
+    },
+    "lightPollution": {
+      "low": "Baixa",
+      "medium": "Mitjana",
+      "high": "Alta"
+    },
+    "outOfSight": "Aquest esdeveniment passa massa lluny per veure'l des d'aquí. Et mostrem com és el cel a les zones properes, però sense puntuació."
   },
   "meetingPoints": {
     "title": "Punts de trobada",
@@ -394,7 +930,8 @@
       "locating": "Buscant la teva ubicació",
       "denied": "Sense permís d'ubicació no et podem recomanar locals. El pots activar a la configuració del dispositiu.",
       "unavailable": "No trobem la teva ubicació. Comprova que la ubicació del dispositiu està activada.",
-      "retry": "Torna a buscar la ubicació"
+      "retry": "Torna a buscar la ubicació",
+      "useLocation": "Utilitza la meva ubicació"
     },
     "profile": {
       "label": "Per a què us trobeu",
@@ -429,14 +966,18 @@
     "home": "Inici",
     "profile": "Perfil",
     "short": {
-      "events": "Agenda",
+      "events": "Esdeveniments",
       "gamification": "Fites"
     }
   },
   "profile": {
-    "followers": {
-      "desc": "Quantes persones segueixen les teves observacions i quantes en segueixes tu.",
-      "title": "Seguidors"
+    "theme": {
+      "title": "Tema",
+      "light": "Clar",
+      "dark": "Fosc",
+      "system": "Sistema",
+      "posta": "Posta",
+      "vermell": "Vermell"
     },
     "language": {
       "ca": "Català",
@@ -453,6 +994,14 @@
     },
     "loading": "Carregant el perfil...",
     "memberSince": "Membre des de {{date}}",
+    "public": {
+      "linkHint": "Obre el perfil de {{name}}",
+      "loading": "Carregant el perfil...",
+      "sendMessage": "Enviar missatge",
+      "sendMessageHint": "Obre la conversa privada amb {{name}}",
+      "title": "Perfil",
+      "unknownUser": "Usuari sense nom"
+    },
     "retry": "Torna-ho a provar",
     "retryHint": "Torna a carregar les dades del perfil",
     "role": {
@@ -469,7 +1018,10 @@
       "hint": "Comparteix observacions i consells amb la comunitat.",
       "label": "La teva publicació",
       "publish": "Publica",
-      "save": "Desa"
+      "save": "Desa",
+      "addPhoto": "Afegeix una foto",
+      "removePhoto": "Treu la foto",
+      "photoPreview": "Foto que s’afegirà a la publicació"
     },
     "item": {
       "anonymous": "Usuari/a #{{tag}}",
@@ -478,19 +1030,29 @@
       "deleteHint": "Demana confirmació abans d'esborrar la publicació",
       "edit": "Edita",
       "editHint": "Edita el text de la teva publicació",
-      "edited": "editada"
+      "edited": "editada",
+      "photo": "Foto de la publicació de {{author}}"
     },
     "list": {
-      "empty": "Encara no hi ha publicacions. Comparteix la primera!",
       "loading": "Carregant les publicacions",
-      "more": "Carrega'n més",
       "retry": "Torna-ho a provar",
-      "retryHint": "Torna a carregar les publicacions",
-      "title": "Publicacions"
+      "retryHint": "Torna a carregar les publicacions"
+    },
+    "viewer": {
+      "close": "Tanca la foto"
+    },
+    "strip": {
+      "title": "Publicacions de l'esdeveniment",
+      "add": "Publica en aquest esdeveniment",
+      "addStory": "Publica una història"
+    },
+    "vote": {
+      "label": "Vota",
+      "count_one": "{{count}} vot",
+      "count_other": "{{count}} vots"
     }
   },
   "quiz": {
-    "backHome": "Torna a l'inici",
     "loadingLabel": "Carregant la pregunta del dia",
     "optionsLabel": "Opcions de resposta",
     "questionChanged": "La pregunta ha canviat perquè ja és un altre dia. Aquesta és la nova.",
@@ -511,6 +1073,105 @@
     "submitHint": "Envia l'opció triada",
     "title": "Pregunta del dia"
   },
+  "offline": {
+    "banner": "Sense connexió. El que facis es desarà i s'enviarà quan tornis a tenir xarxa.",
+    "saved": "Desat. S'enviarà quan tornis a tenir connexió.",
+    "quizSaved": "Resposta desada. Veuràs el resultat quan tinguis connexió.",
+    "bannerVolatile": "Sense connexió. El que facis s'enviarà quan tornis a tenir xarxa, però es perdrà si tanques o recarregues la pàgina.",
+    "updatedAt": "Actualitzat el {{date}}",
+    "conflict": "Un canvi no s'ha aplicat: n'hi havia un de més nou.",
+    "pending": {
+      "title": "Pendents d'enviar",
+      "empty": "No hi ha res pendent d'enviar.",
+      "retry": "Reintenta",
+      "discard": "Descarta",
+      "keep": "Conserva",
+      "discardTitle": "Vols descartar aquest canvi?",
+      "discardMessage": "No s'enviarà i no el podràs recuperar.",
+      "noticePending_one": "{{count}} canvi pendent d'enviar",
+      "noticePending_other": "{{count}} canvis pendents d'enviar",
+      "noticeFailed_one": "{{count}} canvi no s'ha pogut enviar",
+      "noticeFailed_other": "{{count}} canvis no s'han pogut enviar",
+      "open": "Veure els pendents",
+      "status": {
+        "pending": "Pendent d'enviar",
+        "sending": "Enviant…",
+        "failed": "No s'ha pogut enviar"
+      },
+      "kind": {
+        "unknown": "Canvi",
+        "outing_create": "Crear una sortida",
+        "outing_update": "Editar una sortida",
+        "outing_delete": "Esborrar una sortida",
+        "post_create": "Crear una publicació",
+        "post_update": "Editar una publicació",
+        "post_delete": "Esborrar una publicació",
+        "subscription_subscribe": "Seguir un esdeveniment",
+        "subscription_unsubscribe": "Deixar de seguir un esdeveniment",
+        "quiz_answer": "Respondre el quiz",
+        "follow_set_follow": "Seguir",
+        "follow_set_unfollow": "Deixar de seguir"
+      }
+    }
+  },
+  "notifications": {
+    "categories": {
+      "lunar": "Lunar",
+      "solar": "Solar",
+      "meteor_shower": "Pluja de meteors",
+      "launch": "Llançaments"
+    },
+    "categoriesTitle": "En què vols rebre avisos",
+    "denied": "Les notificacions estan desactivades. Activa-les als ajustos per no perdre't cap esdeveniment.",
+    "dismiss": "Tanca",
+    "leadTimes": {
+      "1h": "1 hora abans",
+      "1d": "1 dia abans",
+      "7d": "7 dies abans"
+    },
+    "leadTimesTitle": "Quan t'avisem dels esdeveniments",
+    "loadingLabel": "Carregant les preferències de notificació",
+    "noLeadTimesHint": "Tria almenys quan t'avisem per poder desar.",
+    "openSettings": "Obre els ajustos",
+    "profileButton": "Notificacions",
+    "reminders": {
+      "channel": "Recordatoris d'esdeveniments",
+      "channelDescription": "Avisos abans dels esdeveniments astronòmics que segueixes o que t'interessen."
+    },
+    "retry": "Torna-ho a provar",
+    "retryHint": "Torna a carregar les preferències",
+    "save": "Desa",
+    "saving": "Desant…",
+    "title": "Notificacions",
+    "unavailable": "Ara mateix no podem activar les notificacions en aquest dispositiu.",
+    "switches": {
+      "events": "Esdeveniments",
+      "newFollowers": "Nous seguidors",
+      "photoVotes": "Vots a les teves fotos",
+      "dailyImage": "Imatge del dia",
+      "directMessages": "Missatges privats"
+    },
+    "leave": {
+      "title": "Vols sortir sense desar?",
+      "message": "Els canvis que has fet es perdran.",
+      "keep": "Continua editant",
+      "discard": "Surt sense desar"
+    }
+  },
+  "reports": {
+    "dialog": {
+      "cancel": "Cancel·la",
+      "confirm": "Denunciar",
+      "details": "Detalls (opcional)",
+      "message": "Ho revisarà l'equip de moderació.",
+      "reasonsLabel": "Motiu de la denúncia",
+      "title": "Denuncia aquest contingut"
+    },
+    "menu": {
+      "report": "Denunciar"
+    },
+    "sent": "Denúncia enviada. Gràcies."
+  },
   "outings": {
     "myTitle": "Les meves sortides",
     "eventTitle": "Sortides de l'esdeveniment",
@@ -518,8 +1179,8 @@
       "label": "Llista de sortides"
     },
     "empty": {
-      "mine": "Encara no has creat cap sortida.",
-      "event": "Encara no hi ha cap sortida per a aquest esdeveniment."
+      "mine": "Crea la teva primera sortida",
+      "event": "Crea la primera sortida d'aquest esdeveniment"
     },
     "loading": "Carregant sortides",
     "retry": "Torna-ho a provar",
@@ -529,11 +1190,19 @@
       "unknownAuthor": "Una usuària de Perseida",
       "start": "Inici",
       "end": "Fi",
-      "place": "Local",
       "where": "Lloc",
       "event": "Esdeveniment",
       "edit": "Edita",
-      "delete": "Esborra"
+      "delete": "Esborra",
+      "join": "Apunta-m'hi",
+      "leave": "Surt de la sortida",
+      "chat": "Xat de la sortida",
+      "chatShort": "Xat",
+      "leaveShort": "Surt",
+      "calendarShort": "Calendari",
+      "calendar": "Calendari: afegeix la sortida",
+      "joined": "T'has apuntat a la sortida.",
+      "left": "Has deixat la sortida."
     },
     "delete": {
       "title": "Vols esborrar aquesta sortida?",
@@ -544,6 +1213,12 @@
     "form": {
       "newTitle": "Nova sortida",
       "editTitle": "Edita la sortida",
+      "leave": {
+        "title": "Descartar canvis?",
+        "message": "Els canvis d'aquesta sortida encara no s'han desat.",
+        "keep": "Continua editant",
+        "discard": "Surt sense desar"
+      },
       "title": "Títol",
       "description": "Descripció (opcional)",
       "startsAt": "Inici",
@@ -566,6 +1241,99 @@
       "longitude": "Longitud",
       "useCoordinates": "Tria aquestes coordenades",
       "invalidCoordinates": "La latitud ha d'estar entre −90 i 90, i la longitud entre −180 i 180."
+    }
+  },
+  "minigame": {
+    "title": "Repte d'astronomia",
+    "loadingLabel": "Carregant el repte",
+    "retry": "Torna-ho a provar",
+    "retryHint": "Torna a carregar el repte",
+    "opponentFallback": "l'altra persona",
+    "challenge": "Repta",
+    "challengeHint": "Repta {{name}} a 10 preguntes d'astronomia",
+    "intro": {
+      "rules": "10 preguntes d'astronomia. Qui n'encerti més, guanya.",
+      "timeLimit": "Tens 1 minut per respondre-les totes.",
+      "noLimit": "Jugaràs sense compte enrere.",
+      "expires": "Pots jugar fins al {{date}}.",
+      "untimed": "Juga sense límit de temps",
+      "untimedHint": "La partida no tindrà compte enrere. Al resultat es veurà que has jugat sense límit.",
+      "start": "Comença"
+    },
+    "round": {
+      "progress": "Pregunta {{current}} de {{total}}",
+      "optionsLabel": "Opcions de resposta",
+      "next": "Següent",
+      "finish": "Envia les respostes",
+      "resend": "Torna a enviar",
+      "untimed": "Sense límit de temps",
+      "timeLeft_one": "Queda {{count}} segon",
+      "timeLeft_other": "Queden {{count}} segons"
+    },
+    "outcome": {
+      "score": "Has encertat {{score}} de {{total}}",
+      "timedOut": "Les respostes han arribat fora de temps i la partida compta 0.",
+      "record": "Nou rècord personal!",
+      "best": "El teu rècord: {{score}} de {{total}}",
+      "waiting": "Quan {{name}} jugui, veuràs el resultat aquí i al xat.",
+      "waitingScore": "Has fet {{score}} de {{total}}. Quan {{name}} jugui, veuràs el resultat aquí i al xat."
+    },
+    "result": {
+      "won": "Has guanyat!",
+      "lost": "Ha guanyat {{name}}",
+      "draw": "Empat!",
+      "scores": "Tu {{mine}} de {{total}} · {{name}} {{other}} de {{total}}",
+      "otherUntimed": "{{name}} ha jugat sense límit de temps."
+    },
+    "expired": "Aquest repte ha caducat abans que hi juguéssiu tots dos.",
+    "backToChat": "Torna al xat",
+    "card": {
+      "challengeMine": "Has reptat {{name}} al minijoc d'astronomia.",
+      "challengeTheirs": "{{name}} t'ha reptat al minijoc d'astronomia.",
+      "result": "Ja hi ha resultat del repte amb {{name}}.",
+      "open": "Obre el repte",
+      "seeResult": "Mira el resultat"
+    }
+  },
+  "moderation": {
+    "status": {
+      "pending": "S'està avaluant",
+      "in_review": "En revisió",
+      "rejected": "Rebutjat"
+    },
+    "onlyYou": "Només tu el veus fins que s'aprovi",
+    "onlyYouRejected": "Només tu el veus"
+  },
+  "stories": {
+    "viewer": {
+      "close": "Tanca",
+      "closeLabel": "Tanca la foto",
+      "inReview": "S’està revisant: només la veus tu.",
+      "delete": "Esborra",
+      "deleteHint": "Demana confirmació abans d’esborrar la foto",
+      "cancel": "Cancel·la",
+      "confirmTitle": "Esborrar la foto",
+      "confirmDelete": "Vols esborrar aquesta foto? No es pot desfer."
+    },
+    "row": {
+      "title": "Fotos de les últimes 24 h",
+      "add": "Afegeix",
+      "addLabel": "Afegeix una foto",
+      "loading": "Carregant les fotos",
+      "empty": "Encara no hi ha fotos. Comparteix la primera!",
+      "retry": "Torna-ho a provar",
+      "retryHint": "Torna a carregar les fotos",
+      "sent": "Foto enviada. S’està revisant.",
+      "inReview": "En revisió",
+      "photo": "Foto de {{author}} de l’esdeveniment",
+      "photoInReview": "{{label}}, en revisió",
+      "photoUnseen": "{{label}}, sense veure"
+    },
+    "timeLeft": {
+      "hours_one": "Queda {{count}} h",
+      "hours_other": "Queden {{count}} h",
+      "minutes_one": "Queda {{count}} min",
+      "minutes_other": "Queden {{count}} min"
     }
   }
 }

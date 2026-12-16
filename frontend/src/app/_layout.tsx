@@ -12,12 +12,16 @@ import { StatusBar } from 'expo-status-bar';
 import * as WebBrowser from 'expo-web-browser';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 
+import { useReminderPresentation } from '../features/notifications/reminderPresentation';
 import { queryClient } from '../shared/api/queryClient';
 import '../shared/i18n';
-import { useTheme } from '../shared/theme';
+import { hydrateThemeMode, useTheme } from '../shared/theme';
 
 // Intercepts OAuth deep link redirection (perseida:// or web callback) and dismisses web browser
 WebBrowser.maybeCompleteAuthSession();
+
+// The theme chosen in the profile (TG-947) is read from the device once, when the app opens.
+void hydrateThemeMode();
 
 export default function RootLayout() {
   const theme = useTheme();
@@ -27,6 +31,9 @@ export default function RootLayout() {
     OpenSans_400Regular,
     OpenSans_600SemiBold,
   });
+
+  // Reminders look right from the first push (TG-75): the channel and the handler need no session.
+  useReminderPresentation();
 
   // If the fonts fail, carry on with the system ones rather than block the app.
   if (!fontsLoaded && !fontError) return null;

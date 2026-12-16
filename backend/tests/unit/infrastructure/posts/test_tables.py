@@ -1,7 +1,7 @@
 import uuid
 from datetime import UTC, datetime
 
-from app.infrastructure.posts.repository import _to_domain
+from app.infrastructure.posts.mapping import to_domain
 from app.infrastructure.posts.tables import PostRow
 
 
@@ -19,6 +19,8 @@ def test_post_row_attributes_and_table_name() -> None:
         text="Observació des del telescopi",
         created_at=now,
         edited_at=None,
+        moderation_status="approved",
+        version=1,
     )
 
     assert row.id == post_id
@@ -42,9 +44,11 @@ def test_to_domain_mapping() -> None:
         text="Cel nocturn increïble",
         created_at=now,
         edited_at=now,
+        moderation_status="approved",
+        version=1,
     )
 
-    domain_post = _to_domain(row, "Astrònoma Maria")
+    domain_post = to_domain(row, "Astrònoma Maria")
 
     assert domain_post.id == post_id
     assert domain_post.event_id == event_id

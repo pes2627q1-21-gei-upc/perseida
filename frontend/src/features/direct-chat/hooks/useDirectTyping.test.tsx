@@ -1,5 +1,6 @@
 import { act, renderHook } from '@testing-library/react-native';
 
+import { openOfflineDb } from '../../../shared/offline/db';
 import type { ServerFrame } from '../../../shared/realtime';
 import { useDirectTyping } from './useDirectTyping';
 
@@ -159,5 +160,21 @@ describe('useDirectTyping (TG-65)', () => {
     expect(clearTimeoutSpy).toHaveBeenCalledWith(typingTimer);
     setTimeoutSpy.mockRestore();
     clearTimeoutSpy.mockRestore();
+  });
+
+  // Guard (TG-792, PR 4): the typing is ephemeral and never waits in the outbox. Passes today: the
+  // PR must not change it.
+  it('H7 dm.typing is sent ephemerally and never goes into the outbox', async () => {
+    const db = await openOfflineDb();
+    await db.runAsync('DELETE FROM outbox');
+    const { result } = await renderHook(() => useDirectTyping(CONVERSATION));
+
+    await act(async () => result.current.setTyping(true));
+
+    expect(mockSendEphemeral).toHaveBeenCalledWith({
+      type: 'dm.typing',
+      payload: { conversation_id: CONVERSATION, is_typing: true },
+    });
+    expect(await db.getAllAsync('SELECT * FROM outbox')).toEqual([]);
   });
 });

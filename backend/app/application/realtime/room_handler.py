@@ -35,6 +35,8 @@ class RoomHandler(Protocol):
     ) -> dict[str, Any]:
         """Handle a ``message``; the return value is the payload of its ack.
 
-        The handler fans the message out itself (with ``request.conn_id`` as
-        origin, so that the sender's session does not echo it).
+        A new message is not fanned out here: the moderation worker does it when it
+        approves it, with no origin, so the sender also receives it (TG-81). A retry
+        that republishes an approved message uses ``request.conn_id`` as origin, so
+        that the sender's session does not echo it.
         """

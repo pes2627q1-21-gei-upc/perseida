@@ -124,6 +124,17 @@ async function save() {
 }
 
 describe('OutingForm', () => {
+  it('reports whether the form has changes for the leave guard', async () => {
+    const onDirtyChange = jest.fn();
+    await render(
+      <OutingForm initial={filled()} onSubmit={jest.fn()} onDirtyChange={onDirtyChange} />,
+    );
+
+    await waitFor(() => expect(onDirtyChange).toHaveBeenLastCalledWith(false));
+    await fireEvent.changeText(screen.getByLabelText('Títol'), 'Perseides al Montsec');
+    await waitFor(() => expect(onDirtyChange).toHaveBeenLastCalledWith(true));
+  });
+
   it('has the title and the description with their labels and the current values', async () => {
     await render(<OutingForm initial={filled({ description: 'Mantes' })} onSubmit={jest.fn()} />);
 

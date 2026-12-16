@@ -18,6 +18,19 @@ import { saveTokens } from '../../auth/tokenStorage';
 import type { ChatSocketHandlers, SentChatMessage } from '../hooks/useChatSocket';
 import { ChatRoomScreen } from './ChatRoomScreen';
 
+// TG-792: the send goes through the outbox, whose executor calls the socket client. The socket
+// is faked here: `mockSocket.send` answers with the ack the server would send.
+import { wipeOfflineDb } from '../../../shared/offline/db';
+jest.mock('../../../shared/realtime/socketClient', () => ({
+  ...jest.requireActual('../../../shared/realtime/socketClient'),
+  send: async (frame: { type: string }) => ({
+    type: frame.type,
+    payload: await mockSocket.send(frame),
+  }),
+  getSocketState: () => ({ status: mockSocket.status, error: null }),
+  subscribeToSocketState: () => () => undefined,
+}));
+
 jest.mock('expo-router', () => ({
   useRouter: () => ({
     back: jest.fn(),
@@ -43,10 +56,11 @@ jest.mock('expo-secure-store', () => {
 // through the join attempt of useChatSocket, no longer by mounting the whole screen again, so
 // the fake follows the attempt too.)
 const mockSocket = {
+  status: 'open' as 'connecting' | 'open' | 'reconnecting' | 'closed',
   joins: [] as string[],
   leaves: [] as string[],
   handlers: undefined as ChatSocketHandlers | undefined,
-  sendMessage: jest.fn<Promise<SentChatMessage>, [string, string?]>(),
+  send: jest.fn<Promise<SentChatMessage>, [unknown]>(),
 };
 jest.mock('../hooks/useChatSocket', () => {
   const { useEffect } = jest.requireActual<typeof import('react')>('react');
@@ -62,7 +76,6 @@ jest.mock('../hooks/useChatSocket', () => {
       return {
         status: 'open',
         error: null,
-        sendMessage: mockSocket.sendMessage,
         reconnect: jest.fn(),
       };
     },
@@ -86,13 +99,15 @@ async function settle() {
 }
 
 beforeEach(async () => {
+  // TG-792: the outbox starts empty.
+  await wipeOfflineDb();
   client = new QueryClient({ defaultOptions: { queries: { retryDelay: 0, gcTime: Infinity } } });
   client.setQueryData(currentUserKeys.me(), mockUserProfile);
   await saveTokens({ accessToken: 'access-1', refreshToken: 'refresh-1' });
   mockSocket.joins = [];
   mockSocket.leaves = [];
   mockSocket.handlers = undefined;
-  mockSocket.sendMessage.mockReset();
+  mockSocket.send.mockReset();
   jest.spyOn(globalThis, 'fetch').mockImplementation(async (input, init) => {
     const request = input instanceof Request ? input : new Request(input, init);
     const key = `${request.method} ${new URL(request.url).pathname}`;
@@ -122,6 +137,25 @@ async function renderScreen() {
   );
 }
 
+/** TG-792: lets the outbox wait out its backoff (at most 1 s and 2 s) under fake timers. */
+async function advancePastBackoff() {
+  await act(async () => {
+    await jest.advanceTimersByTimeAsync(10_000);
+  });
+}
+
+/** The client ids of every frame the socket was asked to send, in order. */
+function sentClientIds(): string[] {
+  return mockSocket.send.mock.calls.map(([frame]) => {
+    return (frame as { payload: { client_message_id: string } }).payload.client_message_id;
+  });
+}
+
+/** TG-792: the chat executors, registered outside React as the app does at start. */
+function registerChatOutbox() {
+  jest.requireActual<{ registerChatExecutors: () => void }>('../outbox').registerChatExecutors();
+}
+
 describe('ChatRoomScreen: joining the live room again (TG-469, US TG-64 criteri 15)', () => {
   it('retrying after a refused join joins the live room of the event again', async () => {
     await renderScreen();
@@ -142,26 +176,44 @@ describe('ChatRoomScreen: joining the live room again (TG-469, US TG-64 criteri 
   });
 
   it('keeps the messages that did not go through after the retry', async () => {
-    mockSocket.sendMessage.mockRejectedValue(
-      new AppError({ kind: 'http', code: 'RATE_LIMITED', status: 429, retryable: true }),
-    );
-    await renderScreen();
-    expect(await screen.findByText('Bona nit')).toBeOnTheScreen();
-    await fireEvent.changeText(screen.getByLabelText('Escriu un missatge'), 'No ha anat');
-    await fireEvent.press(screen.getByRole('button', { name: 'Envia' }));
-    await settle();
-    expect(screen.getByText('No ha anat')).toBeOnTheScreen();
+    jest.useFakeTimers();
+    try {
+      registerChatOutbox();
+      mockSocket.send.mockRejectedValue(
+        new AppError({ kind: 'http', code: 'RATE_LIMITED', status: 429, retryable: true }),
+      );
+      await renderScreen();
+      expect(await screen.findByText('Bona nit')).toBeOnTheScreen();
+      await fireEvent.changeText(screen.getByLabelText('Escriu un missatge'), 'No ha anat');
+      await fireEvent.press(screen.getByRole('button', { name: 'Envia' }));
+      // TG-792: a 429 is retryable, so the outbox waits (at most 1 s and then 2 s) and sends it
+      // again with the same client id, until its three attempts are spent. Then it is failed.
+      await advancePastBackoff();
 
-    await act(async () =>
-      mockSocket.handlers?.onError?.(
-        new AppError({ kind: 'http', code: 'PUBSUB_UNAVAILABLE', status: 503, retryable: true }),
-      ),
-    );
-    await fireEvent.press(screen.getByRole('button', { name: 'Torna-ho a provar' }));
-    await settle();
+      expect(mockSocket.send).toHaveBeenCalledTimes(3);
+      const ids = sentClientIds();
+      expect(ids).toHaveLength(3);
+      expect(new Set(ids).size).toBe(1);
+      expect(screen.getByText('No ha anat')).toBeOnTheScreen();
+      expect(
+        screen.getByText('Hi ha molta activitat ara mateix. Espera una mica i torna-ho a provar.'),
+      ).toBeOnTheScreen();
+      expect(screen.getByRole('button', { name: 'Reintenta' })).toBeOnTheScreen();
 
-    expect(await screen.findByText('No ha anat')).toBeOnTheScreen();
-    expect(screen.getByRole('button', { name: 'Reintenta' })).toBeOnTheScreen();
+      await act(async () =>
+        mockSocket.handlers?.onError?.(
+          new AppError({ kind: 'http', code: 'PUBSUB_UNAVAILABLE', status: 503, retryable: true }),
+        ),
+      );
+      await fireEvent.press(screen.getByRole('button', { name: 'Torna-ho a provar' }));
+      await advancePastBackoff();
+
+      expect(screen.getByText('No ha anat')).toBeOnTheScreen();
+      expect(screen.getByRole('button', { name: 'Reintenta' })).toBeOnTheScreen();
+      expect(mockSocket.send).toHaveBeenCalledTimes(3);
+    } finally {
+      jest.useRealTimers();
+    }
   });
 
   it('asks for the room again on the retry, as well as joining it', async () => {

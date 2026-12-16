@@ -1,16 +1,28 @@
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
-import { fireEvent, render, screen, waitFor } from '@testing-library/react-native';
+import { fireEvent, render, screen, waitFor, within } from '@testing-library/react-native';
 import { BottomTabBarHeightContext } from 'expo-router/tabs';
+import { type StyleProp, StyleSheet, type ViewStyle } from 'react-native';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 
-import { jsonResponse, mockUserProfile, problemResponse } from '../../../../__mocks__/profile';
+import {
+  jsonResponse,
+  mockPublicUser,
+  mockUserProfile,
+  problemResponse,
+} from '../../../../__mocks__/profile';
+import { freezeUpdatedAt, setConnection, updatedAtText } from '../../../../__mocks__/updatedAt';
 import i18n from '../../../shared/i18n';
-import { spacing } from '../../../shared/theme';
+import { readingMaxWidth, spacing } from '../../../shared/theme';
+import { currentUserKeys } from '../../auth/hooks/useCurrentUser';
 import * as tokenStorage from '../../auth/tokenStorage';
+import { followKeys } from '../../follows/hooks/followKeys';
 import { ProfileScreen } from '../components/ProfileScreen';
 
 const mockReplace = jest.fn();
-jest.mock('expo-router', () => ({ useRouter: () => ({ replace: mockReplace }) }));
+const mockPush = jest.fn();
+jest.mock('expo-router', () => ({
+  useRouter: () => ({ replace: mockReplace, push: mockPush }),
+}));
 
 // SecureStore is native: an in-memory map stands in for the device storage (language dropdown).
 jest.mock('expo-secure-store', () => {
@@ -67,9 +79,110 @@ afterEach(() => {
   queryClient.clear();
   jest.restoreAllMocks();
   mockReplace.mockClear();
+  mockPush.mockClear();
+});
+
+describe('ProfileScreen notifications card (TG-74, TG-882)', () => {
+  const card = () => screen.findByRole('button', { name: 'Notificacions' });
+
+  beforeEach(() => {
+    jest.spyOn(globalThis, 'fetch').mockResolvedValue(jsonResponse(mockUserProfile));
+  });
+
+  it('TG-74 opens the notification preferences from the «Notificacions» card', async () => {
+    await renderProfile();
+
+    await fireEvent.press(await card());
+
+    expect(mockPush).toHaveBeenCalledWith('/notification-preferences');
+  });
+
+  it('TG-882 is a card with only its title, all of it pressable', async () => {
+    await renderProfile();
+
+    const pressable = await card();
+
+    expect(within(pressable).getByText('Notificacions')).toBeOnTheScreen();
+    expect(screen.queryByText('Tria què vols rebre i quan')).toBeNull();
+    expect(pressable).toHaveStyle({ minHeight: 48 });
+  });
+});
+
+describe('ProfileScreen theme selector (TG-947, TG-967)', () => {
+  it('TG-947: the theme dropdown comes right below «Notificacions», closed', async () => {
+    jest.spyOn(globalThis, 'fetch').mockResolvedValue(jsonResponse(mockUserProfile));
+
+    await renderProfile();
+
+    await screen.findByRole('button', { name: 'Notificacions' });
+    const row = screen.getByRole('button', { name: 'Tema' });
+    expect(row.props.accessibilityState).toMatchObject({ expanded: false });
+    expect(screen.queryByRole('radiogroup', { name: 'Tema' })).toBeNull();
+    const tree = JSON.stringify(screen.toJSON());
+    expect(tree.indexOf('"Notificacions"')).toBeLessThan(tree.indexOf('"Sistema"'));
+    expect(tree.indexOf('"Sistema"')).toBeLessThan(tree.indexOf('logout-button'));
+  });
+});
+
+describe('ProfileScreen outings card (TG-967)', () => {
+  beforeEach(() => {
+    jest.spyOn(globalThis, 'fetch').mockResolvedValue(jsonResponse(mockUserProfile));
+  });
+
+  it('TG-967: «Les meves sortides» is a card like «Notificacions» that opens /outings', async () => {
+    await renderProfile();
+
+    const card = await screen.findByRole('button', { name: 'Les meves sortides' });
+    expect(card).toHaveStyle({ minHeight: 48 });
+    // Same card as «Notificacions»: same shared component, so same style and no extra hint.
+    const notifications = await screen.findByRole('button', { name: 'Notificacions' });
+    expect(StyleSheet.flatten(card.props.style)).toEqual(
+      StyleSheet.flatten(notifications.props.style),
+    );
+    expect(card.props.accessibilityHint).toBeUndefined();
+    await fireEvent.press(card);
+
+    expect(mockPush).toHaveBeenCalledWith('/outings');
+  });
+
+  it('TG-967: the card is above the badges gallery, and the old button above «Tanca sessió» is gone', async () => {
+    await renderProfile();
+
+    await screen.findByRole('button', { name: 'Les meves sortides' });
+    expect(screen.getAllByRole('button', { name: 'Les meves sortides' })).toHaveLength(1);
+    const tree = JSON.stringify(screen.toJSON());
+    expect(tree.indexOf('"Les meves sortides"')).toBeLessThan(tree.indexOf('achievements-section'));
+    expect(tree.indexOf('"Les meves sortides"')).toBeLessThan(tree.indexOf('"Notificacions"'));
+    expect(tree.lastIndexOf('"Les meves sortides"')).toBeLessThan(
+      tree.indexOf('achievements-section'),
+    );
+  });
+});
+
+describe('ProfileScreen actions (TG-863)', () => {
+  it('TG-863: «Notificacions» and «Tanca la sessió» are apart, so they do not overlap', async () => {
+    jest.spyOn(globalThis, 'fetch').mockImplementation(async () => jsonResponse(mockUserProfile));
+
+    await renderProfile();
+
+    const actions = (await screen.findByTestId('logout-button')).parent!;
+    const style = StyleSheet.flatten(actions.props.style as StyleProp<ViewStyle>);
+    expect(style?.gap).toBeGreaterThan(0);
+  });
 });
 
 describe('ProfileScreen (TG-385 #517)', () => {
+  it('lets the content use the responsive reading width while keeping side gutters', async () => {
+    jest.spyOn(globalThis, 'fetch').mockResolvedValue(jsonResponse(mockUserProfile));
+
+    await renderProfile();
+
+    expect(screen.getByRole('header', { name: 'El teu perfil' }).parent!).toHaveStyle({
+      width: '100%',
+      maxWidth: readingMaxWidth,
+    });
+  });
+
   it('shows loading indicator while fetching profile', async () => {
     let resolveFetch!: (res: Response) => void;
     jest.spyOn(globalThis, 'fetch').mockImplementation(
@@ -334,7 +447,7 @@ describe('ProfileScreen (TG-385 #517)', () => {
     expect(screen.queryByText('fr')).not.toBeOnTheScreen();
   });
 
-  it('shows the achievement cards (TG-57), the trophies (TG-59) and the slot still reserved (followers #62)', async () => {
+  it('TG-861: shows the badges but leaves the progress to «Fites», with no «coming soon» slot (TG-62)', async () => {
     jest.spyOn(globalThis, 'fetch').mockImplementation(async () => jsonResponse(mockUserProfile));
 
     await renderProfile();
@@ -343,13 +456,13 @@ describe('ProfileScreen (TG-385 #517)', () => {
       expect(screen.getByText('Àlex García')).toBeOnTheScreen();
     });
 
-    expect(screen.getByText('achievement-progress-section')).toBeOnTheScreen();
+    expect(screen.queryByText('achievement-progress-section')).not.toBeOnTheScreen();
     expect(screen.queryByRole('header', { name: "Ratxa d'observació" })).not.toBeOnTheScreen();
     expect(screen.getByText('achievements-section')).toBeOnTheScreen();
     expect(screen.queryByText(/fites i assoliments/i)).not.toBeOnTheScreen();
-    expect(screen.getByRole('header', { name: 'Seguidors' })).toBeOnTheScreen();
-    // Same «coming soon» badge as the tabs that are not built yet (comingSoon.badge).
-    expect(screen.getAllByText('Pròximament')).toHaveLength(1);
+    // The followers slot is real now (TG-62): no header of a slot and no «coming soon» badge.
+    expect(screen.queryByRole('header', { name: 'Seguidors' })).not.toBeOnTheScreen();
+    expect(screen.queryByText('Pròximament')).not.toBeOnTheScreen();
   });
 
   it('shows error card with retry button when API fails', async () => {
@@ -371,4 +484,159 @@ describe('ProfileScreen (TG-385 #517)', () => {
     });
     expect(fetchSpy).toHaveBeenCalledTimes(3);
   });
+});
+
+describe('Profile: updated on (TG-66 #793, PR 5b)', () => {
+  afterEach(async () => {
+    await setConnection(true);
+  });
+
+  it('says offline when the data on screen was read', async () => {
+    jest.spyOn(globalThis, 'fetch').mockImplementation(async () => jsonResponse(mockUserProfile));
+    const clock = freezeUpdatedAt();
+    await renderProfile();
+    await screen.findByText('Àlex García');
+    clock.mockRestore();
+
+    await setConnection(false);
+
+    expect(screen.getByText(updatedAtText())).toBeOnTheScreen();
+  });
+});
+
+describe('ProfileScreen followers and followed (TG-62 PR 5, task #748)', () => {
+  const COUNTS = { followers: 7, following: 4 };
+
+  /** The profile answers; the public profile of the user (where the counters come from) too. */
+  function mockApi(counts: { followers_count: number; following_count: number } | 'never') {
+    return jest.spyOn(globalThis, 'fetch').mockImplementation(async (input) => {
+      const { pathname } = new URL((input as Request).url);
+      if (pathname === '/api/users/me') return jsonResponse(mockUserProfile);
+      if (counts === 'never') return new Promise<Response>(() => undefined);
+      return jsonResponse({ ...mockPublicUser, id: mockUserProfile.id, ...counts });
+    });
+  }
+
+  beforeEach(async () => {
+    await i18n.changeLanguage('ca');
+    queryClient.setQueryData(currentUserKeys.me(), mockUserProfile);
+  });
+
+  it('shows the real counters as two links: «7 seguidors» and «4 seguits»', async () => {
+    queryClient.setQueryData(followKeys.counts(mockUserProfile.id), COUNTS);
+    mockApi('never');
+
+    await renderProfile();
+
+    expect(await screen.findByRole('link', { name: /7 seguidors/ })).toBeOnTheScreen();
+    expect(screen.getByRole('link', { name: /4 seguits/ })).toBeOnTheScreen();
+  });
+
+  it('reads the counters of the API when they are not known yet', async () => {
+    mockApi({ followers_count: 12, following_count: 1 });
+
+    await renderProfile();
+
+    expect(await screen.findByRole('link', { name: /12 seguidors/ })).toBeOnTheScreen();
+    expect(screen.getByRole('link', { name: /1 seguit(?!s)/ })).toBeOnTheScreen();
+  });
+
+  it('uses the singular for one, and shows a true zero as a zero', async () => {
+    queryClient.setQueryData(followKeys.counts(mockUserProfile.id), { followers: 1, following: 0 });
+    mockApi('never');
+
+    await renderProfile();
+
+    expect(await screen.findByRole('link', { name: /1 seguidor(?!s)/ })).toBeOnTheScreen();
+    expect(screen.getByRole('link', { name: /0 seguits/ })).toBeOnTheScreen();
+  });
+
+  it('opens the list of followers of the user from the first link', async () => {
+    queryClient.setQueryData(followKeys.counts(mockUserProfile.id), COUNTS);
+    mockApi('never');
+    await renderProfile();
+
+    await fireEvent.press(await screen.findByRole('link', { name: /7 seguidors/ }));
+
+    expect(mockPush).toHaveBeenCalledTimes(1);
+    expect(mockPush).toHaveBeenCalledWith({
+      pathname: '/follows/[id]',
+      params: { id: mockUserProfile.id, tab: 'followers' },
+    });
+  });
+
+  it('opens the list of the followed of the user from the second link', async () => {
+    queryClient.setQueryData(followKeys.counts(mockUserProfile.id), COUNTS);
+    mockApi('never');
+    await renderProfile();
+
+    await fireEvent.press(await screen.findByRole('link', { name: /4 seguits/ }));
+
+    expect(mockPush).toHaveBeenCalledTimes(1);
+    expect(mockPush).toHaveBeenCalledWith({
+      pathname: '/follows/[id]',
+      params: { id: mockUserProfile.id, tab: 'following' },
+    });
+  });
+
+  it('never shows a false zero while the counters are not known', async () => {
+    mockApi('never');
+
+    await renderProfile();
+
+    await screen.findByText('Àlex García');
+    expect(screen.queryByText(/seguidor/)).not.toBeOnTheScreen();
+    expect(screen.queryByText(/seguit/)).not.toBeOnTheScreen();
+    expect(screen.queryByRole('link', { name: /seguid/ })).not.toBeOnTheScreen();
+  });
+
+  it('keeps showing the rest of the profile when the counters fail', async () => {
+    jest.spyOn(globalThis, 'fetch').mockImplementation(async (input) => {
+      const { pathname } = new URL((input as Request).url);
+      return pathname === '/api/users/me'
+        ? jsonResponse(mockUserProfile)
+        : problemResponse(404, 'USER_NOT_FOUND');
+    });
+
+    await renderProfile();
+
+    expect(await screen.findByText('Àlex García')).toBeOnTheScreen();
+    await waitFor(() => expect(screen.queryByText(/seguidor/)).not.toBeOnTheScreen());
+    expect(screen.queryByText('0 seguidors')).not.toBeOnTheScreen();
+  });
+
+  it('TG-863: the two links are in the identity card, between the name and the email', async () => {
+    queryClient.setQueryData(followKeys.counts(mockUserProfile.id), COUNTS);
+    mockApi('never');
+
+    await renderProfile();
+    await screen.findByRole('link', { name: /7 seguidors/ });
+
+    const card = screen
+      .getAllByTestId('glass-panel')
+      .find((panel) => within(panel).queryByRole('header', { name: 'Àlex García' }))!;
+    expect(within(card).getByRole('link', { name: /7 seguidors/ })).toBeOnTheScreen();
+    expect(within(card).getByRole('link', { name: /4 seguits/ })).toBeOnTheScreen();
+
+    const drawn = JSON.stringify(screen.toJSON());
+    expect(drawn.indexOf('Àlex García')).toBeLessThan(drawn.indexOf('7 seguidors'));
+    expect(drawn.indexOf('4 seguits')).toBeLessThan(drawn.indexOf('alex@example.com'));
+  });
+
+  it('speaks Spanish and English', async () => {
+    queryClient.setQueryData(followKeys.counts(mockUserProfile.id), COUNTS);
+    mockApi('never');
+    await i18n.changeLanguage('es');
+    const view = await renderProfile();
+    expect(await screen.findByRole('link', { name: /7 seguidores/ })).toBeOnTheScreen();
+    expect(screen.getByRole('link', { name: /4 seguidos/ })).toBeOnTheScreen();
+    view.unmount();
+
+    await i18n.changeLanguage('en');
+    await renderProfile();
+    expect(await screen.findByRole('link', { name: /7 followers/ })).toBeOnTheScreen();
+    expect(screen.getByRole('link', { name: /4 following/ })).toBeOnTheScreen();
+  });
+
+  afterAll(() => i18n.changeLanguage('ca'));
 });

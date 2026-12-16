@@ -137,7 +137,7 @@ def test_tg65_dm_send_ack_and_private_delivery_to_both_participants(
 
         assert ack["type"] == "dm.send"
         assert ack["id"] == "m1"
-        assert set(ack["payload"]) == {"id", "sent_at"}
+        assert set(ack["payload"]) == {"id", "sent_at", "moderation_status"}
         for socket in (recipient, other_sender):
             frame = receive_json(socket)
             assert frame["type"] == "dm.message"
@@ -321,3 +321,27 @@ def test_tg65_dm_send_to_a_blocked_conversation_is_user_blocked(
         assert error["payload"]["code"] == "USER_BLOCKED"
         assert_alive(sender)
         assert_alive(recipient)  # nothing was delivered
+
+
+# --- TG-81 (#712): the moderation status in the ack and in the delivery ----------
+
+
+def test_tg81_ws_the_dm_ack_is_pending_and_the_delivered_frame_is_approved(
+    dm_env: Harness,
+) -> None:
+    for user in ("sender", "recipient"):
+        dm_env.login(user)
+    conversation_id = open_conversation(dm_env, "sender", "recipient")
+    with ExitStack() as stack:
+        sender = dm_env.connect("sender", stack)
+        recipient = dm_env.connect("recipient", stack)
+
+        ack = send_dm(sender, conversation_id, "estat", "m1")
+        assert ack["type"] == "dm.send"
+        assert ack["payload"]["moderation_status"] == "pending"
+
+        # the outbox delivers it once the worker of the lifespan approves it
+        frame = receive_json(recipient)
+        assert frame["type"] == "dm.message"
+        assert frame["payload"]["id"] == ack["payload"]["id"]
+        assert frame["payload"]["moderation_status"] == "approved"

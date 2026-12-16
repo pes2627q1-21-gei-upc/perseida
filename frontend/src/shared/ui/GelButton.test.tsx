@@ -1,4 +1,6 @@
 import { fireEvent, render, screen } from '@testing-library/react-native';
+import { type ComponentRef, createRef } from 'react';
+import { type Pressable, StyleSheet } from 'react-native';
 
 import { GelButton } from './GelButton';
 
@@ -53,5 +55,33 @@ describe('GelButton', () => {
     );
 
     expect(screen.getByTestId('test-icon')).toBeOnTheScreen();
+  });
+
+  it('can say more than its visible label to screen readers (TG-62)', async () => {
+    await render(
+      <GelButton label="Segueix" accessibilityLabel="Segueix Marta Vidal" onPress={jest.fn()} />,
+    );
+
+    const button = screen.getByRole('button', { name: 'Segueix Marta Vidal' });
+    expect(button.props.accessibilityState).toEqual({ busy: false, disabled: false });
+    expect(screen.getByText('Segueix')).toBeOnTheScreen();
+  });
+
+  it('hands its Pressable to buttonRef, so the caller can give it the focus (TG-62)', async () => {
+    const ref = createRef<ComponentRef<typeof Pressable>>();
+    await render(<GelButton label="Segueix" onPress={jest.fn()} buttonRef={ref} />);
+
+    expect(ref.current).not.toBeNull();
+  });
+});
+
+// Regression (TG-968): a label that wraps stuck to the left of its button.
+describe('GelButton: wrapped label (TG-968)', () => {
+  it('centres its label', async () => {
+    await render(<GelButton label="Continua amb Google" onPress={jest.fn()} />);
+
+    expect(StyleSheet.flatten(screen.getByText('Continua amb Google').props.style).textAlign).toBe(
+      'center',
+    );
   });
 });

@@ -2,8 +2,8 @@
 titol: "GitFlow i política de pull requests"
 tipus: convencio
 estat: vigent
-data: "2026-11-22"
-us: ["TG-85", "TG-33", "TG-353", "TG-652", "TG-64", "TG-469"]
+data: "2026-11-30"
+us: ["TG-85", "TG-33", "TG-353", "TG-652", "TG-64", "TG-469", "TG-73"]
 font: "memòria §2.2; TG-652 (CI cancel·lada per temps a TG-646); PR apilades amb gh stack: convenció aprovada per Oriol Orbea (22/11/2026, TG-64/TG-469, vegeu la guia pr-apilades-amb-gh-stack)"
 etiquetes: [convencio, git, gitflow, pull-requests]
 ---
@@ -29,6 +29,10 @@ Els noms usen el prefix seguit d'un nom breu i descriptiu. Els missatges de comm
 ## Ordre dels commits (TDD)
 
 Com que el projecte fa TDD estricte ([[0028-tdd-estricte-i-politica-de-testing-avancada]]), dins de cada `feature/*` el commit `test:` (el test en vermell) va **abans** del `feat:`/`fix:` que el fa passar, i el `refactor:` després. Format suggerit: `TG-NN tipus(àmbit): resum`. Cap script de CI no ho verifica: és regla d'equip, documentada a skills, subagents i plantilla de PR, i el revisor la comprova a l'historial de la PR. Amb squash, l'historial de commits de la branca es conserva a la PR, no a `develop`.
+
+## Salts de línia i soroll de diff
+
+Els fitxers del repositori són LF. Algunes eines d'edició (sobretot a Windows) poden convertir-los a CRLF i fer que un fitxer surti modificat sencer. Abans de cada commit, mira `git diff --stat` (un fitxer amb tantes línies tocades com té delata el problema) i executa `git diff --check`. Origen: [[2026-11-30-tg-73-crlf-a-quinze-fitxers]].
 
 ## Pull requests i revisions
 

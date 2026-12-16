@@ -15,7 +15,9 @@ from app.domain.shared.location import Location
 
 
 def test_tg70_c1_a_new_zone_has_a_uuid7_a_name_and_a_location() -> None:
-    zone = ObservationZone.create(name="Montsec", latitude=42.0517, longitude=0.7296)
+    zone = ObservationZone.create(
+        name="Montsec", latitude=42.0517, longitude=0.7296, bortle_class=3
+    )
 
     assert zone.id.version == 7
     assert zone.name == "Montsec"
@@ -23,8 +25,8 @@ def test_tg70_c1_a_new_zone_has_a_uuid7_a_name_and_a_location() -> None:
 
 
 def test_tg70_c1_each_new_zone_gets_its_own_id() -> None:
-    first = ObservationZone.create(name="A", latitude=0, longitude=0)
-    second = ObservationZone.create(name="A", latitude=0, longitude=0)
+    first = ObservationZone.create(name="A", latitude=0, longitude=0, bortle_class=3)
+    second = ObservationZone.create(name="A", latitude=0, longitude=0, bortle_class=3)
 
     assert first.id != second.id
 
@@ -34,7 +36,9 @@ def test_tg70_c1_each_new_zone_gets_its_own_id() -> None:
 def test_tg70_c4_the_edges_of_the_ranges_are_valid(
     latitude: float, longitude: float
 ) -> None:
-    zone = ObservationZone.create(name="Edge", latitude=latitude, longitude=longitude)
+    zone = ObservationZone.create(
+        name="Edge", latitude=latitude, longitude=longitude, bortle_class=3
+    )
     near = ZoneProximity.create(latitude=latitude, longitude=longitude, radius_km=1)
 
     assert zone.location == Location(latitude=latitude, longitude=longitude)
@@ -44,7 +48,9 @@ def test_tg70_c4_the_edges_of_the_ranges_are_valid(
 @pytest.mark.parametrize("latitude", [-90.0001, 90.0001, math.nan])
 def test_tg70_c4_a_latitude_out_of_range_is_rejected(latitude: float) -> None:
     with pytest.raises(ValidationError) as zone_error:
-        ObservationZone.create(name="Out", latitude=latitude, longitude=0)
+        ObservationZone.create(
+            name="Out", latitude=latitude, longitude=0, bortle_class=3
+        )
     with pytest.raises(ValidationError) as query_error:
         ZoneProximity.create(latitude=latitude, longitude=0, radius_km=10)
 
@@ -55,7 +61,9 @@ def test_tg70_c4_a_latitude_out_of_range_is_rejected(latitude: float) -> None:
 @pytest.mark.parametrize("longitude", [-180.0001, 180.0001, math.nan])
 def test_tg70_c4_a_longitude_out_of_range_is_rejected(longitude: float) -> None:
     with pytest.raises(ValidationError) as zone_error:
-        ObservationZone.create(name="Out", latitude=0, longitude=longitude)
+        ObservationZone.create(
+            name="Out", latitude=0, longitude=longitude, bortle_class=3
+        )
     with pytest.raises(ValidationError) as query_error:
         ZoneProximity.create(latitude=0, longitude=longitude, radius_km=10)
 
@@ -84,4 +92,4 @@ def test_tg70_c4_any_positive_radius_is_valid() -> None:
 def test_tg70_c1_a_zone_name_cannot_be_blank_nor_have_nul(name: str) -> None:
     # PostgreSQL rejects NUL in TEXT: it would fail ``save`` with a driver error.
     with pytest.raises(ValueError):
-        ObservationZone.create(name=name, latitude=0, longitude=0)
+        ObservationZone.create(name=name, latitude=0, longitude=0, bortle_class=3)

@@ -102,14 +102,20 @@ function announceSpy() {
   return announce;
 }
 
-async function renderScreen(eventId = launchEvent.id) {
-  return render(
+async function renderScreen(eventId = launchEvent.id, useLocation = true) {
+  const view = await render(
     <SafeAreaProvider initialMetrics={SAFE_AREA}>
       <QueryClientProvider client={client}>
         <MeetingPointsScreen eventId={eventId} />
       </QueryClientProvider>
     </SafeAreaProvider>,
   );
+  if (useLocation) {
+    await fireEvent.press(
+      await screen.findByRole('button', { name: t('meetingPoints.location.useLocation') }),
+    );
+  }
+  return view;
 }
 
 beforeEach(async () => {
@@ -146,8 +152,14 @@ describe('MeetingPointsScreen (TG-352)', () => {
     expect(await screen.findByText(launchEvent.title)).toBeTruthy();
   });
 
-  it('asks for the location of the person once, when it opens (criterion 1)', async () => {
-    await renderScreen();
+  it('waits for the person to ask before requesting location (criterion 1)', async () => {
+    await renderScreen(launchEvent.id, false);
+
+    expect(permission).not.toHaveBeenCalled();
+    expect(position).not.toHaveBeenCalled();
+    await fireEvent.press(
+      screen.getByRole('button', { name: t('meetingPoints.location.useLocation') }),
+    );
 
     await screen.findByText(spotwiseLibrary.name);
     expect(permission).toHaveBeenCalledTimes(1);
@@ -327,7 +339,7 @@ describe('MeetingPointsScreen (TG-352)', () => {
       });
     });
 
-    it('asks for the position again by itself and shows the places', async () => {
+    it('waits for an explicit location action after permission changes in settings', async () => {
       permission.mockResolvedValueOnce({
         status: 'denied',
       } as Location.LocationPermissionResponse);
@@ -344,6 +356,10 @@ describe('MeetingPointsScreen (TG-352)', () => {
         for (const listener of appStateListeners) listener('active');
       });
 
+      expect(position).not.toHaveBeenCalled();
+      await fireEvent.press(
+        await screen.findByRole('button', { name: t('meetingPoints.location.useLocation') }),
+      );
       expect(await screen.findByText(spotwiseLibrary.name)).toBeTruthy();
       expect(permission).toHaveBeenCalledTimes(2);
       expect(position).toHaveBeenCalledTimes(1);

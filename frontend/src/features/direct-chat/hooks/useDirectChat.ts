@@ -1,11 +1,17 @@
 import { useInfiniteQuery, useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { useCallback, useEffect, useRef } from 'react';
+import { useCallback } from 'react';
 
+import { offlineAware } from '../../../shared/api/offlineAware';
 import type { AppError } from '../../../shared/errors';
-import { useSocket } from '../../../shared/realtime';
-import { socketAuth } from '../../auth/socketAuth';
+import { discard, listByResource } from '../../../shared/offline/outbox';
+import type { CurrentUser } from '../../auth/api/getCurrentUser';
+import { currentUserKeys } from '../../auth/currentUserKeys';
 import type { ChatHistory } from '../../chat/api/chat';
 import type { ChatHistoryData } from '../../chat/chatCache';
+import { useLiveInvalidation } from '../../chat/hooks/useLiveInvalidation';
+import { followKeys } from '../../follows/hooks/followKeys';
+import { FOLLOW_KIND } from '../../follows/hooks/followOverlay';
+import { publicUserKeys } from '../../profile/hooks/usePublicUser';
 import {
   blockUser,
   type ConversationOverview,
@@ -16,41 +22,23 @@ import {
   unblockUser,
 } from '../api/directChat';
 import { asChatHistory } from '../directMessages';
+import { directChatKeys } from '../keys';
 
-export const directChatKeys = {
-  all: ['direct-chat'] as const,
-  conversations: ['direct-chat', 'conversations'] as const,
-  messages: (id: string) => ['direct-chat', 'messages', id] as const,
-};
+export { directChatKeys };
 
 function retryOnceIfTransient(failureCount: number, error: AppError): boolean {
   return failureCount < 1 && error.retryable;
 }
 
 export function useConversations() {
-  const client = useQueryClient();
-  const { status, subscribePrivate } = useSocket(socketAuth);
-  const previousStatus = useRef(status);
-  useEffect(
-    () =>
-      subscribePrivate((frame) => {
-        if (frame.type === 'dm.message') {
-          void client.invalidateQueries({ queryKey: directChatKeys.conversations });
-        }
-      }),
-    [client, subscribePrivate],
+  useLiveInvalidation('dm.message', directChatKeys.conversations);
+  return offlineAware(
+    useQuery<ConversationOverview[], AppError>({
+      queryKey: directChatKeys.conversations,
+      queryFn: listConversations,
+      retry: retryOnceIfTransient,
+    }),
   );
-  useEffect(() => {
-    if (status === 'open' && previousStatus.current !== 'open') {
-      void client.invalidateQueries({ queryKey: directChatKeys.conversations });
-    }
-    previousStatus.current = status;
-  }, [client, status]);
-  return useQuery<ConversationOverview[], AppError>({
-    queryKey: directChatKeys.conversations,
-    queryFn: listConversations,
-    retry: retryOnceIfTransient,
-  });
 }
 
 /** Who is who in a conversation, so that the history can name the other participant. */
@@ -85,21 +73,24 @@ export function useDirectMessages(conversationId: string, participants?: DirectP
           },
     [meId, otherName],
   );
-  return useInfiniteQuery<
-    ChatHistory,
-    AppError,
-    ChatHistoryData,
-    ReturnType<typeof directChatKeys.messages>,
-    string | undefined
-  >({
-    queryKey: directChatKeys.messages(conversationId),
-    queryFn: async ({ pageParam }) => asChatHistory(await fetchMessages(conversationId, pageParam)),
-    initialPageParam: undefined,
-    getNextPageParam: (last) => last.next_cursor ?? undefined,
-    select,
-    enabled: !!conversationId,
-    retry: retryOnceIfTransient,
-  });
+  return offlineAware(
+    useInfiniteQuery<
+      ChatHistory,
+      AppError,
+      ChatHistoryData,
+      ReturnType<typeof directChatKeys.messages>,
+      string | undefined
+    >({
+      queryKey: directChatKeys.messages(conversationId),
+      queryFn: async ({ pageParam }) =>
+        asChatHistory(await fetchMessages(conversationId, pageParam)),
+      initialPageParam: undefined,
+      getNextPageParam: (last) => last.next_cursor ?? undefined,
+      select,
+      enabled: !!conversationId,
+      retry: retryOnceIfTransient,
+    }),
+  );
 }
 
 export function useOpenConversation() {
@@ -122,7 +113,25 @@ export function useBlockUser() {
   const client = useQueryClient();
   return useMutation({
     mutationFn: blockUser,
-    onSuccess: () => client.invalidateQueries({ queryKey: directChatKeys.conversations }),
+    // Blocking also deletes the follows between the two (TG-62): the server changed them, and what
+    // still waited in the outbox over the blocked user would be refused, so it is dropped. The
+    // number of followed ones of the own profile changes too.
+    onSuccess: async (_result, userId) => {
+      const meId = client.getQueryData<CurrentUser>(currentUserKeys.me())?.id;
+      if (meId !== undefined) {
+        const rows = await listByResource(meId, `user:${userId}`, FOLLOW_KIND);
+        await Promise.all(rows.map((row) => discard(meId, row.id)));
+      }
+      await Promise.all([
+        client.invalidateQueries({ queryKey: directChatKeys.conversations }),
+        client.invalidateQueries({ queryKey: followKeys.mine() }),
+        client.invalidateQueries({ queryKey: followKeys.lists() }),
+        client.invalidateQueries({ queryKey: publicUserKeys.one(userId) }),
+        ...(meId === undefined
+          ? []
+          : [client.invalidateQueries({ queryKey: publicUserKeys.one(meId) })]),
+      ]);
+    },
   });
 }
 

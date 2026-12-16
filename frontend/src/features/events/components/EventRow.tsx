@@ -1,12 +1,12 @@
-import { Star } from 'phosphor-react-native';
-import { useEffect } from 'react';
+import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { AccessibilityInfo, Platform, Pressable, StyleSheet, Text, View } from 'react-native';
+import { Pressable, StyleSheet, Text, View } from 'react-native';
 
-import { useTheme } from '../../../shared/theme';
-import type { ClassifiedEvent } from '../classifyEvents';
+import { focusRingShadow, useTheme } from '../../../shared/theme';
+import { type ClassifiedEvent, hasEnded } from '../classifyEvents';
 import { describeEvent, formatEventWhen, formatEventWhere } from '../formatEvent';
 import { EventOrb } from './EventOrb';
+import { SubscriptionError, SubscriptionStar } from './SubscriptionStar';
 
 interface Props {
   event: ClassifiedEvent;
@@ -38,17 +38,12 @@ export function EventRow({
   subscriptionDisabled = false,
 }: Props) {
   const { t, i18n } = useTranslation();
-  const { colors, iconSizes, radii, spacing, touch, typography } = useTheme();
+  const { colors, radii, spacing, touch, typography } = useTheme();
   const when = formatEventWhen(event, i18n.language);
   const where = formatEventWhere(event.location, t, i18n.language);
-  const active = event.status === 'active';
-
-  useEffect(() => {
-    // Android and the web read the polite live region by themselves; iOS needs an announcement.
-    if (subscriptionError && Platform.OS === 'ios') {
-      AccessibilityInfo.announceForAccessibility(subscriptionError);
-    }
-  }, [subscriptionError]);
+  const ended = hasEnded(event);
+  const active = !ended && event.status === 'active';
+  const [focused, setFocused] = useState(false);
   const distance =
     distanceKm === undefined
       ? undefined
@@ -69,81 +64,67 @@ export function EventRow({
         {distance && (
           <Text style={[typography.caption, { color: colors.text.secondary }]}>{distance}</Text>
         )}
-        {active && (
+        {(active || ended) && (
           <Text style={[typography.caption, { color: colors.text.primary }]}>
-            {t('events.status.active')}
+            {t(ended ? 'events.status.ended' : 'events.status.active')}
           </Text>
         )}
       </View>
     </>
   );
 
-  if (onToggleSubscription) {
-    // Only the star is a button: the details stay one item for screen readers, beside it.
-    return (
-      <View style={{ gap: spacing.xs }}>
-        <View style={[styles.row, { gap: spacing.sm }]}>
-          <View
-            accessible
-            accessibilityLabel={label}
-            style={[styles.row, styles.text, { gap: spacing.md }]}
-          >
-            {content}
-          </View>
-          <Pressable
-            accessibilityRole="button"
-            accessibilityLabel={t('events.subscription.follow', { title: event.title })}
-            accessibilityState={{ selected: subscribed, disabled: subscriptionDisabled }}
-            disabled={subscriptionDisabled}
-            onPress={onToggleSubscription}
-            style={({ pressed }) => ({
-              minWidth: touch.min,
-              minHeight: touch.min,
-              borderRadius: radii.pill,
-              alignItems: 'center',
-              justifyContent: 'center',
-              backgroundColor: pressed ? colors.surface.onGlass : 'transparent',
-              opacity: subscriptionDisabled ? 0.5 : 1,
-            })}
-          >
-            {/* Outlined or filled: the shape tells the state, not only the colour. */}
-            <Star
-              size={iconSizes.md}
-              color={colors.brand}
-              weight={subscribed ? 'fill' : 'regular'}
-            />
-          </Pressable>
-        </View>
-        {subscriptionError ? (
-          <Text
-            accessibilityRole="alert"
-            accessibilityLiveRegion="polite"
-            aria-live="polite"
-            style={[typography.caption, { color: colors.state.danger }]}
-          >
-            {subscriptionError}
-          </Text>
-        ) : null}
-      </View>
-    );
-  }
-  if (!onPress) {
-    return (
-      <View accessible accessibilityLabel={label} style={[styles.row, { gap: spacing.md }]}>
-        {content}
-      </View>
-    );
-  }
-  return (
+  // With `onPress`, the details are the button that opens the summary; otherwise one item for
+  // screen readers. The star is a sibling, never inside it: pressing it opens nothing (TG-671).
+  const besideStar = onToggleSubscription !== undefined;
+  const details = onPress ? (
     <Pressable
+      testID={`event-row-${event.id}`}
       accessibilityRole="button"
       accessibilityLabel={label}
       accessibilityHint={t('events.sheet.openHint')}
       onPress={onPress}
-      style={({ pressed }) => [styles.row, { gap: spacing.md, opacity: pressed ? 0.7 : 1 }]}
+      onFocus={() => setFocused(true)}
+      onBlur={() => setFocused(false)}
+      style={({ pressed }) => [
+        styles.row,
+        besideStar && styles.text,
+        {
+          gap: spacing.md,
+          minHeight: touch.min,
+          borderRadius: radii.md,
+          opacity: pressed ? 0.7 : 1,
+          // Keyboard focus (WCAG 2.4.7).
+          boxShadow: focused ? focusRingShadow(colors.focusRing) : undefined,
+        },
+      ]}
     >
       {content}
     </Pressable>
+  ) : (
+    <View
+      accessible
+      accessibilityLabel={label}
+      style={[styles.row, besideStar && styles.text, { gap: spacing.md }]}
+    >
+      {content}
+    </View>
+  );
+
+  if (!onToggleSubscription) return details;
+  return (
+    <View style={{ gap: spacing.xs }}>
+      <View style={[styles.row, { gap: spacing.sm }]}>
+        {details}
+        <SubscriptionStar
+          title={event.title}
+          subscribed={subscribed}
+          // An ended event cannot be followed, only unfollowed.
+          disabled={subscriptionDisabled || (ended && !subscribed)}
+          onPress={onToggleSubscription}
+        />
+      </View>
+      <SubscriptionError message={subscriptionError} />
+    </View>
   );
 }
 

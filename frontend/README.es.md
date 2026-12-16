@@ -2,6 +2,8 @@
 
 [English](README.md) | [Català](README.ca.md) | **Español**
 
+Pruebas end-to-end (TG-361): Playwright para el panel de administración en cada PR (job `e2e-admin`, `pnpm e2e:admin`) y flujos Maestro para Android en el workflow `e2e-mobile`. La [guía local E2E](../obsidian_vault/guies/proves-e2e.md) recoge los comandos.
+
 > 🚧 **En construcción.** El proyecto está en fase de inception/primer sprint. La estructura y los comandos siguientes describen el estado **previsto** según la documentación del proyecto y pueden cambiar.
 
 App móvil y panel de administración de **Perseida**, una aplicación multiplataforma de divulgación, exploración y seguimiento de fenómenos astronómicos, desarrollada como proyecto de PES (UPC-FIB). Construida con **React Native + Expo** y TypeScript. Pensada para Android e iOS; de momento solo se despliega la versión **Android** (APK).
@@ -80,7 +82,7 @@ frontend/
 Ruta `/(app)/quiz` (de momento, acceso desde el inicio temporal). Código en `src/features/quiz/`; contrato de la API en `obsidian_vault/arquitectura/contracte-quiz.md`.
 
 - **Datos:** `useQuizToday(lang)` pide `GET /api/quiz/today?lang=<idioma de la app>`; `useAnswerQuiz(lang)` envía `POST /api/quiz/today/answer` y guarda el resultado en la pregunta en caché. Una entrada de caché por idioma. Con la pantalla abierta, la pregunta se vuelve a pedir justo después de medianoche UTC, y al volver la app al primer plano otro día.
-- **Pantalla:** la pregunta con sus 4 opciones (botones de radio) y un botón de enviar desactivado hasta que se elige una opción y ocupado mientras se envía. Una vez respondida (o si ya lo estaba), el resultado: si se ha acertado, la opción correcta y la elegida con palabras e iconos, la explicación y un enlace a la fuente. Las dos vistas tienen un botón «Volver al inicio», así no hace falta el botón atrás del sistema.
+- **Pantalla:** la pregunta con sus 4 opciones (botones de radio) y un botón de enviar desactivado hasta que se elige una opción y ocupado mientras se envía. Una vez respondida (o si ya lo estaba), el resultado: si se ha acertado, la opción correcta y la elegida con palabras e iconos, la explicación y un enlace a la fuente. Arriba, en todos los estados (pregunta, resultado, carga y error), la `TopBar` con el título y un botón «Volver», como en el mapa y el APOD; vuelve atrás, o al inicio si no hay adónde volver.
 - **Errores:** los de carga muestran un mensaje traducido con reintento si son transitorios. Si falla el envío, la opción elegida se conserva. Tras `QUIZ_EXPIRED` o `QUIZ_QUESTION_MISMATCH` se carga la pregunta nueva con un aviso; tras `QUIZ_ALREADY_ANSWERED`, el resultado. Si esa recarga falla, se muestra el error con reintento aunque haya una pregunta anterior en caché.
 
 ## Chat de evento (TG-64)
@@ -162,6 +164,13 @@ npx eas-cli@latest build -p android --profile preview
 | La app dice que el login con Google no funciona en Expo Go | La abriste en Expo Go; instala el APK. |
 | El login llega al backend pero falla allí | El client id aún no está en el `GOOGLE_CLIENT_IDS` de producción. |
 
+## Notificaciones push (TG-73)
+
+Solo Android. Tras iniciar sesión, la app pide el permiso de notificaciones, obtiene el token FCM del dispositivo (`expo-notifications`) y lo registra en `POST /api/devices`; al cerrar sesión envía el token a `POST /api/auth/logout` para que el servidor deje de notificar ese dispositivo. Si el permiso se deniega o el dispositivo no tiene Google Play Services, una franja descartable explica el motivo y no se llama al backend. Si la persona activa el permiso en los ajustes del sistema y vuelve a la app, se lee de nuevo y el dispositivo se registra al instante; sin FCM solo se reintenta en el siguiente arranque. Cerrar la franja es una decisión de la persona: al cerrar sesión se olvida. Detalle: `obsidian_vault/arquitectura/frontend.md`.
+
+- **No funciona en Expo Go**: hace falta una *build* de desarrollo o el APK.
+- La *build* necesita el `google-services.json` de Firebase en `frontend/google-services.json` (`app.json` apunta a él; Git lo ignora, nunca hagas commit de él). El workflow del APK de release lo escribe desde el secret `GOOGLE_SERVICES_JSON_BASE64` (ver `infra/README.md`).
+
 ## Compilar el APK de release en local
 
 Se necesita JDK 17 y el Android SDK. `android/` no se versiona: se regenera cada vez.
@@ -194,6 +203,11 @@ La app habla catalán (`ca`), castellano (`es`) e inglés (`en`). Arranca en el 
 2. Añádelo a `SUPPORTED_LANGUAGES` (`src/shared/i18n/detectLanguage.ts`) y a `resources` (`src/shared/i18n/index.ts`).
 3. Añádelo a `locales` en `src/shared/i18n/locales.test.ts`.
 
+**Panel de administración** (TG-95): el desplegable de idioma está en la barra superior y funciona como el del perfil; el `lang` de la página web sigue el idioma activo.
+
+- *Añadir un texto:* una clave `admin.<sección>.*` en los tres ficheros y `t()`. `src/features/admin/adminTexts.test.ts` falla si un fichero del panel (`src/app/(admin)`, `src/features/admin`, `src/features/reports`) escribe directamente un texto visible como texto JSX o prop de texto (los literales dentro de expresiones quedan para la review), o si una clave `admin.*` ya no se usa.
+- *Añadir una sección:* su entrada en `PANEL_SECTIONS` (`src/features/admin/panelSections.ts`), sus textos `admin.<sección>.*` y un caso en `src/features/admin/adminLanguage.test.tsx` que cambie el idioma con la pantalla abierta. Si añade endpoints en `/api/admin`, regenera `openapi/openapi.json`: `src/shared/i18n/adminErrors.test.ts` falla si alguno de sus códigos de error no tiene el texto `errors.<CODE>`.
+
 ## Integración continua
 
 El workflow [`.github/workflows/ci.yml`](../.github/workflows/ci.yml) ejecuta el job `frontend` en cada pull request hacia `develop` o `main` y en cada push a `develop` o `main`. En una PR solo se ejecuta si han cambiado `frontend/**` o el propio workflow; si no, el job queda como omitido (*skipped*) y no bloquea la PR. Un push nuevo a la misma PR cancela la ejecución anterior.
@@ -220,7 +234,7 @@ pnpm test --coverage --ci         # Jest + informe de cobertura
 - Prioridad para los custom hooks y la lógica de presentación (estados de carga / error / lista vacía, validación de formularios), componentes principales (tarjetas de evento, pantalla APOD, racha, formulario de denuncia, pantallas de admin) y la comprobación de que todos los textos de la UI tienen traducción en ca/es/en. El cliente de la API se simula.
 - El feedback de validación de los formularios debe aparecer en < 100 ms sin llamada a red.
 - Código nuevo de cada PR: cobertura ≥ 90 % y Quality Gate de SonarQube Cloud. Los componentes puramente visuales quedan excluidos de la cobertura.
-- Los criterios de aceptación dependientes de la UI se verifican manualmente en la rama release antes de cada sprint review. No hay pruebas end-to-end automatizadas.
+- Los flujos críticos tienen pruebas end-to-end automatizadas (TG-361): Playwright para el panel de administración en cada PR (`pnpm e2e:admin`) y Maestro para Android en el workflow `e2e-mobile`. El resto de criterios de aceptación dependientes de la UI se verifican manualmente en la rama release antes de cada sprint review.
 
 ## Convenciones
 

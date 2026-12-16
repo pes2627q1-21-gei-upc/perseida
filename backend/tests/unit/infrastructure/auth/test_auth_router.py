@@ -1,6 +1,7 @@
 """POST /api/auth/google, POST /api/auth/refresh and CurrentSessionDep. TG-44."""
 
 from collections.abc import AsyncIterator
+from unittest.mock import AsyncMock
 
 import pytest
 from fastapi import FastAPI
@@ -12,6 +13,7 @@ from app.application.auth.errors import (
     INVALID_GOOGLE_TOKEN,
     INVALID_SESSION,
 )
+from app.application.devices.device_service import DeviceService
 from app.application.shared.errors import ExternalServiceError, UnauthorizedError
 from app.domain.auth.models import AccountStatus, GoogleIdentity, TokenType
 from app.infrastructure.api.error_handlers import register_error_handlers
@@ -20,6 +22,7 @@ from app.infrastructure.auth.dependencies import (
     get_auth_service,
 )
 from app.infrastructure.auth.router import router
+from app.infrastructure.devices.dependencies import get_device_service
 from app.main import create_app
 from tests.fakes.auth import (
     FakeAccountGateway,
@@ -49,7 +52,10 @@ def make_service(
     return service, codec, store
 
 
-def build_app(service: AuthService) -> FastAPI:
+def build_app(
+    service: AuthService,
+    devices: DeviceService | None = None,
+) -> FastAPI:
     # Router and handlers only, not create_app(): the real wiring needs Redis.
     app = FastAPI()
     app.include_router(router, prefix="/api")
@@ -60,6 +66,8 @@ def build_app(service: AuthService) -> FastAPI:
         return {"sub": session.sub}
 
     app.dependency_overrides[get_auth_service] = lambda: service
+    # The logout may unregister a push device (TG-73): doubles unless a test passes.
+    app.dependency_overrides[get_device_service] = lambda: devices or AsyncMock()
     return app
 
 
@@ -287,3 +295,70 @@ async def test_logout_twice_is_still_204() -> None:
         second = await client.post("/api/auth/logout", headers=headers)
 
     assert (first.status_code, second.status_code) == (204, 204)
+
+
+async def test_logout_unregisters_the_device_by_the_google_sub_of_the_session() -> None:
+    # TG-73 criteri 5: the account is never read (auth does not depend on users)
+    service, _, _ = make_service()
+    devices = AsyncMock(spec=DeviceService)
+    async with AsyncClient(
+        transport=ASGITransport(app=build_app(service, devices)),
+        base_url="http://test",
+    ) as client:
+        tokens = await login(client)
+        response = await client.post(
+            "/api/auth/logout",
+            json={"device_token": "tok"},
+            headers={"Authorization": f"Bearer {tokens['access_token']}"},
+        )
+
+    assert response.status_code == 204
+    devices.unregister_quietly_by_google_sub.assert_awaited_once_with(
+        IDENTITY.google_sub, "tok"
+    )
+
+
+async def test_logout_of_a_suspended_account_still_unregisters_the_device() -> None:
+    # TG-73 criteri 5: the removal does not look at the status of the account
+    gateway = FakeAccountGateway()
+    service = AuthService(
+        FakeGoogleTokenVerifier(IDENTITY),
+        FakeTokenCodec(),
+        InMemorySessionStore(),
+        gateway,
+        DURATIONS,
+    )
+    devices = AsyncMock(spec=DeviceService)
+    async with AsyncClient(
+        transport=ASGITransport(app=build_app(service, devices)),
+        base_url="http://test",
+    ) as client:
+        tokens = await login(client)
+        gateway.status = AccountStatus.SUSPENDED  # suspended after the login
+        response = await client.post(
+            "/api/auth/logout",
+            json={"device_token": "tok"},
+            headers={"Authorization": f"Bearer {tokens['access_token']}"},
+        )
+
+    assert response.status_code == 204
+    devices.unregister_quietly_by_google_sub.assert_awaited_once_with(
+        IDENTITY.google_sub, "tok"
+    )
+
+
+async def test_logout_without_a_device_token_does_not_unregister() -> None:
+    service, _, _ = make_service()
+    devices = AsyncMock(spec=DeviceService)
+    async with AsyncClient(
+        transport=ASGITransport(app=build_app(service, devices)),
+        base_url="http://test",
+    ) as client:
+        tokens = await login(client)
+        response = await client.post(
+            "/api/auth/logout",
+            headers={"Authorization": f"Bearer {tokens['access_token']}"},
+        )
+
+    assert response.status_code == 204
+    devices.unregister_quietly_by_google_sub.assert_not_awaited()

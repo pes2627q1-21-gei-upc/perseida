@@ -45,7 +45,7 @@ function startOf(value: OutingLocation | null): MapCamera {
  */
 export function LocationField({ value, onChange, onPlaceChange, error }: Props) {
   const { t, i18n } = useTranslation();
-  const { colors, radii, spacing, typography } = useTheme();
+  const { colors, iconSizes, radii, spacing, typography } = useTheme();
   const [start, setStart] = useState(() => startOf(value));
   const [center, setCenter] = useState(start);
   const [locating, setLocating] = useState(false);
@@ -124,21 +124,28 @@ export function LocationField({ value, onChange, onPlaceChange, error }: Props) 
         {t('outings.picker.hint')}
       </Text>
       <View style={[styles.map, { height: MAP_HEIGHT, borderRadius: radii.md }]}>
-        <LocationMap start={start} label={t('outings.picker.label')} onCameraChange={setCenter} />
+        <LocationMap
+          start={start}
+          label={t('outings.picker.label')}
+          onCameraChange={setCenter}
+          selectedLocation={value}
+        />
         <View
           pointerEvents="none"
           accessibilityElementsHidden
           importantForAccessibility="no-hide-descendants"
           style={[StyleSheet.absoluteFill, styles.reticle]}
         >
-          <Crosshair size={32} color={colors.accentGlow} />
+          <Crosshair size={iconSizes.lg} color={colors.accentGlow} />
         </View>
       </View>
       <View style={[styles.buttons, { gap: spacing.sm }]}>
         <QuietButton
           label={t('outings.picker.choose')}
           onPress={() => {
-            onChange({ latitude: center.latitude, longitude: center.longitude });
+            const place = { latitude: center.latitude, longitude: center.longitude };
+            setStart(center);
+            onChange(place);
             onPlaceChange?.(null);
           }}
         />

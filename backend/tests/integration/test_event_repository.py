@@ -167,6 +167,75 @@ async def test_tg50_c4_upsert_with_nothing_does_nothing(
     assert await repository.list_between(DAY, NEXT_DAY) == []
 
 
+async def test_tg55_c2_technical_data_is_stored_and_read_back_as_jsonb(
+    session_factory: async_sessionmaker[AsyncSession],
+) -> None:
+    repository = SqlEventRepository(session_factory)
+    data = {"rocket_name": "Falcon 9", "orbit": None, "pad_name": "SLC-40"}
+    await repository.upsert_many(
+        [
+            make_draft(DAY + timedelta(hours=10), technical_data=data),
+            make_draft(DAY + timedelta(hours=11), external_id="launch-2"),
+        ]
+    )
+
+    with_data, without_data = await repository.list_between(DAY, NEXT_DAY)
+
+    assert with_data.technical_data == data
+    assert without_data.technical_data is None
+    async with session_factory() as session:
+        kind = await session.scalar(
+            text(
+                "SELECT jsonb_typeof(technical_data) FROM astronomical_events"
+                " WHERE external_id = 'launch-1'"
+            )
+        )
+        is_sql_null = await session.scalar(
+            text(
+                "SELECT technical_data IS NULL FROM astronomical_events"
+                " WHERE external_id = 'launch-2'"
+            )
+        )
+    assert kind == "object"
+    assert is_sql_null is True
+
+
+async def test_tg55_c2_get_returns_the_technical_data(
+    session_factory: async_sessionmaker[AsyncSession],
+) -> None:
+    repository = SqlEventRepository(session_factory)
+    data = {"rocket_name": "Falcon 9"}
+    await repository.upsert_many(
+        [make_draft(DAY + timedelta(hours=10), technical_data=data)]
+    )
+    [stored] = await repository.list_between(DAY, NEXT_DAY)
+
+    event = await repository.get(stored.id)
+
+    assert event is not None
+    assert event.technical_data == data
+
+
+async def test_tg55_c2_fetching_an_event_again_updates_its_technical_data(
+    session_factory: async_sessionmaker[AsyncSession],
+) -> None:
+    repository = SqlEventRepository(session_factory)
+    start = DAY + timedelta(hours=10)
+    await repository.upsert_many([make_draft(start, technical_data={"status": "Go"})])
+    [before] = await repository.list_between(DAY, NEXT_DAY)
+
+    await repository.upsert_many(
+        [make_draft(start, technical_data={"status": "Launch Successful"})]
+    )
+    [after] = await repository.list_between(DAY, NEXT_DAY)
+    assert after.id == before.id
+    assert after.technical_data == {"status": "Launch Successful"}
+
+    await repository.upsert_many([make_draft(start)])
+    [cleared] = await repository.list_between(DAY, NEXT_DAY)
+    assert cleared.technical_data is None
+
+
 async def test_tg50_c7_exists_tells_stored_events_apart(
     session_factory: async_sessionmaker[AsyncSession],
 ) -> None:

@@ -18,6 +18,43 @@ export const spotwiseLibrary = {
   open_now: true,
 } satisfies MeetingPoint;
 
+/** A second complete watch-party recommendation, so the example can show several results. */
+export const spotwiseCafe = {
+  id: 18,
+  name: "Cafè d'exemple amb wifi",
+  type: 'cafe',
+  address: "Carrer d'Exemple, 2, 08025 Barcelona",
+  location: { latitude: 41.4021, longitude: 2.1684 },
+  wifi: true,
+  silence_level: 'murmur',
+  plugs: 'few',
+  group_friendly: true,
+  distance_m: 510,
+  open_now: true,
+} satisfies MeetingPoint;
+
+/** A third complete watch-party recommendation, with the same profile attributes. */
+export const spotwiseBar = {
+  id: 19,
+  name: "Bar d'exemple amb wifi",
+  type: 'other',
+  address: "Avinguda d'Exemple, 3, 08025 Barcelona",
+  location: { latitude: 41.4072, longitude: 2.1761 },
+  wifi: true,
+  silence_level: 'noisy',
+  plugs: 'many',
+  group_friendly: true,
+  distance_m: 760,
+  open_now: true,
+} satisfies MeetingPoint;
+
+/** Complete results for the watch-party profile; incomplete and incompatible samples stay below. */
+export const watchPartyRecommendations = [
+  spotwiseLibrary,
+  spotwiseCafe,
+  spotwiseBar,
+] satisfies MeetingPoint[];
+
 /** A cafe nobody has voted yet: no wifi, no address and every vote unknown. */
 export const unvotedCafe = {
   id: 13,

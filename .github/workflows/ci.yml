@@ -5,7 +5,7 @@ name: CI
 # següents només s'executin quan toca.
 on:
   pull_request:
-    branches: [develop, main]
+    branches: [develop, main, 'feature/**']
   push:
     branches: [develop, main]
 
@@ -27,6 +27,8 @@ jobs:
       backend: ${{ steps.filter.outputs.backend }}
       frontend: ${{ steps.filter.outputs.frontend }}
       proxy: ${{ steps.filter.outputs.proxy }}
+      moderation: ${{ steps.filter.outputs.moderation }}
+      moderation_image: ${{ steps.filter.outputs.moderation_image }}
     steps:
       - uses: actions/checkout@v7.0.1
       - name: Detectar canvis al backend i al frontend
@@ -37,26 +39,59 @@ jobs:
             backend:
               - "backend/**"
               - "frontend/openapi/**"
+              - "infra/docker-compose.e2e.yml"
+              - "infra/e2e-nginx.conf"
               - ".github/workflows/ci.yml"
             frontend:
               - "frontend/**"
+              - ".github/workflows/ci.yml"
+            moderation:
+              - "infra/moderation/**"
+              - ".github/workflows/ci.yml"
+            # Llista d'admesos, el que entra a la imatge: amb el predicate-quantifier per
+            # defecte (`some`) un patró `!` no exclou el que un altre patró inclou.
+            moderation_image:
+              - "infra/moderation/Dockerfile"
+              - "infra/moderation/.dockerignore"
+              - "infra/moderation/app/**/*.py"
+              - "infra/moderation/pyproject.toml"
+              - "infra/moderation/uv.lock"
+              - "infra/moderation/MODELS_NOTICE.txt"
+              - "infra/scripts/test-moderation-image.sh"
               - ".github/workflows/ci.yml"
             proxy:
               - "infra/nginx-proxy-manager/**"
               - "infra/scripts/test-rate-limit.sh"
               - "infra/scripts/test-npm-startup.sh"
               - "infra/scripts/test-public-pages.sh"
+              - "infra/scripts/test-upload-size.sh"
+              - "backend/Dockerfile"
               - "infra/scripts/test-admin-dist.sh"
+              - "infra/scripts/test-admin-headers.sh"
               - "infra/scripts/install-admin-dist.sh"
               - ".github/workflows/cd.yml"
               - "infra/scripts/install-http-top.sh"
+              - "infra/scripts/install-npm-advanced.sh"
+              - "infra/scripts/test-npm-advanced.sh"
               - "infra/docker-compose.yml"
+              - "infra/docker-compose.override.yml"
+              - "infra/scripts/test_moderation_compose.py"
+              - "infra/scripts/measure_moderation.py"
+              - "infra/scripts/test_measure_moderation.py"
+              - "infra/scripts/render_env.py"
+              - "infra/scripts/test_render_env.py"
+              - "infra/scripts/deploy.sh"
+              - "infra/scripts/test_deploy_backup.py"
+              - "infra/.env.example"
+              - "infra/moderation/Dockerfile"
               - ".github/workflows/ci.yml"
       - name: Mostrar resultat de la detecció
         run: |
           echo "backend changed = ${{ steps.filter.outputs.backend }}"
           echo "frontend changed = ${{ steps.filter.outputs.frontend }}"
           echo "proxy changed = ${{ steps.filter.outputs.proxy }}"
+          echo "moderation changed = ${{ steps.filter.outputs.moderation }}"
+          echo "moderation_image changed = ${{ steps.filter.outputs.moderation_image }}"
 
   # Límit de peticions per IP del proxy (TG-351): nginx amb les confs versionades
   # d'nginx-proxy-manager i un upstream de prova; i NPM real amb el muntatge del Compose.
@@ -72,12 +107,30 @@ jobs:
       # Regressió del hotfix 0.2.1: NPM no arrencava amb `http_top.conf` de només lectura.
       - name: NPM arrenca amb el muntatge d'http_top.conf del Compose
         run: bash infra/scripts/test-npm-startup.sh
+      # Issue #819: el CD instal·la la configuració avançada a server_proxy.conf (sense la
+      # pestanya Advanced), sense duplicar-la i sense aplicar-ne una que nginx rebutgi.
+      - name: Configuració avançada del proxy host instal·lada pel CD
+        run: bash infra/scripts/test-npm-advanced.sh
       # Pàgines públiques per a Google Auth Platform (TG-343): 200, tres idiomes i CSP.
       - name: Pàgines públiques (/, /privacy i /terms)
         run: bash infra/scripts/test-public-pages.sh
+      # Pujades de fins a 6 MB per a les imatges de les publicacions (TG-96).
+      - name: Mida de les pujades (client_max_body_size)
+        run: bash infra/scripts/test-upload-size.sh
       # Publicació del panell d'administració al volum admin_dist (TG-77, #589).
       - name: Publicació del panell d'administració (admin_dist)
         run: bash infra/scripts/test-admin-dist.sh
+      # Capçaleres del panell per a expo-sqlite a la web (TG-66): COOP/COEP, CSP i .wasm.
+      - name: Capçaleres del panell d'administració (expo-sqlite a la web)
+        run: bash infra/scripts/test-admin-headers.sh
+      # Servei `moderation` al Compose resolt (TG-101): només `config`, sense imatges ni contenidors.
+      - name: Servei de moderació al Docker Compose
+        run: python3 infra/scripts/test_moderation_compose.py -v
+      # Veredicte de `measure_moderation.py` (TG-101): només la lògica, sense contenidors.
+      - name: Veredicte de la mesura de moderació
+        run: python3 infra/scripts/test_measure_moderation.py -v
+      - name: Protecció de la configuració i del desplegament de producció
+        run: python3 -m unittest infra.scripts.test_render_env infra.scripts.test_deploy_backup
 
   backend:
     needs: changes
@@ -199,13 +252,65 @@ jobs:
           path: backend/coverage.xml
           if-no-files-found: error
 
+  e2e-admin:
+    needs: changes
+    if: github.event_name == 'pull_request' && (needs.changes.outputs.frontend == 'true' || needs.changes.outputs.backend == 'true')
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v7.0.1
+      - name: Instal·lar pnpm
+        uses: pnpm/action-setup@v6.1.0
+        with:
+          package_json_file: frontend/package.json
+      - name: Instal·lar Node
+        uses: actions/setup-node@v7.0.0
+        with:
+          node-version: "24.22.1"
+          cache: pnpm
+          cache-dependency-path: frontend/pnpm-lock.yaml
+      - name: Instal·lar dependències
+        working-directory: frontend
+        run: pnpm install --frozen-lockfile
+      - name: Instal·lar Chromium
+        working-directory: frontend
+        run: pnpm exec playwright install --with-deps chromium
+      - name: Aixecar l'entorn efímer
+        run: docker compose -f infra/docker-compose.e2e.yml up --build --wait gateway
+      - name: Verificar el volum multimèdia i el gateway E2E
+        run: bash infra/scripts/test-e2e-media.sh
+      - name: Exportar el panell
+        working-directory: frontend
+        env:
+          EXPO_PUBLIC_API_BASE_URL: http://127.0.0.1:8000
+        run: pnpm exec expo export --platform web
+      - name: Servir el panell i executar Playwright
+        working-directory: frontend
+        run: |
+          python3 e2e/admin/serve-export.py &
+          curl --fail --silent --show-error --retry 30 --retry-connrefused --retry-delay 1 http://127.0.0.1:8080/admin/ > /dev/null
+          pnpm e2e:admin
+      - name: Pujar els artefactes de fallada
+        if: failure()
+        uses: actions/upload-artifact@v7.0.1
+        with:
+          name: e2e-admin-failure
+          path: |
+            frontend/test-results
+            frontend/playwright-report
+          if-no-files-found: warn
+      - name: Retirar l'entorn efímer
+        if: always()
+        run: docker compose -f infra/docker-compose.e2e.yml down --volumes --remove-orphans
+
   frontend:
     needs: changes
     if: needs.changes.outputs.frontend == 'true' || github.event_name == 'push'
     runs-on: ubuntu-latest
     # Stryker on the changed lines of a large PR can take more than 30 min with the 4 vCPUs
-    # of the runner (934 mutants took ~28 min in TG-646), so the job has 60 min (TG-652).
-    timeout-minutes: 60
+    # of the runner (934 mutants took ~28 min in TG-646). TG-66 2b i 3 (317 i 302 mutants) van arribar als 60 min
+    # amb el mutation testing a mitja, així que el job té 180 min (TG-652, TG-66).
+    timeout-minutes: 180
     permissions:
       contents: read
       # L'script de mutation consulta l'API REST per saber la base real de la PR (TG-64).
@@ -245,6 +350,9 @@ jobs:
           git diff --exit-code -- src/shared/api/schema.d.ts
       - name: Tests (jest amb cobertura)
         run: pnpm test --coverage --ci
+      # Comprovador de l'historial del xat del flux Maestro (TG-361): només la lògica, sense emulador.
+      - name: Comprovador de l'historial del xat (Maestro)
+        run: python3 -m unittest discover -s .maestro -p 'test_check_chat_history.py' -v
       - name: Tests dels scripts del frontend (node --test)
         run: node --test scripts/*.test.mjs
       # En una PR apilada (stacked PRs de GitHub) `github.base_ref` val el tronc de la pila (`develop`) i no la
@@ -273,15 +381,99 @@ jobs:
           path: frontend/coverage/lcov.info
           if-no-files-found: error
 
+  # Servei de moderació (TG-101): projecte uv independent a infra/moderation/. Els tests fan servir
+  # fakes i no descarreguen cap model.
+  moderation:
+    needs: changes
+    if: needs.changes.outputs.moderation == 'true' || github.event_name == 'push'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: read
+      # `backend/scripts/pr_base.py` consulta l'API REST per saber la base real de la PR (TG-64).
+      pull-requests: read
+    defaults:
+      run:
+        working-directory: infra/moderation
+    steps:
+      - uses: actions/checkout@v7.0.1
+        with:
+          fetch-depth: 0
+      - name: Instal·lar uv i Python
+        uses: astral-sh/setup-uv@v10.3.0
+        with:
+          version: "0.13.5"
+          python-version: "3.14.9"
+          enable-cache: true
+          cache-dependency-glob: infra/moderation/uv.lock
+      - name: Instal·lar dependències
+        run: uv sync --locked
+      - name: Lint (ruff check)
+        run: uv run ruff check .
+      - name: Format (ruff format --check)
+        run: uv run ruff format --check .
+      - name: Tipus (mypy)
+        run: uv run mypy .
+      - name: Seguretat del codi (bandit, gravetat >= mitjana)
+        run: uv run bandit -c pyproject.toml -r app -ll --ignore-nosec
+      - name: Vulnerabilitats de les dependències de producció (pip-audit, OSV)
+        run: |
+          uv export --frozen --no-dev --no-emit-project -o "$RUNNER_TEMP/requirements.txt"
+          uv run pip-audit -r "$RUNNER_TEMP/requirements.txt" -s osv --require-hashes --disable-pip
+      - name: Tests (pytest, cobertura >= 80%)
+        run: uv run pytest --cov-report=xml:coverage.xml --cov-fail-under=80
+      # Mateixa base que al job backend (PR apilades); l'script només fa servir la biblioteca estàndard.
+      - name: Base real de la PR (diff-cover)
+        id: pr_base
+        if: github.event_name == 'pull_request'
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+          BASE_REF: ${{ github.base_ref }}
+          PR_NUMBER: ${{ github.event.pull_request.number }}
+        run: |
+          base=$(uv run python ../../backend/scripts/pr_base.py --fallback "origin/$BASE_REF" --pr-number "$PR_NUMBER")
+          echo "ref=$base" >> "$GITHUB_OUTPUT"
+      - name: Comprovar cobertura del codi nou a la PR (diff-cover >= 90%)
+        if: github.event_name == 'pull_request'
+        env:
+          PR_BASE: ${{ steps.pr_base.outputs.ref }}
+        run: uv run diff-cover coverage.xml --compare-branch="$PR_BASE" --fail-under=90
+      - name: Publicar informe de cobertura
+        uses: actions/upload-artifact@v7.0.1
+        with:
+          name: moderation-coverage
+          path: infra/moderation/coverage.xml
+          if-no-files-found: error
+
+  # Imatge del servei de moderació (TG-101). La CI només construeix l'etapa `runtime`, sense pesos:
+  # no descarrega cap model (criteri 9). La imatge completa es prova en local amb --full.
+  moderation-image:
+    needs: changes
+    if: needs.changes.outputs.moderation_image == 'true' || github.event_name == 'push'
+    runs-on: ubuntu-latest
+    # Compilar llama-server sense memòria cau és la part llarga.
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v7.0.1
+      - name: Lint del Dockerfile
+        uses: hadolint/hadolint-action@v3.1.0
+        with:
+          dockerfile: infra/moderation/Dockerfile
+          failure-threshold: warning
+      - name: Construir i provar la imatge sense pesos
+        run: bash infra/scripts/test-moderation-image.sh
+
   sonar:
-    needs: [changes, backend, frontend]
-    if: |
-      always() &&
-      !contains(needs.*.result, 'failure') &&
-      !contains(needs.*.result, 'cancelled')
+    needs: [changes, backend, frontend, e2e-admin, moderation, moderation-image]
+    if: always()
     runs-on: ubuntu-latest
     timeout-minutes: 15
     steps:
+      # Un check requerit omès compta com a superat: `sonar` ha de fallar, no ometre's (TG-101).
+      - name: Fallar si ha fallat un job anterior
+        if: contains(needs.*.result, 'failure') || contains(needs.*.result, 'cancelled')
+        run: exit 1
+
       - uses: actions/checkout@v7.0.1
         with:
           fetch-depth: 0
@@ -299,6 +491,13 @@ jobs:
         with:
           name: frontend-coverage
           path: frontend/coverage
+
+      - name: Descarregar cobertura del servei de moderació
+        if: needs.changes.outputs.moderation == 'true' || github.event_name == 'push'
+        uses: actions/download-artifact@v8.0.2
+        with:
+          name: moderation-coverage
+          path: infra/moderation
 
       - name: Executar anàlisi de SonarQube Cloud
         uses: SonarSource/sonarqube-scan-action@v8.4.1

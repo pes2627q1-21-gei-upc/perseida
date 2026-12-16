@@ -88,7 +88,9 @@ class DirectMessageRepository(Protocol):
         """Store ``message`` and its delivery intent atomically.
 
         If the sender already stored a message with the same ``client_message_id``
-        (a concurrent retry), nothing is inserted and that one is returned.
+        (a concurrent retry), nothing is inserted and that one is returned. A
+        minigame message (TG-97) is unique by ``(minigame_challenge_id, kind)``
+        instead, never by the key a client chooses.
 
         The returned message may differ from ``message`` in ``sent_at``: the
         repository keeps it strictly increasing per conversation, so a message
@@ -101,9 +103,14 @@ class DirectMessageRepository(Protocol):
         ...
 
     async def page(
-        self, conversation_id: uuid.UUID, before: DirectCursor | None, limit: int
+        self,
+        conversation_id: uuid.UUID,
+        before: DirectCursor | None,
+        limit: int,
+        reader_id: uuid.UUID,
     ) -> DirectMessagePage:
-        """Return newest first by (sent_at, id), before the exclusive key.
+        """Return newest first by (sent_at, id), before the exclusive key: the
+        approved messages and the own ones of ``reader_id`` (TG-81).
 
         Raises:
             ExternalServiceError: if the database is unavailable.
@@ -113,7 +120,8 @@ class DirectMessageRepository(Protocol):
     async def count_unread(
         self, conversation_id: uuid.UUID, user_id: uuid.UUID, since: datetime | None
     ) -> int:
-        """Count the messages of the other participant sent after ``since``.
+        """Count the approved messages of the other participant sent after
+        ``since`` (TG-81).
 
         Without ``since`` every message of the other participant counts. ``since``
         must be timezone-aware.

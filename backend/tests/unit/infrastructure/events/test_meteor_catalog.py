@@ -3,12 +3,13 @@ and 2027, taken from Table 5 of the IMO Meteor Shower Calendars."""
 
 import json
 import logging
-from datetime import UTC, datetime
+from datetime import UTC, date, datetime
 from pathlib import Path
 
 import pytest
 
 from app.domain.events.models import EventCategory, EventSourceName
+from app.domain.events.technical_data import ActivityPeriod, MeteorShowerTechnicalData
 from app.infrastructure.events.meteor_catalog import (
     CATALOG_PATH,
     MeteorShowerCatalogSource,
@@ -69,3 +70,27 @@ def test_tg50_c5_the_catalog_stays_fresh_for_a_day() -> None:
 
     assert source.name is EventSourceName.CATALOG
     assert source.ttl_seconds == 24 * 3600
+
+
+async def test_tg55_every_draft_carries_the_technical_data_of_its_entry() -> None:
+    drafts = await MeteorShowerCatalogSource().fetch()
+    entries = json.loads(CATALOG_PATH.read_text(encoding="utf-8"))
+
+    assert len(drafts) == len(entries) == 18
+    by_id = {draft.external_id: draft for draft in drafts}
+    for entry in entries:
+        draft = by_id[f"{entry['code']}-{entry['year']}"]
+        assert draft.technical_data is not None
+        data = MeteorShowerTechnicalData.model_validate(draft.technical_data)
+        assert data.zhr == entry["zhr"]
+        assert data.peak == date.fromisoformat(entry["peak"])
+        assert data.period == ActivityPeriod(
+            start=date.fromisoformat(entry["start"]),
+            end=date.fromisoformat(entry["end"]),
+        )
+        assert data.radiant_constellation == entry["radiant_constellation"]
+        assert data.radiant_ra == entry["radiant_ra_deg"]
+        assert data.radiant_dec == entry["radiant_dec_deg"]
+        assert data.entry_velocity_km_s == entry["entry_velocity_km_s"]
+        assert data.population_index == entry["population_index"]
+        assert draft.technical_data["peak"] == entry["peak"]

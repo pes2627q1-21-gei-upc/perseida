@@ -3,8 +3,6 @@ from collections.abc import AsyncIterator
 from contextlib import AbstractAsyncContextManager
 from typing import Protocol
 
-from app.domain.shared.moderation import ModerationResult
-
 
 class Cache(Protocol):
     """Key-value cache with expiration. Keys are ``<domain>:<id>``.
@@ -63,11 +61,21 @@ class ActivityLog(Protocol):
         ...
 
 
-class MessageModerator(Protocol):
-    """Decides whether a text may be published (ADR-0007)."""
+class ActivityTracker(Protocol):
+    """Where a feature reports "the user just did ``activity``" (TG-862).
 
-    async def moderate(self, text: str) -> ModerationResult:
-        """Return the verdict on ``text``."""
+    Unlike ``ActivityLog`` it carries no total: whoever listens (the achievements
+    engine) reads the user's totals itself, so the feature does not count them.
+    """
+
+    async def done(
+        self, user_id: uuid.UUID, activity: str, subject_id: uuid.UUID | None = None
+    ) -> None:
+        """Take note of the activity. Unknown activities are ignored.
+
+        ``subject_id`` is what it was done on, for an activity counted once per
+        subject (an event exported, a fita shared).
+        """
         ...
 
 
@@ -79,5 +87,29 @@ class SendRateLimiter(Protocol):
 
         Raises:
             ExternalServiceError: if the counter is unavailable.
+        """
+        ...
+
+
+class ChatImageUploads(Protocol):
+    """Who uploaded each chat photo, for a few hours (TG-949, ADR-0053).
+
+    The upload registers it and a message with a photo is accepted only from the
+    person who did, so a path that leaks cannot be sent by anyone else.
+    """
+
+    async def register(self, user_id: uuid.UUID, path: str) -> None:
+        """Remember that ``user_id`` uploaded the photo at ``path``.
+
+        Raises:
+            ExternalServiceError: if the registry is unavailable.
+        """
+        ...
+
+    async def uploaded_by(self, path: str) -> uuid.UUID | None:
+        """The uploader of the photo at ``path``; None if unknown or expired.
+
+        Raises:
+            ExternalServiceError: if the registry is unavailable.
         """
         ...

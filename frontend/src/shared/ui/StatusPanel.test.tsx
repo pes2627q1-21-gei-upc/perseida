@@ -12,4 +12,19 @@ describe('StatusPanel', () => {
 
     expect(isOnGlass(screen.getByLabelText('Carregant'))).toBe(true);
   });
+
+  // TG-62: the spinner is announced as a progress bar with its name, not as an anonymous image.
+  it('the loading spinner is an accessible progressbar named with the loading text', async () => {
+    await render(<StatusPanel state="loading" texts={texts} />);
+
+    const bar = screen.getByRole('progressbar', { name: 'Carregant' });
+    expect(bar).toBeOnTheScreen();
+    expect(bar.props.accessible).toBe(true);
+  });
+
+  it('the error state has no progressbar', async () => {
+    await render(<StatusPanel state="error" code="INTERNAL_ERROR" texts={texts} />);
+
+    expect(screen.queryByRole('progressbar')).not.toBeOnTheScreen();
+  });
 });

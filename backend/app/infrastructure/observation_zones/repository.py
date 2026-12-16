@@ -20,6 +20,7 @@ def _to_entity(row: ObservationZoneRow) -> ObservationZone:
         id=row.id,
         name=row.name,
         location=Location(latitude=row.latitude, longitude=row.longitude),
+        bortle_class=row.bortle_class,
     )
 
 
@@ -65,6 +66,7 @@ class SqlObservationZoneRepository:
                     name=zone.name,
                     latitude=zone.location.latitude,
                     longitude=zone.location.longitude,
+                    bortle_class=zone.bortle_class,
                 )
             )
             await session.commit()

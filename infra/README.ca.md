@@ -17,12 +17,12 @@ flowchart TB
     subgraph VIRTECH[Servidor Virtech - Docker Compose]
         NPM[nginx-proxy-manager<br/>TLS, proxy_pass, media + SPA admin]
         API[api<br/>FastAPI: REST + WebSocket + APScheduler]
-        MOD[moderation<br/>Kev-4B]
+        MOD[moderation<br/>SingGuard + Falconsai<br/>perfil moderation, no a producció]
         REDIS[(redis 8<br/>cache + pub/sub)]
         PG[(postgres 18 + PostGIS)]
         VOL[(volum media)]
         NPM -- proxy_pass --> API
-        API -- HTTP síncron --> MOD
+        API -. worker de moderació asíncrona, apagat a producció .-> MOD
         API --> REDIS
         API --> PG
         API --- VOL
@@ -46,7 +46,18 @@ flowchart TB
 | `api` | Imatge del backend `perseida-api:<git-sha>`. Un sol procés: REST + WebSocket + APScheduler. Executa les migracions d'Alembic a l'entrypoint abans d'arrencar. |
 | `postgres` | PostgreSQL 18 + PostGIS, volum `pgdata` (font de veritat). |
 | `redis` | Redis 8, cache amb TTL i pub/sub. Res essencial viu només aquí. |
-| `moderation` | Servei del model Kev-4B, versió fixada, límits de recursos i healthcheck; accessible només des de la xarxa interna de Docker. |
+| `moderation` | Servei local de moderació: regles de spam + SingGuard-0.8b (text) i Falconsai (imatges). Amb el perfil `moderation`; producció no l'arrenca (vegeu més avall). |
+
+### Servei de moderació
+
+- **Models:** el text passa per unes regles de spam i després per SingGuard-0.8b; les imatges, per `Falconsai/nsfw_image_detection`. Tot s'executa en local i en execució no es descarrega res.
+- **Límits:** `cpus: "1.0"`, `mem_limit: 2300m`, amb healthcheck a `/health`.
+- **Xarxa:** només a la xarxa `internal`, sense ports publicats. `api` no en depèn per arrencar.
+- **Perfil:** `moderation`. Sense activar-lo el servei no arrenca, i **producció no l'arrenca**.
+- **Imatge:** `perseida-moderation:latest` es construeix en local i no es publica a cap registre.
+- **Estat:** el backend té un client, però cap funcionalitat l'usa encara.
+
+Ordres, contracte, versions i llicències: [README del servei](moderation/README.md). Decisió: [ADR-0041](../obsidian_vault/decisions/0041-moderacio-local-asincrona-amb-singguard-i-falconsai.md).
 
 ## CI/CD (GitHub Actions)
 
@@ -58,7 +69,7 @@ flowchart TB
   4. Publica l'**APK** del frontend en una release de GitHub.
 - Versionat: SemVer a partir de `0.1.0`, una release per sprint, automatitzat pel pipeline.
 - Rollback: automàtic quan falla el healthcheck, manual amb `deploy.sh --rollback <tag>` (vegeu *Desplegament a producció (CD)* més avall).
-- El repositori també conté una automatització que desbloqueja tasques de Taiga (`.github/workflows/taiga-unblock.yml`).
+- El repositori també conté una automatització que desbloqueja US, tasques i issues de Taiga (`.github/workflows/taiga-unblock.yml`, cada 15 minuts): desmarca l'element quan tots els `#N` de la seva nota de bloqueig (`Bloquejada per: #31, #33`) estan tancats. Format i detall a `obsidian_vault/convencions/definition-of-done.md`.
 
 ## GHCR — Permisos i visibilitat del paquet
 
@@ -164,12 +175,15 @@ En el primer push, GitHub vincula el paquet al repositori mitjançant l'etiqueta
 | `JWT_SECRET` | Secret | Clau dels JWT de sessió, com a mínim 32 caràcters (`openssl rand -hex 32`) |
 | `NASA_API_KEY` | Secret | Clau de l'API de la NASA per a l'APOD (<https://api.nasa.gov>) |
 | `SPOTWISE_API_TOKEN` | Secret | Token del servei d'espais de Spotwise per als punts de trobada (TG-352); Spotwise el passa per privat |
+| `SPOTWISE_URL` | Variable (opcional) | URL base de Spotwise. A producció, l'adreça privada `http://172.16.4.42:8080`: el port NAT públic `:40420` no s'hi arriba des de dins del servidor. Sense ella, l'app usa la seva URL per defecte |
+| `FCM_CREDENTIALS_JSON` | Secret | JSON del compte de servei de Firebase, en una sola línia, per enviar notificacions push (TG-73); el CD (`verify-config`) l'exigeix; l'API sola arrenca sense ell, amb el push desactivat |
 | `POSTGRES_PORT` | Variable | Port de la base de dades |
 | `BACKUP_KEEP` | Variable | Còpies de la base de dades que es conserven abans d'esborrar la més antiga (enter >= 1, `5`); vegeu *Còpies de seguretat de la base de dades* |
 | `POSTGRES_HOST` | Variable | `postgres` (àlies de xarxa del servei de base de dades) |
 | `REDIS_HOST` | Variable | `redis` (àlies de xarxa del servei de cache) |
 | `REDIS_PORT`, `CACHE_DEFAULT_TTL_SECONDS` | Variable | Port de Redis i TTL per defecte de la cache |
 | `SCHEDULER_ENABLED`, `SCHEDULER_TIMEZONE` | Variable | Interruptor del planificador i fus horari IANA |
+| `EVENT_NOTIFICATIONS_INTERVAL_SECONDS` | Variable | Segons entre execucions de la tasca de recordatoris d'esdeveniments (`300`) |
 | `APP_ENV` | Variable | `production` |
 | `GOOGLE_CLIENT_IDS` | Variable | Client ids OAuth (web, Android, iOS), separats per comes; valors públics |
 | `ACCESS_TOKEN_MINUTES`, `REFRESH_TOKEN_DAYS` | Variable | Durades de la sessió (`15` i `30`) |
@@ -270,6 +284,17 @@ Per inspeccionar una còpia sense tocar producció, restaura-la en una altra bas
 
 La VM només accepta claus (l'accés per contrasenya està desactivat). Qui ja hi té accés afegeix la clau **pública** d'un company amb `infra/scripts/add-team-key.sh`: demana un nom i la clau pública, rebutja claus privades i claus RSA de menys de 3072 bits i l'afegeix a `authorized_keys` sense duplicar. La clau de desplegament (`SSH_PRIVATE_KEY`) és independent de les claus personals.
 
+## Notificacions push (Firebase, TG-73)
+
+L'API envia les notificacions push amb Firebase Cloud Messaging (FCM). Configuració manual, una sola vegada (no està automatitzada):
+
+1. A la [consola de Firebase](https://console.firebase.google.com) crea un projecte i afegeix-hi una app **Android** amb el paquet `app.perseida`.
+2. Baixa `google-services.json` dels ajustos de l'app. Només cal per compilar l'app Android (`android.googleServicesFile` a `frontend/app.json`); **no en facis mai commit** (està a `.gitignore`).
+3. A *Configuració del projecte > Comptes de servei* genera una clau privada nova (un fitxer JSON). Passa-la a una sola línia (p. ex. `jq -c . clau.json`) i desa-la com a secret de GitHub `FCM_CREDENTIALS_JSON`. No en facis mai commit, no l'enganxis en cap xat ni l'escriguis al vault.
+4. El `verify-config` de `cd.yml` exigeix el secret; `FCM_CREDENTIALS_JSON` és a `ENV_SECRET_ONLY`, així que només pot ser un secret, mai una variable.
+
+Sense el secret (en local i a la CI) l'API arrenca igualment amb el push desactivat i ho registra una vegada.
+
 ## App Android (APK)
 
 El workflow `.github/workflows/android-release.yml` compila, signa i publica l'APK ([ADR-0029](../obsidian_vault/decisions/0029-apk-android-a-github-releases-amb-obtainium.md)).
@@ -278,7 +303,7 @@ El workflow `.github/workflows/android-release.yml` compila, signa i publica l'A
 
 | Tipus | Nom |
 |---|---|
-| Secret | `ANDROID_KEYSTORE_BASE64`, `ANDROID_KEYSTORE_PASSWORD`, `ANDROID_KEY_ALIAS`, `ANDROID_KEY_PASSWORD`, `ANDROID_RELEASE_CERT_SHA1` |
+| Secret | `ANDROID_KEYSTORE_BASE64`, `ANDROID_KEYSTORE_PASSWORD`, `ANDROID_KEY_ALIAS`, `ANDROID_KEY_PASSWORD`, `ANDROID_RELEASE_CERT_SHA1`, `GOOGLE_SERVICES_JSON_BASE64` |
 | Variable | `EXPO_PUBLIC_API_BASE_URL`, `EXPO_PUBLIC_GOOGLE_WEB_CLIENT_ID`, `EXPO_PUBLIC_GOOGLE_ANDROID_CLIENT_ID` |
 
 **Crear una release:** després de fusionar la branca `release/*` a `main`, executa `git tag vX.Y.Z <commit de main>` i `git push origin vX.Y.Z`.
@@ -290,7 +315,7 @@ El workflow `.github/workflows/android-release.yml` compila, signa i publica l'A
 ## Configuració i secrets
 
 - Els secrets i variables viuen a **Secrets and variables** de GitHub; el job de CD genera el `.env` al servidor. El `.env` **mai** es versiona; un `.env.example` sense valors fa de plantilla.
-- Versions fixades: PostgreSQL 18 (+ PostGIS), Redis 8, imatge de Kev-4B.
+- Versions fixades: PostgreSQL 18 (+ PostGIS), Redis 8 i els models de moderació (revisions al [README del servei](moderation/README.md)).
 - Només dos entorns: **local** (el mateix Docker Compose) i **producció** (Virtech). Sense staging.
 
 ## Estructura prevista
@@ -301,7 +326,7 @@ infra/
 ├── docker-compose.override.yml # override per a desenvolupament local (bind mount, ports dev)
 ├── .env.example
 ├── nginx-proxy-manager/        # configuració del proxy
-├── moderation/                 # imatge/configuració del servei Kev-4B
+├── moderation/                 # servei de moderació: codi, tests i Dockerfile
 └── scripts/
     ├── deploy.sh                # s'executa al servidor: pull, còpia, up, healthcheck, rollback
     ├── backup-db.sh             # s'executa al servidor: pg_dump -Fc abans de migrar, amb rotació
@@ -334,6 +359,29 @@ docker compose ps             # comprova que estiguin en estat healthy
 docker compose logs -f api    # segueix els logs de l'API amb recàrrega en calent
 docker compose down           # atura els contenidors preservant els volums de dades
 ```
+
+### Servei de fotos E2E (TG-924)
+
+El Compose E2E fa servir el seu volum efímer `e2e_media`: un servei puntual `media-init` dona el volum buit a l'uid `1001` de l'API, que escriu a `/app/media`; el gateway munta el volum només en lectura a `/media` i serveix `/media/...`, com el proxy de producció. No fa servir mai el volum de producció `media_data`. Arrenca l'entorn a través del gateway:
+
+```bash
+docker compose -f infra/docker-compose.e2e.yml up --build --wait gateway
+bash infra/scripts/test-e2e-media.sh
+docker compose -f infra/docker-compose.e2e.yml ps
+curl -i http://127.0.0.1:8000/api/health
+# Fes servir el camí image_url que retorna l'API:
+curl -i http://127.0.0.1:8000/media/posts/<uuid>.jpg
+```
+
+La prova d'integració escriu un fitxer de control amb l'API, comprova que Nginx el serveix i verifica que el muntatge del gateway és només de lectura. La CI l'executa amb els serveis E2E reals.
+
+Si l'API accepta una publicació però el gateway no serveix `/media/`, la publicació i la foto continuen a la base de dades i al volum E2E; quan es restaura la ruta, la mateixa foto torna a estar disponible sense republicar. Aturar tot el gateway també talla l'accés a l'API en aquest Compose; per a una prova negativa, desactiva només la ruta estàtica de media i deixa actiu el proxy de l'API. En acabar, elimina els contenidors i volums efímers E2E:
+
+```bash
+docker compose -f infra/docker-compose.e2e.yml down --volumes --remove-orphans
+```
+
+Per a un Android connectat per USB, fes servir `adb reverse tcp:8000 tcp:8000` i compila l'app E2E amb `EXPO_PUBLIC_API_BASE_URL=http://127.0.0.1:8000`; els passos complets per al Pixel són a la [guia E2E](../obsidian_vault/guies/proves-e2e.md).
 
 ## Limitacions conegudes (assumides en un projecte acadèmic)
 
@@ -385,7 +433,8 @@ El panell només escolta a `127.0.0.1`, mai des de fora. El primer cop que hi en
 
 1. **Details:** domini `perseida.duckdns.org` (en local, `perseida.localhost`; no `localhost`, que NPM ja es reserva al port 443 i hi rebutja el *handshake* TLS), esquema `http`, *forward hostname* `api`, *forward port* `8000`. Activa *Block Common Exploits* i *Websockets Support*; deixa *Cache Assets* desactivat.
 2. **SSL:** el certificat d'abans, amb *Force SSL* i *HTTP/2 Support*. Deixa desactivada l'opció *HSTS* d'NPM, perquè ja l'envia `security-headers.conf`.
-3. **Advanced:** enganxa-hi `nginx-proxy-manager/security-headers.conf`, `nginx-proxy-manager/static.conf`, `nginx-proxy-manager/websocket.conf` i `nginx-proxy-manager/rate-limit.conf`, un darrere l'altre.
+3. **Advanced:** deixa-la buida. `nginx-proxy-manager/security-headers.conf`, `static.conf`, `websocket.conf` i `rate-limit.conf` els instal·la el CD (issue #819): `infra/scripts/install-npm-advanced.sh` els uneix, en aquest ordre, a `/data/nginx/custom/server_proxy.conf`, que NPM inclou al final del `server` de cada proxy host. Abans fa `nginx -t`: si nginx els rebutja, torna a posar la versió anterior, no recarrega i el pas del CD falla amb el motiu, de manera que el proxy continua servint el que tenia. En local, després de crear el host: `cd infra && sh scripts/install-npm-advanced.sh nginx-proxy-manager`.
+   No enganxis mai aquests fitxers també a *Advanced*: cada `location` hi sortiria dues vegades i nginx rebutjaria la configuració. **Migració (un sol cop):** el primer desplegament que porti #819 falla al pas «Instal·lar la configuració avançada del proxy host» perquè *Advanced* encara té els blocs; producció no canvia. Llavors buida *Advanced*, desa i, de seguida, executa `cd /opt/perseida && sh install-npm-advanced.sh nginx-proxy-manager` al servidor (el CD ja hi ha copiat els fitxers), o torna a llançar el job del CD. Comprova que `curl.exe -s -o NUL -w "%{http_code}" https://perseida.duckdns.org:40431/api/events` respon `200`, no `301` (TG-670).
 4. **Comprova-ho** (en local, amb `-k` perquè el certificat és autosignat):
 
    ```bash
@@ -406,26 +455,28 @@ El panell només escolta a `127.0.0.1`, mai des de fora. El primer cop que hi en
 
 ### Límit de peticions
 
-Els endpoints públics d'esdeveniments (`/api/events` i `/api/events/`, TG-351 i TG-51) admeten 600 peticions per minut entre tots els clients, amb una ràfega de 100 servida de cop. És un sol comptador compartit: a producció el NAT de la UPC reescriu la IP d'origen i el proxy no distingeix els clients (TG-643). Per sobre, el proxy respon `429` en `application/problem+json` amb `code: RATE_LIMITED`, `instance` i `Retry-After: 1`, sense arribar a l'API.
+Els endpoints públics d'esdeveniments (`/api/events` i `/api/events/`, TG-351 i TG-51) conserven el límit compartit de 600 peticions per minut i ràfega de 100. Els endpoints `/api/asteroids` mantenen el seu comptador propi `asteroids_per_ip`, perquè les designacions noves criden JPL. El NAT de la UPC fa que aquests límits d'entrada d'Nginx siguin compartits per tots els clients; les peticions que el superen reben `429` en problem+json amb `RATE_LIMITED`, `instance` i `Retry-After: 1`. El detall d'esdeveniment (`/api/events/{id}/details`, TG-55) manté aquest límit general. El sostre de sortida de l'USNO és provisional i per procés: 30 crides per minut amb ràfega de 5, compartit entre els clients i sense dependre de la IP, `lat` o `lon`; no hi ha cap quota numèrica oficial publicada i les peticions resoltes des de la cache no consumeixen crides. NPM desactiva els logs d'accés i d'error a la ubicació `/api/events` perquè els logs per defecte inclouen l'URI completa; això també suprimeix els diagnòstics d'error d'NPM per aquestes rutes. `rate-limit.conf` l'instal·la el CD amb la resta de la configuració avançada (issue #819, vegeu *Proxy host*).
+
+Seguir i deixar de seguir (`POST` i `DELETE` de `/api/users/{id}/follow`, TG-62) tenen el seu límit: zona `follow_per_ip` (10 peticions per segon, ràfega de 100, la mateixa clau que les altres) i el mateix 429 problem+json amb `RATE_LIMITED` i `Retry-After: 1`. La `location` és una regex ancorada a aquest camí, de manera que el perfil i les llistes de seguidors i seguits no queden dins del límit.
 
 - La zona (`limit_req_zone`) ha d'anar al bloc `http` de nginx, on la pestanya *Advanced* no arriba. És a `nginx-proxy-manager/http_top.conf`, que el Compose munta a `/data/nginx/custom/http_top.conf` (no en només lectura: en arrencar, NPM fa `chown` de tot `/data` i falla amb un fitxer de només lectura) (NPM l'inclou) i el CD copia a `/opt/perseida/nginx-proxy-manager/` amb `infra/scripts/install-http-top.sh`: NPM fa el fitxer de root en arrencar, així que l'script l'escriu amb un contenidor d'un sol ús de la imatge d'NPM (estigui el proxy en marxa o no) quan l'usuari del desplegament ja no el pot sobreescriure (hotfix 0.2.2).
-- La ubicació que l'aplica és `nginx-proxy-manager/rate-limit.conf` (pestanya *Advanced*). Fa servir la zona i el map `$events_problem_instance`, tots dos definits a `http_top.conf`.
+- La ubicació que l'aplica és `nginx-proxy-manager/rate-limit.conf` (la instal·la el CD a `server_proxy.conf`). Fa servir les zones i els map `$events_problem_instance` i `$asteroids_problem_instance`, tots definits a `http_top.conf`.
 
 > **L'ordre importa.** `rate-limit.conf` necessita la zona i el map d'`http_top.conf`. Si no hi són, nginx no arrenca i cau tot el proxy host.
 >
-> - **Per activar-lo:** primer desplega (el CD copia `http_top.conf` i recarrega nginx) i només després enganxa `rate-limit.conf` a *Advanced*.
-> - **Per retirar-lo** (o abans d'un revert que tregui el muntatge d'`http_top.conf`): primer esborra `rate-limit.conf` d'*Advanced* i desa, i només després desplega.
-> - **Si canvia la clau de la zona** (`$binary_remote_addr` → `$realip_remote_addr` a TG-643, o el revert d'aquest canvi): el reload no l'aplica. nginx rebutja una zona viva amb una clau diferent (`limit_req "events_per_ip" uses the "..." key while previously it used the "..." key`) i es queda amb la configuració antiga, però el pas del CD surt verd igualment: `nginx -t` no compara amb la zona viva i `nginx -s reload` només envia el senyal. Tampoc s'aplica cap desat d'*Advanced* fins que no es reinicia. Després d'aquest desplegament cal reiniciar el proxy (uns segons de tall): `cd /opt/perseida && docker compose restart reverse-proxy`. Comprova-ho amb `docker compose exec reverse-proxy nginx -T | grep limit_req_zone` (mostra el fitxer, no la zona viva, per això cal el reinici), mira que `docker compose logs reverse-proxy` no tingui aquest error, i només després torna a enganxar `rate-limit.conf` a *Advanced*.
+> - **Per activar-lo:** no cal fer res a mà: el CD copia `http_top.conf` i recarrega nginx abans d'instal·lar `rate-limit.conf`.
+> - **Per retirar-lo** (o abans d'un revert que tregui el muntatge d'`http_top.conf`): primer desplega sense els `location` de `rate-limit.conf` (el CD instal·la la resta), i només després treu el muntatge.
+> - **Si canvia la clau de la zona** (`$binary_remote_addr` → `$realip_remote_addr` a TG-643, o el revert d'aquest canvi): el reload no l'aplica. nginx rebutja una zona viva amb una clau diferent (`limit_req "events_per_ip" uses the "..." key while previously it used the "..." key`) i es queda amb la configuració antiga, però el pas del CD surt verd igualment: `nginx -t` no compara amb la zona viva i `nginx -s reload` només envia el senyal. Tampoc s'aplica cap desat d'*Advanced* fins que no es reinicia. Després d'aquest desplegament cal reiniciar el proxy (uns segons de tall): `cd /opt/perseida && docker compose restart reverse-proxy`. Comprova-ho amb `docker compose exec reverse-proxy nginx -T | grep limit_req_zone` (mostra el fitxer, no la zona viva, per això cal el reinici), mira que `docker compose logs reverse-proxy` no tingui aquest error, i només després torna a executar `sh install-npm-advanced.sh nginx-proxy-manager`.
 
 - `docker compose up` no recrea el proxy si només canvia el contingut d'`http_top.conf`, així que el CD valida i recarrega nginx després de cada desplegament (`nginx -t && nginx -s reload`). En local: `docker compose exec reverse-proxy nginx -s reload`.
-- Test: `bash infra/scripts/test-rate-limit.sh` (cal Docker; l'executa el job `proxy` de la CI). `bash infra/scripts/test-npm-startup.sh` arrenca la imatge real d'NPM amb el muntatge d'`http_top.conf` del Compose i comprova que s'aixeca i carrega la zona, i que amb un muntatge de només lectura falla (regressió del hotfix 0.2.1).
+- Test: `bash infra/scripts/test-rate-limit.sh` (cal Docker; l'executa el job `proxy` de la CI). `bash infra/scripts/test-npm-startup.sh` arrenca la imatge real d'NPM amb el muntatge d'`http_top.conf` del Compose i comprova que s'aixeca i carrega la zona, i que amb un muntatge de només lectura falla (regressió del hotfix 0.2.1). `bash infra/scripts/test-npm-advanced.sh` comprova amb la imatge real d'NPM que `install-npm-advanced.sh` instal·la la configuració sense duplicar-la i que no n'aplica una que nginx rebutgi o que xoqui amb la pestanya *Advanced* (issue #819).
 - El límit compta l'adreça de la connexió TCP (`$realip_remote_addr`), no la de `$remote_addr`: NPM es fia de la capçalera `X-Real-IP` quan la petició arriba d'una xarxa privada, i a producció totes hi arriben (NAT de la UPC), així que un client podria triar-se la clau. El test ho comprova amb una `X-Real-IP` falsa a cada petició (TG-643).
 
 ### Pàgines públiques (Google Auth Platform)
 
 Per publicar la pantalla d'inici de sessió com a *In production*, Google demana una pàgina principal, una política de privacitat i unes condicions del servei, totes públiques (TG-343). Són HTML estàtic a `nginx-proxy-manager/public/` (català, castellà i anglès a cada pàgina, sense scripts), que el Compose munta de només lectura a `/public` i el CD copia a `/opt/perseida/nginx-proxy-manager/public/`. `static.conf` les serveix a `/`, `/privacy` i `/terms` (coincidència exacta: la resta de camins continuen anant a l'API) amb una CSP sense scripts.
 
-- **Després del primer desplegament que les porti**, torna a enganxar el `static.conf` nou a *Advanced* (no es munta) i comprova:
+- **Després del primer desplegament que les porti**, comprova (el CD instal·la el `static.conf` nou):
 
   ```bash
   curl -sI https://perseida.duckdns.org:40431/ | head -1          # HTTP/2 200
@@ -442,10 +493,19 @@ Per publicar la pantalla d'inici de sessió com a *In production*, Google demana
 cd /opt/perseida
 # 1. Identificador de Google (clau de la sessió a Redis) i id de l'usuari.
 docker compose exec db sh -c 'psql -U "$POSTGRES_USER" -d "$POSTGRES_DB" "$@"' sh -c "SELECT u.id, i.subject FROM users u JOIN user_identities i ON i.user_id = u.id WHERE u.email = '<correu>';"
-# 2. Primer les files amb RESTRICT; esborrar l'usuari esborra en cascada publicacions, missatges, subscripcions i respostes del quiz.
+# 2. Imatges de les seves publicacions (TG-96): la cascada del pas 3 esborra les files, no els fitxers que
+#    NPM serveix en públic des de media_data, així que primer en desem els camins (posts/<uuid>.jpg).
+docker compose exec -T db sh -c 'psql -U "$POSTGRES_USER" -d "$POSTGRES_DB" "$@"' sh -At -c "SELECT image_path FROM posts WHERE user_id = '<id>' AND image_path IS NOT NULL;" > deleted-images.txt
+# 3. Primer les files amb RESTRICT; esborrar l'usuari esborra en cascada publicacions, missatges, subscripcions i respostes del quiz.
 docker compose exec db sh -c 'psql -U "$POSTGRES_USER" -d "$POSTGRES_DB" "$@"' sh -v ON_ERROR_STOP=1 -c "BEGIN; DELETE FROM user_achievements WHERE user_id = '<id>'; DELETE FROM daily_streaks WHERE user_id = '<id>'; DELETE FROM outings WHERE author_id = '<id>'; DELETE FROM user_identities WHERE user_id = '<id>'; DELETE FROM users WHERE id = '<id>'; COMMIT;"
-# 3. Sessions: els membres de user_sessions:<subject> són <sid>:<tipus>:<jti> i les claus, session:<tipus>:<jti>.
+# 4. Sessions: els membres de user_sessions:<subject> són <sid>:<tipus>:<jti> i les claus, session:<tipus>:<jti>.
 docker compose exec cache sh -c 'for m in $(redis-cli SMEMBERS user_sessions:<subject>); do redis-cli DEL "session:${m#*:}"; done; redis-cli DEL user_sessions:<subject>'
+# 5. Els fitxers d'imatge del pas 2 (els va escriure l'usuari de l'API, que els pot esborrar).
+#    deleted-images.txt sempre conserva les rutes que queden per esborrar: només se substitueix, per
+#    les que han fallat, quan el bucle ha recorregut tota la llista. Si `exec` falla o s'interromp, la
+#    llista queda sencera (esborrar un fitxer que ja no hi és no és cap error). Si la línia acaba amb
+#    error, torna-la a executar fins que acabi sense error i deleted-images.txt ja no hi sigui.
+docker compose exec -T api sh -c 'while read -r p; do rm -f "/app/media/$p" || echo "$p"; done' < deleted-images.txt > pending-images.tmp && mv pending-images.tmp deleted-images.txt && [ ! -s deleted-images.txt ] && rm deleted-images.txt
 ```
 
 Després, respon la petició des del correu d'equip.
@@ -457,6 +517,22 @@ Després, respon la petició des del correu d'equip.
 3. *Audience → Publish app*: l'estat passa a *In production*. Amb els àmbits `openid`, `email` i `profile`, Google no demana verificació.
 4. Inicia sessió a l'app amb un compte de Google que no sigui usuari de test.
 
+### Imatges de les publicacions (TG-96)
+
+L'API desa les imatges de les publicacions al volum `media_data` (`/app/media/posts/`), i NPM les serveix a `/media/posts/...` amb les capçaleres de `static.conf`. NPM accepta cossos de fins a 2000 MB (el seu `nginx.conf`); `security-headers.conf` ho rebaixa a 6 MB (`client_max_body_size`: una imatge de 5 MB i el seu text), de manera que una pujada més gran rep `413` del proxy abans d'arribar a l'API, amb el mateix problem+json i el mateix codi que l'API (`IMAGE_TOO_LARGE`). La `location` de /api/events de `rate-limit.conf` repeteix aquest `error_page`, perquè nginx descarta els heretats en una `location` que en té de propis.
+
+- El CD instal·la alhora els `security-headers.conf` i `rate-limit.conf` nous (issue #819): el segon fa servir la `location` del 413 del primer.
+- **Després del primer desplegament que ho porti**, dona el volum a l'usuari de l'API, una sola vegada. La imatge crea `/app/media` de l'`appuser` (uid 1001) i un volum nou n'hereta el propietari, però `perseida_media_data` ja existeix des de TG-89 i pot ser de root:
+
+     ```bash
+     cd /opt/perseida
+     docker compose exec -u 0 api chown 1001:1001 /app/media
+     docker compose exec api sh -c 'touch /app/media/.w && rm /app/media/.w'   # sense error: l'API hi pot escriure
+     ```
+
+- **Comprovació:** publica una publicació amb imatge des de l'app i obre'n la `image_url`; un cos de més de 6 MB respon `413` amb `"code":"IMAGE_TOO_LARGE"`.
+- **Test:** `bash infra/scripts/test-upload-size.sh` (cal Docker; l'executa el job `proxy` de la CI).
+
 ### Panell d'administració (TG-77)
 
 El CD compila el panell i el deixa al volum `admin_dist`; no es fa res a mà.
@@ -466,6 +542,37 @@ El CD compila el panell i el deixa al volum `admin_dist`; no es fa res a mà.
 3. Comprova-ho després d'un desplegament: `curl -sI https://<host>/admin/` respon 200, i `curl -s https://<host>/admin/panel` torna el mateix `index.html` (el proxy hi cau per a les rutes de la SPA).
 
 Test: `bash infra/scripts/test-admin-dist.sh` (cal Docker; la CI l'executa al job `proxy`). Fa servir un volum de prova i no toca mai el de producció.
+
+### Base de dades local de l'app web (expo-sqlite, TG-66)
+
+L'app guarda una base de dades SQLite local també a la web (React Native Web, el mateix paquet que el panell d'administració). `expo-sqlite` executa SQLite com a WebAssembly en un worker i necessita `SharedArrayBuffer`, així que la pàgina ha d'estar aïllada entre orígens. El bloc `location ^~ /admin/` de `nginx-proxy-manager/static.conf` hi afegeix:
+
+- `Cross-Origin-Embedder-Policy: credentialless` (al costat del `Cross-Origin-Opener-Policy: same-origin` que ja hi era). `credentialless`, no `require-corp`: les imatges de tercers sense `Cross-Origin-Resource-Policy` (APOD, tessel·les del mapa, avatars de Google) es continuen carregant, només que sense galetes. Safari no suporta `credentialless`: allà la pàgina no queda aïllada.
+- El login amb Google a la web és una redirecció sencera, no una finestra emergent (TG-849): amb COOP `same-origin`, la finestra perdria `window.opener` en passar per accounts.google.com. Google torna a `/admin/oauth/callback`, una ruta més de l'SPA amb les mateixes capçaleres.
+- `'wasm-unsafe-eval'` a `script-src`: permet compilar WebAssembly; `eval()` continua bloquejat.
+- `worker-src 'self' blob:`: amb la pàgina aïllada, Expo crea el worker d'expo-sqlite des d'un URL `blob:`, que `script-src` no permet; sense aquesta directiva la base no s'obre mai i no surt cap error. Només afecta els workers.
+- Un `location ~* \.wasm$` niat que serveix els `.wasm` com a `application/wasm`: el `mime.types` de la imatge de NPM no té `wasm` i els enviaria com a `application/octet-stream`. Un `.wasm` que no és al paquet dona 404.
+- `frame-src https://www.youtube.com`: l'únic host de vídeo de la pàgina de l'APOD (TG-832). `apod.nasa.gov` no s'hi permet: redirigeix a `science.nasa.gov`, que envia `X-Frame-Options: SAMEORIGIN` i no es pot emmarcar. Firefox no té iframes `credentialless`, així que en aquesta pàgina aïllada no pot mostrar el reproductor de YouTube: l'app mostra un enllaç que obre el vídeo en una pestanya nova (`ApodVideo.web.tsx`).
+
+En desenvolupament, `frontend/metro.config.js` envia les mateixes dues capçaleres des del servidor de Metro i empaqueta els `.wasm` com a asset (documentació d'Expo, expo-sqlite, *Web setup*).
+
+**Després del primer desplegament que ho porti**, torna a enganxar el `static.conf` nou a *Advanced* (substitueix la còpia vella, no n'afegeixis una segona) i comprova:
+
+```bash
+curl -sI https://perseida.duckdns.org:40431/admin/ | grep -i '^cross-origin'
+# Cross-Origin-Opener-Policy: same-origin
+# Cross-Origin-Embedder-Policy: credentialless
+curl -sI https://perseida.duckdns.org:40431/admin/ | grep -io "script-src [^;]*"
+# script-src 'self' 'wasm-unsafe-eval'
+curl -sI https://perseida.duckdns.org:40431/admin/ | grep -io "worker-src [^;]*"
+# worker-src 'self' blob:
+curl -sI "https://perseida.duckdns.org:40431/admin/assets/<camí del .wasm al paquet>" | grep -i '^content-type'
+# Content-Type: application/wasm
+```
+
+El camí del `.wasm` és al paquet (`find <paquet> -name '*.wasm'` després d'`expo export --platform web`). A la consola del navegador de `/admin/`, `crossOriginIsolated` ha de ser `true` (Chrome, Edge, Firefox).
+
+Test: `bash infra/scripts/test-admin-headers.sh` (cal Docker; la CI l'executa al job `proxy`). Serveix un paquet de prova amb `static.conf` i el `mime.types` de la imatge de NPM.
 
 ### Volums
 

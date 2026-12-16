@@ -5,6 +5,9 @@ import AppLayout, { SESSION_REFRESH_INTERVAL_MS } from '../../../app/(app)/_layo
 import * as startupLanguage from '../../language/hooks/useStartupLanguage';
 import * as refreshTokenModule from '../api/refreshToken';
 import * as tokenStorage from '../tokenStorage';
+import { currentUserProviders } from '../../../../__mocks__/currentUser';
+import { mockUserProfile } from '../../../../__mocks__/profile';
+import { currentUserKeys } from '../hooks/useCurrentUser';
 
 const mockReplace = jest.fn();
 const mockRouter = { replace: mockReplace };
@@ -28,6 +31,7 @@ const renderLayout = () =>
     <SafeAreaProvider initialMetrics={SAFE_AREA}>
       <AppLayout />
     </SafeAreaProvider>,
+    { wrapper: currentUserProviders().wrapper },
   );
 
 describe('AppLayout Route Guard & Session Renewal (TG-43 #233)', () => {
@@ -252,5 +256,36 @@ describe('AppLayout Route Guard & Session Renewal (TG-43 #233)', () => {
     await waitFor(() => {
       expect(mockReplace).toHaveBeenCalledWith('/login');
     });
+  });
+});
+
+describe('AppLayout and the signed-in person (TG-66)', () => {
+  afterEach(() => {
+    jest.restoreAllMocks();
+  });
+
+  it('reads the person with the QueryClient of its provider, once the session is ready', async () => {
+    jest.spyOn(tokenStorage, 'getTokens').mockResolvedValue({
+      accessToken: 'valid-acc',
+      refreshToken: 'valid-ref',
+    });
+    jest.spyOn(refreshTokenModule, 'refreshSession').mockResolvedValue({
+      access_token: 'new-acc',
+      refresh_token: 'new-ref',
+      token_type: 'bearer',
+      expires_in: 900,
+    });
+    const { client, wrapper } = currentUserProviders();
+
+    await act(async () => {
+      render(
+        <SafeAreaProvider initialMetrics={SAFE_AREA}>
+          <AppLayout />
+        </SafeAreaProvider>,
+        { wrapper },
+      );
+    });
+
+    await waitFor(() => expect(client.getQueryData(currentUserKeys.me())).toEqual(mockUserProfile));
   });
 });

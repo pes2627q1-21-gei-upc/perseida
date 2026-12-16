@@ -29,7 +29,6 @@ def service(env: DirectChatHarness) -> DirectChatService:
         env.blocks,
         env.users,
         env.chat,
-        env.chat,
         env.broadcaster,
         env.push,
     )

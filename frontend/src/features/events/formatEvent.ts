@@ -1,7 +1,7 @@
 import type { TFunction } from 'i18next';
 
 import type { AstronomicalEvent } from './api/getEvents';
-import type { ClassifiedEvent } from './classifyEvents';
+import { type ClassifiedEvent, hasEnded } from './classifyEvents';
 
 type When = Pick<AstronomicalEvent, 'starts_at' | 'ends_at'>;
 
@@ -67,6 +67,7 @@ export function formatEventWhere(
 /** Name of an event for screen readers: title, category and, if so, that it is happening now. */
 export function describeEvent(event: ClassifiedEvent, t: TFunction) {
   const parts = [event.title, t(`events.category.${event.category}`)];
-  if (event.status === 'active') parts.push(t('events.status.active'));
+  if (hasEnded(event)) parts.push(t('events.status.ended'));
+  else if (event.status === 'active') parts.push(t('events.status.active'));
   return parts.join(', ');
 }

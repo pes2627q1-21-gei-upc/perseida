@@ -21,3 +21,19 @@ class SqlChatUserDirectory:
         with database_errors():
             async with self._session_factory() as session:
                 return bool(await session.scalar(statement))
+
+
+class SqlSenderNameLookup:
+    """Reads ``users.display_name``: one query per key, ``None`` if unknown."""
+
+    def __init__(self, session_factory: async_sessionmaker[AsyncSession]) -> None:
+        self._session_factory = session_factory
+
+    async def display_name(self, user_id: uuid.UUID) -> str | None:
+        statement = select(col(UserRow.display_name)).where(
+            col(UserRow.id) == user_id, col(UserRow.deleted_at).is_(None)
+        )
+        with database_errors():
+            async with self._session_factory() as session:
+                name = await session.scalar(statement)
+        return name or None

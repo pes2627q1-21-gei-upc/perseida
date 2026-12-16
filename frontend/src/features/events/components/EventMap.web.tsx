@@ -3,7 +3,6 @@ import 'leaflet/dist/leaflet.css';
 import { divIcon } from 'leaflet';
 import { useEffect, useMemo, useRef } from 'react';
 import { useTranslation } from 'react-i18next';
-import { useReducedMotion } from 'react-native-reanimated';
 import {
   AttributionControl,
   MapContainer,
@@ -14,6 +13,7 @@ import {
 } from 'react-leaflet';
 
 import { useTheme } from '../../../shared/theme';
+import { useCalmMotion } from '../../../shared/ui/useCalmMotion';
 import { MARKER_SIZE, markerCss, markerIconHtml, markerPalette } from './markerIcon';
 import {
   BASE_MAP_ATTRIBUTION,
@@ -23,6 +23,7 @@ import {
   FIT_BOUNDS_OPTIONS,
   MAP_ATTRIBUTION_PREFIX,
   type MapMarker,
+  WORLD_BOUNDS,
   WORLD_CENTER,
   WORLD_ZOOM,
 } from '../../../shared/map/mapTiles';
@@ -61,6 +62,27 @@ function InvalidateOnResize() {
 }
 
 /**
+ * Keeps the world filling the map (TG-966): the lowest zoom is the one where the world fills its
+ * height, worked out again whenever the map changes size. It goes back to 0 first, since
+ * getBoundsZoom never answers below the current minimum.
+ */
+function FillWithWorld() {
+  const map = useMap();
+  useEffect(() => {
+    const fill = () => {
+      map.setMinZoom(0);
+      map.setMinZoom(map.getBoundsZoom(WORLD_BOUNDS, true));
+    };
+    fill();
+    map.on('resize', fill);
+    return () => {
+      map.off('resize', fill);
+    };
+  }, [map]);
+  return null;
+}
+
+/**
  * Puts the CSS of the orbs in the page while the map is shown. It goes in as `textContent`,
  * which can never become markup; it is built from our constants and theme tokens only.
  */
@@ -91,7 +113,7 @@ function orbIcon(marker: MapMarker) {
 export function EventMap({ markers, label, onSelect }: EventMapProps) {
   const { t } = useTranslation();
   const { colors } = useTheme();
-  const reduceMotion = useReducedMotion();
+  const reduceMotion = useCalmMotion();
   const palette = useMemo(() => markerPalette(colors), [colors]);
   const css = useMemo(() => markerCss(palette, { reduceMotion }), [palette, reduceMotion]);
   useOrbStyles(css);
@@ -103,6 +125,8 @@ export function EventMap({ markers, label, onSelect }: EventMapProps) {
         center={WORLD_CENTER}
         zoom={WORLD_ZOOM}
         worldCopyJump
+        maxBounds={WORLD_BOUNDS}
+        maxBoundsViscosity={1}
         zoomControl={false}
         attributionControl={false}
         style={{ height: '100%', width: '100%', background: palette.background }}
@@ -129,6 +153,9 @@ export function EventMap({ markers, label, onSelect }: EventMapProps) {
           zoomInTitle={t('events.map.zoomIn')}
           zoomOutTitle={t('events.map.zoomOut')}
         />
+        {/* Before FitToMarkers: fitBounds animates, and while it does Leaflet does not bring the
+            zoom up to a minimum set later, so the map would end below it (TG-966). */}
+        <FillWithWorld />
         <FitToMarkers markers={markers} />
         <InvalidateOnResize />
       </MapContainer>

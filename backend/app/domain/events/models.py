@@ -2,7 +2,7 @@ import uuid
 from collections.abc import Iterable
 from datetime import UTC, date, datetime, time, timedelta
 from enum import StrEnum
-from typing import Annotated, Self
+from typing import Annotated, Any, Self
 
 from pydantic import (
     AwareDatetime,
@@ -61,6 +61,9 @@ class _EventData(BaseModel):
     ends_at: AwareDatetime
     location: Location | None = None
     source_url: str | None = None
+    # Technical data of the category (TG-55) as the JSON object the source
+    # gives it; None when it gives none. ``technical_data.py`` types it.
+    technical_data: dict[str, Any] | None = None
 
     @model_validator(mode="after")
     def _end_not_before_start(self) -> Self:

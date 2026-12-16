@@ -8,6 +8,12 @@ import { buildLeafletHtml } from './leafletHtml';
 import { markerPalette } from './markerIcon';
 import type { MapMarker } from '../../../shared/map/mapTiles';
 
+// A screen reader switched on or off by the test (TG-833).
+let mockScreenReader = false;
+jest.mock('../../../shared/ui/useScreenReaderEnabled', () => ({
+  useScreenReaderEnabled: () => mockScreenReader,
+}));
+
 // The native WebView does not run under Jest: a plain View keeps its props for the assertions.
 jest.mock('react-native-webview', () => {
   const { View } = jest.requireActual('react-native');
@@ -33,6 +39,10 @@ function message(data: string) {
   return { nativeEvent: { data } };
 }
 
+beforeEach(() => {
+  mockScreenReader = false;
+});
+
 afterEach(() => {
   jest.restoreAllMocks();
 });
@@ -55,6 +65,31 @@ describe('EventMap (mobile)', () => {
     jest.spyOn(Reanimated, 'useReducedMotion').mockReturnValue(true);
 
     await render(<EventMap markers={MARKERS} label={LABEL} onSelect={jest.fn()} />);
+
+    const style = { palette: markerPalette(colors.dia), reduceMotion: true };
+    expect(screen.getByLabelText(LABEL).props.source).toEqual({
+      html: buildLeafletHtml(MARKERS, LABEL, style, ZOOM),
+    });
+  });
+
+  it('freezes the halo with a screen reader on: an endless pulse makes TalkBack lose the focus', async () => {
+    mockScreenReader = true;
+
+    await render(<EventMap markers={MARKERS} label={LABEL} onSelect={jest.fn()} />);
+
+    const style = { palette: markerPalette(colors.dia), reduceMotion: true };
+    expect(screen.getByLabelText(LABEL).props.source).toEqual({
+      html: buildLeafletHtml(MARKERS, LABEL, style, ZOOM),
+    });
+  });
+
+  it('freezes the halo when a screen reader is switched on after the first render', async () => {
+    const { rerender } = await render(
+      <EventMap markers={MARKERS} label={LABEL} onSelect={jest.fn()} />,
+    );
+
+    mockScreenReader = true;
+    await rerender(<EventMap markers={MARKERS} label={LABEL} onSelect={jest.fn()} />);
 
     const style = { palette: markerPalette(colors.dia), reduceMotion: true };
     expect(screen.getByLabelText(LABEL).props.source).toEqual({

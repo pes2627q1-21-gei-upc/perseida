@@ -72,9 +72,7 @@ describe('buildChatItems (TG-469)', () => {
   });
 
   it('shows pending messages even when the history is empty, with no day separator', () => {
-    const pending: OutgoingMessage[] = [
-      { clientMessageId: 'c1', text: 'Hola', status: 'uncertain' },
-    ];
+    const pending: OutgoingMessage[] = [{ clientMessageId: 'c1', text: 'Hola', status: 'sending' }];
 
     expect(shape(build([], { pending }))).toEqual(['p:c1']);
   });

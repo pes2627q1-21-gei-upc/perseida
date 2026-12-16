@@ -1,28 +1,34 @@
 import { useIsFocused, useRouter } from 'expo-router';
-import { type ReactNode, useCallback, useMemo, useState } from 'react';
+import { type ReactNode, useCallback, useEffect, useMemo, useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { Platform, StyleSheet, View } from 'react-native';
+import { AccessibilityInfo, Platform, StyleSheet, View } from 'react-native';
 
 import {
   type ClassifiedEvent,
   type EventFilter,
   filterEvents,
+  statusOn,
 } from '../../features/events/classifyEvents';
-import { EventList } from '../../features/events/components/EventList';
 import { EventMap } from '../../features/events/components/EventMap';
 import { EventSheet } from '../../features/events/components/EventSheet';
 import { MapStatus } from '../../features/events/components/MapStatus';
-import { type EventsView, MapControls } from '../../features/events/components/MapControls';
+import { MapControls } from '../../features/events/components/MapControls';
 import { MapTopBar } from '../../features/events/components/MapTopBar';
 import { toMapMarkers, toOutingMarkers } from '../../features/events/eventMarkers';
 import { describeEvent } from '../../features/events/formatEvent';
-import { hiddenLayerProps } from '../../features/events/hiddenLayer';
+import { useEventSearch } from '../../features/events/hooks/useEventSearch';
+import { useOpenEvent } from '../../features/events/hooks/useOpenEvent';
+import { useEventSheetActions } from '../../features/events/hooks/useEventSheetActions';
 import { useMapEvents } from '../../features/events/hooks/useEvents';
+import { useReminderEvent } from '../../features/events/hooks/useReminderEvent';
+import { useMySubscriptions } from '../../features/events/hooks/useSubscriptions';
+import { useEventSearchFilters } from '../../features/events/EventSearchFiltersContext';
 import { useIsWide } from '../../features/events/useIsWide';
 import type { Outing } from '../../features/outings/api/outings';
 import { describeOuting } from '../../features/outings/formatOuting';
-import { useOutings } from '../../features/outings/hooks/useOutings';
+import { useLoadAllPages, useOutings } from '../../features/outings/hooks/useOutings';
 import { errorMessage } from '../../shared/errors';
+import { UpdatedAt } from '../../shared/offline/UpdatedAt';
 import { SkyBackground } from '../../shared/ui';
 
 const NO_EVENTS: ClassifiedEvent[] = [];
@@ -30,35 +36,75 @@ const NO_OUTINGS: Outing[] = [];
 const ALL_OUTINGS = {};
 
 /**
- * Events map (TG-52): active and upcoming events, as glass orbs on a map (only the ones with a
- * location) or as a list (all of them, also the ones visible from anywhere), filtered by
- * Active | Upcoming | Outings | All (All by default). The outings (TG-646) are markers of their
- * own on the map with Outings and All, and rows of the list (also the ones without a location);
- * a failure of the outings only warns in the controls with All and is the error with Outings.
- * The loading and error states follow the data the filter shows. A marker or a row opens the summary sheet.
- * Title on top, the controls at the bottom; loading, empty and error states float over the map
- * or the list. On wide screens the summary sits beside the map. The page only orchestrates:
- * data comes from the hook.
+ * Events map (TG-52): active and upcoming events with a location, as glass orbs on a map,
+ * filtered by Active | Upcoming | Outings | All (All by default), with agenda filters and
+ * Favorites layered on events. The outings (TG-646) are markers of their own with Outings and
+ * All; a failure of the outings only warns in the controls with All and is the error with Outings.
+ * The loading and error states follow the data the filter shows. A marker opens the summary sheet.
+ * The map is the only view (TG-728): the list of the events, also the ones visible from anywhere,
+ * is in the Agenda, and the "no location" state points there. Title on top, controls at the bottom;
+ * loading, empty and error states float over the map. On wide screens the summary sits beside the
+ * map. The page only orchestrates: data comes from the hooks.
  */
 export default function MapScreen() {
   const { t, i18n } = useTranslation();
   const router = useRouter();
   const focused = useIsFocused();
-  const [view, setView] = useState<EventsView>('map');
   const [filter, setFilter] = useState<EventFilter>('all');
-  const [selectedId, setSelectedId] = useState<string | null>(null);
-  const [barBottom, setBarBottom] = useState(0);
-  const { data, error: eventsError, isFetching, refetch } = useMapEvents();
+  const [selectedOutingId, setSelectedOutingId] = useState<string | null>(null);
+  const [favoritesOnly, setFavoritesOnly] = useState(false);
+  const { categories, toggleCategory, range, setRange, nearOn, setNearOn, location } =
+    useEventSearchFilters();
+  const { data, dataUpdatedAt, error: eventsError, isFetching, refetch } = useMapEvents();
   const outingsQuery = useOutings(ALL_OUTINGS);
+  const subscriptions = useMySubscriptions();
+  useLoadAllPages(outingsQuery);
   const wide = useIsWide();
-  const mapLayer = hiddenLayerProps(view === 'list', Platform.OS);
 
-  const outings = outingsQuery.data ?? NO_OUTINGS;
-  const onlyOutings = filter === 'outings';
-  const withOutings = onlyOutings || filter === 'all';
-  const events = data ? filterEvents(data, filter) : NO_EVENTS;
-  // The list has what the filter selects, outings too (also the ones without a location).
-  const listOutings = withOutings ? outings : NO_OUTINGS;
+  const outings = useMemo(
+    () => outingsQuery.data?.pages.flatMap((page) => page.outings) ?? NO_OUTINGS,
+    [outingsQuery.data],
+  );
+  const nearShown = nearOn && location.status !== 'denied';
+  const near = nearOn && location.status === 'granted' ? location.position : null;
+  const locationMessage = {
+    idle: undefined,
+    granted: undefined,
+    locating: nearOn ? t('events.search.near.locating') : undefined,
+    denied: t('events.search.near.denied'),
+    unavailable: t('events.search.near.unavailable'),
+  }[location.status];
+  const onlyOutings = filter === 'outings' && !favoritesOnly;
+  const withOutings = !favoritesOnly && (onlyOutings || filter === 'all');
+  const searchEnabled =
+    !onlyOutings && (categories.length > 0 || range !== 30 || near !== null || favoritesOnly);
+  const search = useEventSearch({ categories, range, near }, searchEnabled);
+  const searchData =
+    search.data !== undefined && !search.isPlaceholderData ? search.data : undefined;
+  const searchedEvents = useMemo(
+    () => (searchData ?? []).map((event) => ({ ...event, status: statusOn(event, new Date()) })),
+    [searchData],
+  );
+  const followedIds = useMemo(
+    () => new Set(subscriptions.data?.map((event) => event.id) ?? []),
+    [subscriptions.data],
+  );
+  const filteredSearchEvents = useMemo(
+    () =>
+      favoritesOnly ? searchedEvents.filter((event) => followedIds.has(event.id)) : searchedEvents,
+    [favoritesOnly, followedIds, searchedEvents],
+  );
+  const events = useMemo(
+    () =>
+      filter === 'outings'
+        ? NO_EVENTS
+        : searchEnabled
+          ? filteredSearchEvents.filter((event) => filter === 'all' || event.status === filter)
+          : data
+            ? filterEvents(data, filter)
+            : NO_EVENTS,
+    [data, filter, filteredSearchEvents, searchEnabled],
+  );
   const markers = useMemo(
     () => [
       ...toMapMarkers(events, (event) => describeEvent(event, t)),
@@ -68,21 +114,92 @@ export default function MapScreen() {
     ],
     [events, outings, withOutings, t, i18n.language],
   );
-  // Looked up in every event and outing, so the sheet stays open if the filter changes behind it.
-  const selected = data?.all.find((event) => event.id === selectedId) ?? null;
   // A failure of the outings only warns in the controls with the All filter; with Outings it is the error.
   const outingsError = withOutings ? outingsQuery.error : null;
   const outingsWarning = outingsError
     ? errorMessage(t, outingsError.code, outingsError.retryable)
     : undefined;
-  const selectedOuting = outings.find((outing) => outing.id === selectedId) ?? null;
-  const closeSheet = useCallback(() => setSelectedId(null), []);
+  const selectedOuting = useMemo(
+    () =>
+      selectedOutingId ? (outings.find((outing) => outing.id === selectedOutingId) ?? null) : null,
+    [outings, selectedOutingId],
+  );
+  const openEvent = useOpenEvent();
+  const closeSheet = useCallback(() => {
+    setSelectedOutingId(null);
+  }, []);
+  const selectMapItem = useCallback(
+    (id: string) => {
+      const event =
+        events.find((item) => item.id === id) ??
+        data?.all.find((item) => item.id === id) ??
+        searchedEvents.find((item) => item.id === id);
+      if (event) {
+        setSelectedOutingId(null);
+        openEvent(event);
+        return;
+      }
+      const outingId = outings.find((item) => item.id === id)?.id;
+      if (outingId) setSelectedOutingId(outingId);
+    },
+    [data?.all, events, openEvent, outings, searchedEvents],
+  );
+  const openReminder = useCallback(
+    (event: ClassifiedEvent) => {
+      setSelectedOutingId(null);
+      openEvent(event);
+    },
+    [openEvent],
+  );
+  const sheetActions = useEventSheetActions();
+  // A reminder tap lands here with ?eventId=: open that event, or say it is no longer available
+  // (it may exist but be over).
+  const reminder = useReminderEvent({
+    events: data?.all,
+    isFetching,
+    refetch,
+    onOpen: openReminder,
+    onUnavailable: closeSheet,
+  });
+  const subscriptionError = subscriptions.isError ? subscriptions.error : undefined;
+  const retrySubscriptions = subscriptionError?.retryable
+    ? () => void subscriptions.refetch()
+    : undefined;
+
+  useEffect(() => {
+    if (focused && locationMessage && Platform.OS === 'ios') {
+      AccessibilityInfo.announceForAccessibility(locationMessage);
+    }
+  }, [focused, locationMessage]);
 
   // The Outings filter does not need the events: it waits for, and fails with, the outings.
-  const source = onlyOutings ? outingsQuery : { data, error: eventsError, isFetching, refetch };
-  const shown = events.length + listOutings.length;
+  const source = onlyOutings
+    ? outingsQuery
+    : searchEnabled
+      ? {
+          data: searchData,
+          error: search.error ?? undefined,
+          isFetching: search.isFetching,
+          refetch: search.refetch,
+        }
+      : { data, error: eventsError, isFetching, refetch };
+  const shown = events.length + (withOutings ? outings.length : 0);
   let status: ReactNode = null;
-  if (!source.data) {
+  if (reminder.status === 'error' && reminder.error) {
+    status = (
+      <MapStatus
+        state="error"
+        code={reminder.error.code}
+        onRetry={reminder.error.retryable ? reminder.retry : undefined}
+      />
+    );
+  } else if (reminder.status === 'checking') {
+    status = <MapStatus state="loading" />;
+  } else if (reminder.notFound) {
+    status = (
+      <MapStatus state="error" code="REMINDER_EVENT_UNAVAILABLE" onDismiss={reminder.dismiss} />
+    );
+  } else if (!source.data) {
     // A retry shows the loading state again until the new answer arrives.
     status =
       source.error && !source.isFetching ? (
@@ -99,17 +216,16 @@ export default function MapScreen() {
     // the outings does not hold the events back (it only warns in the controls).
     status = <MapStatus state="loading" />;
   } else if (shown === 0) {
-    status = <MapStatus state="empty" message={t(`events.empty.${filter}`)} />;
-  } else if (view === 'map' && markers.length === 0) {
-    status = <MapStatus state="noLocation" onShowList={() => setView('list')} />;
+    status = (
+      <MapStatus
+        state="empty"
+        message={searchEnabled ? t('events.search.empty') : t(`events.empty.${filter}`)}
+      />
+    );
+  } else if (markers.length === 0) {
+    // The ones without a location are in the Agenda (TG-728).
+    status = <MapStatus state="noLocation" onShowAgenda={() => router.push('/events')} />;
   }
-
-  const showOutings = (eventId: string) =>
-    router.push({ pathname: '/outings', params: { eventId } });
-
-  const openOuting = (outingId: string) => router.push(`/outings/${outingId}`);
-
-  const showMeetingPoints = (eventId: string) => router.push(`/meeting-points/${eventId}`);
 
   function goBack() {
     // Opened from a link there is nowhere to go back to: go home instead.
@@ -117,61 +233,62 @@ export default function MapScreen() {
     else router.replace('/');
   }
 
+  function toggleNear(enabled: boolean) {
+    setNearOn(enabled);
+  }
+
   return (
     <SkyBackground>
       <View style={[StyleSheet.absoluteFill, wide && styles.row]}>
         <View style={styles.fill}>
-          <MapTopBar onBack={goBack} onLayout={setBarBottom} />
+          <MapTopBar onBack={goBack} />
           <View style={styles.fill}>
-            {/* The map is never unmounted: a new mount reloads it and loses the zoom and
-                position. Under the list it stays laid out but invisible, untouchable and out
-                of the accessibility tree, on native and on the web (`hiddenLayerProps`). */}
-            <View testID="map-area" {...mapLayer} style={[styles.fill, mapLayer.style]}>
-              <EventMap markers={markers} label={t('events.map.label')} onSelect={setSelectedId} />
+            <View testID="map-area" style={styles.fill}>
+              <EventMap markers={markers} label={t('events.map.label')} onSelect={selectMapItem} />
             </View>
-            {view === 'list' && (
-              <View style={StyleSheet.absoluteFill}>
-                <EventList
-                  events={events}
-                  outings={listOutings}
-                  label={t('events.list.label')}
-                  topInset={barBottom}
-                  onSelect={setSelectedId}
-                />
-              </View>
-            )}
             {status}
           </View>
+          <UpdatedAt
+            at={
+              onlyOutings
+                ? outingsQuery.dataUpdatedAt
+                : searchEnabled
+                  ? search.dataUpdatedAt
+                  : data
+                    ? dataUpdatedAt
+                    : 0
+            }
+          />
           <MapControls
-            view={view}
-            onViewChange={setView}
             filter={filter}
             onFilterChange={setFilter}
+            categories={categories}
+            onCategoryToggle={toggleCategory}
+            range={range}
+            onRangeChange={setRange}
+            nearOn={nearShown}
+            onNearChange={toggleNear}
+            onUseLocation={() => void location.request()}
+            locationStatus={location.status}
+            nearDisabled={location.status === 'denied'}
+            locationMessage={locationMessage}
+            favoritesOnly={favoritesOnly}
+            onFavoritesChange={setFavoritesOnly}
+            favoritesDisabled={subscriptions.data === undefined}
+            subscriptionsError={subscriptionError}
+            onRetrySubscriptions={retrySubscriptions}
             outingsWarning={outingsWarning}
           />
         </View>
-        {wide && (
-          <EventSheet
-            side
-            event={selected}
-            outing={selectedOuting}
-            onClose={closeSheet}
-            onShowOutings={showOutings}
-            onShowMeetingPoints={showMeetingPoints}
-            onOpenOuting={openOuting}
-          />
-        )}
+        {wide && <EventSheet side outing={selectedOuting} onClose={closeSheet} {...sheetActions} />}
       </View>
       {/* On phones the sheet is a Modal, over every screen: it hides while another screen is
           on top and comes back, with the same event, on going back to the map (TG-352). */}
       {!wide && (
         <EventSheet
-          event={focused ? selected : null}
           outing={focused ? selectedOuting : null}
           onClose={closeSheet}
-          onShowOutings={showOutings}
-          onShowMeetingPoints={showMeetingPoints}
-          onOpenOuting={openOuting}
+          {...sheetActions}
         />
       )}
     </SkyBackground>

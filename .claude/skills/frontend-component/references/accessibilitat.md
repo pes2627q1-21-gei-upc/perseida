@@ -6,6 +6,7 @@ Requisit del projecte: tot el que es fa al frontend (app mòbil i panell d'admin
 
 ## 1. Lectors de pantalla (TalkBack i VoiceOver) i i18n
 - Tot element interactiu i tota imatge informativa té rol i nom accessibles: `accessibilityRole`, `accessibilityLabel`, `accessibilityHint` (si cal) i `accessibilityState` (`disabled`, `selected`, `busy`, `expanded`, `checked`).
+- **Botó-commutador i `selected` (TG-666):** a la web (react-native-web) `accessibilityState.selected` no arriba com a estat al DOM (no hi ha `aria-selected` en un botó) i el lector no anuncia res. L'estat d'un botó-commutador a web va amb `aria-pressed`; si l'etiqueta ja canvia amb l'estat (p. ex. «Segueix X» / «Deixa de seguir X») no cal cap estat, i **no s'ha de posar `selected`**. Si un commutador canvia entre dos components diferents, torna-hi el focus (`moveFocusTo`) perquè el que el tenia es desmunta.
 - Icones i bombolles/estels decoratius, amagats al lector (`accessibilityElementsHidden` / `importantForAccessibility="no-hide-descendants"`).
 - L'ordre de lectura coincideix amb l'ordre visual; els títols de pantalla són anunciats (`accessibilityRole="header"`).
 - Els canvis dinàmics s'anuncien: toasts i errors com a *live region* (`accessibilityLiveRegion` a Android, `AccessibilityInfo.announceForAccessibility` a iOS; a web, `role="alert"`/`aria-live`). Si l'anunci és `polite` o `assertive` per a cada cas: **a validar amb l'humà**.
@@ -46,6 +47,7 @@ Requisit del projecte: tot el que es fa al frontend (app mòbil i panell d'admin
 ## Checklist d'accessibilitat (WCAG 2.2 AA)
 - [ ] Rol, nom i estat accessibles a cada element interactiu; decoratius amagats; textos per i18n (ca/es/en).
 - [ ] Ordre de lectura i de focus correcte; títols de pantalla; canvis dinàmics anunciats.
+- [ ] Cada missatge que apareix sol (error, estat) s'anuncia a Android **i** a iOS: `accessibilityLiveRegion` i `useAnnounceOnIos`. `accessibilityRole="alert"` sol no n'hi ha prou (TG-352, TG-858).
 - [ ] Text escalable sense retalls; contrast 4.5:1 / 3:1 sobre el fons real; informació no només amb color.
 - [ ] Reduce motion respectat i sense parpelleigs >3 Hz.
 - [ ] Teclat i focus visible (admin web); objectius ≥44 pt; alternativa a l'arrossegament.

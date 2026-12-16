@@ -1,8 +1,17 @@
 import { render, screen } from '@testing-library/react-native';
 import { Text } from 'react-native';
 
+import { withRepeat } from 'react-native-reanimated';
+
 import { LakeBanks, LakeWater } from './Lake';
 import { SkyBackground } from './SkyBackground';
+import { useScreenReaderEnabled } from './useScreenReaderEnabled';
+
+jest.mock('./useScreenReaderEnabled', () => ({ useScreenReaderEnabled: jest.fn(() => false) }));
+jest.mock('react-native-reanimated', () => {
+  const actual = jest.requireActual('../../../__mocks__/react-native-reanimated');
+  return { __esModule: true, ...actual, withRepeat: jest.fn(actual.withRepeat) };
+});
 
 type Node = { type?: string; props?: Record<string, unknown>; children?: (Node | string)[] | null };
 
@@ -69,5 +78,21 @@ describe('lake layers', () => {
     );
 
     expect(screen.getByText('content')).toBeOnTheScreen();
+  });
+});
+
+describe('lake loops (TG-833)', () => {
+  beforeEach(() => jest.mocked(withRepeat).mockClear());
+
+  it('loops the water when no screen reader is on', async () => {
+    jest.mocked(useScreenReaderEnabled).mockReturnValue(false);
+    await render(<LakeWater />);
+    expect(withRepeat).toHaveBeenCalled();
+  });
+
+  it('keeps the water still while a screen reader is on', async () => {
+    jest.mocked(useScreenReaderEnabled).mockReturnValue(true);
+    await render(<LakeWater />);
+    expect(withRepeat).not.toHaveBeenCalled();
   });
 });

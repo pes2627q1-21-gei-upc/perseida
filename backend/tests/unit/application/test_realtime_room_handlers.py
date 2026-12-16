@@ -453,7 +453,8 @@ async def test_a_room_without_handler_can_be_lost_too(harness: Harness) -> None:
 CASES: list[tuple[Exception, str, int]] = [
     (ValidationError("CHAT_MESSAGE_EMPTY"), "CHAT_MESSAGE_EMPTY", 422),
     (ValidationError("CHAT_MESSAGE_TOO_LONG"), "CHAT_MESSAGE_TOO_LONG", 422),
-    (BusinessRuleViolation("CHAT_MESSAGE_REJECTED"), "CHAT_MESSAGE_REJECTED", 422),
+    # TG-81: CHAT_MESSAGE_REJECTED is gone; a business rule keeps its own code.
+    (BusinessRuleViolation("CANNOT_MESSAGE_SELF"), "CANNOT_MESSAGE_SELF", 422),
     (ValidationError("VALIDATION_ERROR"), "VALIDATION_ERROR", 422),
     (NotFoundError("EVENT_NOT_FOUND"), "EVENT_NOT_FOUND", 404),
     (NotFoundError("CHAT_ROOM_NOT_FOUND"), "CHAT_ROOM_NOT_FOUND", 404),

@@ -1,20 +1,42 @@
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
-import { act, fireEvent, render, screen, waitFor } from '@testing-library/react-native';
+import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react-native';
 import * as Location from 'expo-location';
-import { AccessibilityInfo, AppState, type AppStateStatus, Platform } from 'react-native';
+import {
+  AccessibilityInfo,
+  AppState,
+  type AppStateStatus,
+  Platform,
+  StyleSheet,
+} from 'react-native';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
+import { BottomTabBarHeightContext } from 'expo-router/tabs';
 
 import { jsonResponse, problemResponse } from '../../../../__mocks__/apod';
-import { launchEvent, lunarEvent, solarEvent } from '../../../../__mocks__/events';
-import EventsRoute from '../../../app/(app)/events';
+import { launchEvent, lunarEvent, solarEvent, setToday } from '../../../../__mocks__/events';
+import { freezeUpdatedAt, setConnection, updatedAtText } from '../../../../__mocks__/updatedAt';
+import EventsRoute from '../../../app/(app)/events/index';
 import i18n from '../../../shared/i18n';
-import { buildTheme, touch } from '../../../shared/theme';
+import { buildTheme, spacing, touch } from '../../../shared/theme';
+import { eventKeys } from '../hooks/useEvents';
 import { saveTokens } from '../../auth/tokenStorage';
+import { EventSearchFiltersProvider } from '../EventSearchFiltersContext';
 import { formatEventWhen } from '../formatEvent';
 import { EventsScreen } from './EventsScreen';
 
 const mockRouter = { back: jest.fn(), canGoBack: jest.fn(() => true), push: jest.fn() };
-jest.mock('expo-router', () => ({ useRouter: () => mockRouter }));
+// Whether the Events tab is the screen on top (TG-671): false as if another screen had been
+// pushed over it, since the router is a mock here.
+let mockFocused = true;
+jest.mock('expo-router', () => ({ useRouter: () => mockRouter, useIsFocused: () => mockFocused }));
+
+jest.mock('react-native-reanimated', () => ({
+  __esModule: true,
+  ...jest.requireActual('../../../../__mocks__/react-native-reanimated'),
+}));
+
+// Phone layout unless a test asks for a wide screen (TG-671).
+let mockWide = false;
+jest.mock('../useIsWide', () => ({ useIsWide: () => mockWide }));
 
 jest.mock('expo-location', () => ({
   requestForegroundPermissionsAsync: jest.fn(),
@@ -127,12 +149,23 @@ function grantLocation() {
   position.mockResolvedValue({ coords: BARCELONA, timestamp: 0 } as Location.LocationObject);
 }
 
-async function renderScreen(Screen: () => React.JSX.Element = EventsScreen) {
+async function renderScreen(
+  Screen: () => React.JSX.Element = EventsScreen,
+  width = SAFE_AREA.frame.width,
+  height = SAFE_AREA.frame.height,
+  tabBarHeight = 0,
+) {
   return render(
-    <SafeAreaProvider initialMetrics={SAFE_AREA}>
-      <QueryClientProvider client={client}>
-        <Screen />
-      </QueryClientProvider>
+    <SafeAreaProvider
+      initialMetrics={{ ...SAFE_AREA, frame: { ...SAFE_AREA.frame, width, height } }}
+    >
+      <BottomTabBarHeightContext.Provider value={tabBarHeight}>
+        <QueryClientProvider client={client}>
+          <EventSearchFiltersProvider>
+            <Screen />
+          </EventSearchFiltersProvider>
+        </QueryClientProvider>
+      </BottomTabBarHeightContext.Provider>
     </SafeAreaProvider>,
   );
 }
@@ -149,12 +182,21 @@ beforeEach(async () => {
 });
 
 afterEach(() => {
+  mockFocused = true;
+  mockWide = false;
   client.clear();
   jest.clearAllMocks();
   jest.restoreAllMocks();
 });
 
+beforeEach(() => setToday());
+afterEach(() => jest.useRealTimers());
+
 describe('Events tab: filterable list of events (TG-51)', () => {
+  it('TG-361 exposes the personal-events tab to E2E', async () => {
+    await renderScreen();
+    expect(screen.getByTestId('events-tabs-mine')).toBeOnTheScreen();
+  });
   it('is the screen of the Events tab, no longer a «coming soon» screen', async () => {
     await renderScreen(EventsRoute);
 
@@ -174,11 +216,11 @@ describe('Events tab: filterable list of events (TG-51)', () => {
       expect(screen.getByText(formatEventWhen(launchEvent, 'ca'))).toBeTruthy();
     });
 
-    it('does nothing when a row is tapped: there is no event page yet', async () => {
+    it('makes each row a button that opens the summary of the event (TG-671)', async () => {
       await renderScreen();
       await screen.findByText(lunarEvent.title);
 
-      expect(screen.queryByRole('button', { name: /^Full Moon, / })).toBeNull();
+      expect(screen.getByRole('button', { name: /^Full Moon, / })).toBeTruthy();
     });
 
     it('asks by default for every category in the next 30 days, without location', async () => {
@@ -212,6 +254,16 @@ describe('Events tab: filterable list of events (TG-51)', () => {
 
       expect(mockRouter.push).toHaveBeenCalledWith('/map');
     });
+
+    it('keeps the last event and filter controls above the floating bar at 320×640', async () => {
+      const tabBarHeight = 76;
+      await renderScreen(EventsScreen, 320, 640, tabBarHeight);
+
+      const list = screen.getByTestId('events-list');
+      expect(
+        StyleSheet.flatten(list.props.contentContainerStyle).paddingBottom,
+      ).toBeGreaterThanOrEqual(tabBarHeight + spacing.lg);
+    });
   });
 
   describe('category filter (criterion 6)', () => {
@@ -223,6 +275,54 @@ describe('Events tab: filterable list of events (TG-51)', () => {
         expect(screen.getByRole('checkbox', { name, checked: false })).toBeTruthy();
       }
     });
+
+    it.each([
+      { name: 'narrow phone', width: 360, wide: false },
+      { name: 'wide screen', width: 1280, wide: true },
+    ])(
+      'TG-867 criterion 1 gives every category the same width at a $name viewport',
+      async ({ width, wide }) => {
+        mockWide = wide;
+        await renderScreen(EventsScreen, width);
+
+        const group = screen.getByLabelText(CATEGORIES());
+        const rows = group.children.filter((child) => typeof child !== 'string');
+        expect(rows).toHaveLength(2);
+        expect(StyleSheet.flatten(group.props.style)).toMatchObject({ gap: spacing.sm });
+        for (const row of rows) {
+          expect(within(row).getAllByRole('checkbox')).toHaveLength(2);
+          expect(StyleSheet.flatten(row.props.style)).toMatchObject({
+            flexDirection: 'row',
+            gap: spacing.sm,
+          });
+        }
+        const labels = [
+          t('events.category.lunar'),
+          t('events.category.solar'),
+          t('events.category.meteor_shower'),
+          t('events.category.launch'),
+        ];
+        const widthRules = labels.map((label) => {
+          let node = screen.getByRole('checkbox', { name: label });
+          while (node !== group) {
+            const style = StyleSheet.flatten(node.props.style);
+            if (style) {
+              if (style.width !== undefined) return `width:${style.width}`;
+              if (style.flexBasis !== undefined && style.flexBasis !== 'auto') {
+                return `basis:${style.flexBasis}`;
+              }
+              if (style.flex === 1) return 'flex:1';
+            }
+            if (!node.parent) break;
+            node = node.parent;
+          }
+          return null;
+        });
+
+        expect(widthRules.every((rule) => rule !== null)).toBe(true);
+        expect(new Set(widthRules.map((rule) => JSON.stringify(rule))).size).toBe(1);
+      },
+    );
 
     it('asks only for the chosen categories, and shows all of them again when none is left', async () => {
       // With categories the API answers only the full moon; without them, both events.
@@ -275,13 +375,17 @@ describe('Events tab: filterable list of events (TG-51)', () => {
   });
 
   describe('«Near me» (criteria 6 and 7)', () => {
-    it('asks for the permission only when it is turned on', async () => {
+    it('waits for “Use my location” after the person turns the filter on', async () => {
       grantLocation();
       await renderScreen();
       await screen.findByText(lunarEvent.title);
       expect(permission).not.toHaveBeenCalled();
 
       await fireEvent(screen.getByRole('switch', { name: NEAR() }), 'valueChange', true);
+      expect(permission).not.toHaveBeenCalled();
+      await fireEvent.press(
+        screen.getByRole('button', { name: t('events.search.near.useLocation') }),
+      );
 
       await waitFor(() => expect(permission).toHaveBeenCalledTimes(1));
     });
@@ -291,7 +395,7 @@ describe('Events tab: filterable list of events (TG-51)', () => {
       position.mockReturnValue(new Promise(() => undefined));
       await renderScreen();
 
-      await fireEvent(screen.getByRole('switch', { name: NEAR() }), 'valueChange', true);
+      await turnNearOn();
 
       expect(await screen.findByText(t('events.search.near.locating'))).toBeTruthy();
     });
@@ -301,7 +405,7 @@ describe('Events tab: filterable list of events (TG-51)', () => {
       await renderScreen();
       await screen.findByText(lunarEvent.title);
 
-      await fireEvent(screen.getByRole('switch', { name: NEAR() }), 'valueChange', true);
+      await turnNearOn();
 
       await waitFor(() => expect(lastQuery().get('lat')).toBe('41.3874'));
       expect(lastQuery().get('lon')).toBe('2.1686');
@@ -318,7 +422,7 @@ describe('Events tab: filterable list of events (TG-51)', () => {
       await renderScreen();
       await screen.findByText(lunarEvent.title);
 
-      await fireEvent(screen.getByRole('switch', { name: NEAR() }), 'valueChange', true);
+      await turnNearOn();
 
       expect(await screen.findByText(t('events.search.near.denied'))).toBeTruthy();
       const near = screen.getByRole('switch', { name: NEAR() });
@@ -437,6 +541,10 @@ function locationUnavailable() {
 
 async function turnNearOn() {
   await fireEvent(screen.getByRole('switch', { name: NEAR() }), 'valueChange', true);
+  const useLocation = screen.queryByRole('button', {
+    name: t('events.search.near.useLocation'),
+  });
+  if (useLocation) await fireEvent.press(useLocation);
 }
 
 const results = (count: number) => t('events.search.results', { count });
@@ -449,7 +557,9 @@ function listIsBusy(): boolean {
   return (
     (screen.root?.queryAll(
       (node) =>
-        (node.props.accessibilityState?.busy === true || node.props['aria-busy'] === true) &&
+        // Both: accessibilityState for native screen readers, aria-busy for the web.
+        node.props.accessibilityState?.busy === true &&
+        node.props['aria-busy'] === true &&
         node.queryAll(holdsRows).length > 0,
     ).length ?? 0) > 0
   );
@@ -603,7 +713,7 @@ describe('Events tab: review of TG-51', () => {
   });
 
   describe('location unavailable or permission changed (criterion 7)', () => {
-    it('turns off, but stays enabled, when the location is unavailable, and turning it on tries again', async () => {
+    it('keeps the nearby filter selected when location is unavailable, with an explicit retry', async () => {
       permission.mockResolvedValue({ status: 'granted' } as Location.LocationPermissionResponse);
       position
         .mockRejectedValueOnce(new Error('Location services are disabled'))
@@ -616,7 +726,7 @@ describe('Events tab: review of TG-51', () => {
       expect(await screen.findByText(t('events.search.near.unavailable'))).toBeTruthy();
       expect(screen.queryByText(t('events.search.near.denied'))).toBeNull();
       const near = screen.getByRole('switch', { name: NEAR() });
-      expect(near.props.value).toBe(false);
+      expect(near.props.value).toBe(true);
       expect(near).not.toBeDisabled();
 
       await turnNearOn();
@@ -667,7 +777,7 @@ describe('Events tab: thumb of the «Near me» switch (WCAG 1.4.11)', () => {
     await renderScreen();
     await screen.findByText(lunarEvent.title);
 
-    await fireEvent(screen.getByRole('switch', { name: NEAR() }), 'valueChange', true);
+    await turnNearOn();
 
     await waitFor(() =>
       expect(screen.getByRole('switch', { name: NEAR() }).props.value).toBe(true),
@@ -809,11 +919,11 @@ describe('Events tab: subscriptions (TG-53)', () => {
       expect(screen.queryByText(t('events.subscription.unavailable'))).toBeNull();
     });
 
-    it('keeps the rows themselves not pressable', async () => {
+    it('keeps the star a button of its own, beside the details that open the summary (TG-671)', async () => {
       await renderScreen();
       await screen.findByRole('button', { name: follow(lunarEvent.title) });
 
-      expect(screen.queryByRole('button', { name: /^Full Moon, / })).toBeNull();
+      expect(screen.getByRole('button', { name: /^Full Moon, / })).toBeTruthy();
     });
 
     it('marks the star at once and sends the PUT of the subscription', async () => {
@@ -946,5 +1056,172 @@ describe('Events tab: subscriptions (TG-53)', () => {
       ).toBeTruthy();
       expect(screen.getByText(lunarEvent.title)).toBeTruthy();
     });
+  });
+});
+
+/** The details of the row of the full moon: the button that opens its summary. */
+function fullMoonRow() {
+  return screen.getByRole('button', { name: /^Full Moon, Lluna, / });
+}
+
+// TG-964 (US TG-950): the summary of an event is a page (EventSummaryScreen), over the whole
+// screen and the same on phones and wide screens: the list no longer mounts a sheet nor a side
+// panel. A row leaves the event in the cache of the summary and goes to /events/summary/<id>.
+describe('Events tab: summary of an event from the list (TG-671, TG-964)', () => {
+  it('goes to the summary page of the event when its row is pressed on All', async () => {
+    await renderScreen();
+    await screen.findByText(lunarEvent.title);
+
+    await fireEvent.press(fullMoonRow());
+
+    expect(mockRouter.push).toHaveBeenCalledTimes(1);
+    expect(mockRouter.push).toHaveBeenCalledWith(`/events/summary/${lunarEvent.id}`);
+    // Neither a sheet nor a panel opens over or beside the list.
+    expect(screen.queryByTestId('event-sheet')).toBeNull();
+    expect(screen.queryByTestId('event-sheet-side')).toBeNull();
+    expect(screen.queryByRole('header', { name: lunarEvent.title })).toBeNull();
+  });
+
+  it('leaves the event of the row in the cache of the summary, as the page reads it', async () => {
+    await renderScreen();
+    await screen.findByText(lunarEvent.title);
+
+    await fireEvent.press(fullMoonRow());
+
+    expect(client.getQueryData(eventKeys.summary(lunarEvent.id))).toMatchObject({
+      id: lunarEvent.id,
+      title: lunarEvent.title,
+    });
+  });
+
+  it('goes to the summary page of the event when its row is pressed on Mine', async () => {
+    subscriptionsApi.mine = () => jsonResponse([solarEvent]);
+    await renderScreen();
+    await screen.findByText(launchEvent.title);
+    await openMine();
+    await screen.findByText(solarEvent.title);
+
+    await fireEvent.press(
+      screen.getByRole('button', { name: new RegExp(`^${solarEvent.title}, `) }),
+    );
+
+    expect(mockRouter.push).toHaveBeenCalledWith(`/events/summary/${solarEvent.id}`);
+    expect(client.getQueryData(eventKeys.summary(solarEvent.id))).toMatchObject({
+      id: solarEvent.id,
+    });
+    expect(screen.queryByTestId('event-sheet')).toBeNull();
+  });
+
+  it('does not go to the page when the star is pressed', async () => {
+    await renderScreen();
+    const star = await screen.findByRole('button', {
+      name: follow(lunarEvent.title),
+      disabled: false,
+    });
+
+    await fireEvent.press(star);
+
+    expect(mockRouter.push).not.toHaveBeenCalledWith(expect.stringContaining('/events/summary/'));
+    expect(client.getQueryData(eventKeys.summary(lunarEvent.id))).toBeUndefined();
+  });
+
+  it('keeps the list as it was, with its filters, while the page is open over it', async () => {
+    await renderScreen();
+    await screen.findByText(lunarEvent.title);
+    await fireEvent.press(screen.getByRole('checkbox', { name: t('events.category.lunar') }));
+    await waitFor(() => expect(lastQuery().get('category')).toBe('lunar'));
+    const list = screen.getByLabelText(CATEGORIES());
+
+    await fireEvent.press(fullMoonRow());
+
+    expect(
+      screen.getByRole('checkbox', { name: t('events.category.lunar'), checked: true }),
+    ).toBeTruthy();
+    // The same filters, not new ones: the list was not mounted again.
+    expect(screen.getByLabelText(CATEGORIES())).toBe(list);
+  });
+
+  it.each([
+    ['phones', false],
+    ['wide screens', true],
+  ])(
+    'does the same on %s: it never mounts a sheet or a side panel for an event',
+    async (_, wide) => {
+      mockWide = wide;
+      await renderScreen();
+      await screen.findByText(lunarEvent.title);
+      const tabs = screen.getByLabelText(t('events.tabs.label'));
+
+      await fireEvent.press(fullMoonRow());
+
+      expect(mockRouter.push).toHaveBeenCalledWith(`/events/summary/${lunarEvent.id}`);
+      expect(screen.queryByTestId('event-sheet')).toBeNull();
+      expect(screen.queryByTestId('event-sheet-side')).toBeNull();
+      expect(screen.getByLabelText(t('events.tabs.label'))).toBe(tabs);
+    },
+  );
+});
+
+/** The scroll view of the list: the host that holds the title and the tabs. */
+function listOf() {
+  let node = screen.getByLabelText(t('events.tabs.label')).parent;
+  while (node && node.type !== 'RCTScrollView') node = node.parent;
+  return node!;
+}
+
+// Layout of the screen (review of the mutants of the PR #211).
+describe('Events tab: layout (TG-671, TG-964)', () => {
+  it('fills the screen with the list, in a column on phones', async () => {
+    await renderScreen();
+    await screen.findByText(lunarEvent.title);
+
+    const container = listOf().parent!;
+    expect(StyleSheet.flatten(container.props.style)).toMatchObject({ flex: 1 });
+    expect(StyleSheet.flatten(container.props.style).flexDirection).toBeUndefined();
+    expect(listOf().props.showsVerticalScrollIndicator).toBe(false);
+  });
+
+  it('keeps the list in a column on wide screens too: there is no side panel to put beside it', async () => {
+    mockWide = true;
+    await renderScreen();
+    await screen.findByText(lunarEvent.title);
+
+    expect(StyleSheet.flatten(listOf().parent!.props.style).flexDirection).toBeUndefined();
+  });
+});
+
+describe('My events: updated on (TG-66, review de la PR #272)', () => {
+  afterEach(async () => {
+    await setConnection(true);
+  });
+
+  it('says offline when the followed events were read', async () => {
+    const clock = freezeUpdatedAt();
+    await renderScreen();
+    await fireEvent.press(screen.getByRole('tab', { name: i18n.t('events.tabs.mine') }));
+    await waitFor(() => expect(Date.now).toHaveBeenCalled());
+    await act(async () => undefined);
+    clock.mockRestore();
+
+    await setConnection(false);
+
+    expect(screen.getByText(updatedAtText())).toBeOnTheScreen();
+  });
+});
+
+describe('Events list: updated on (TG-66 #793, PR 5b)', () => {
+  afterEach(async () => {
+    await setConnection(true);
+  });
+
+  it('says offline when the data on screen was read', async () => {
+    const clock = freezeUpdatedAt();
+    await renderScreen();
+    await screen.findByText(lunarEvent.title);
+    clock.mockRestore();
+
+    await setConnection(false);
+
+    expect(screen.getByText(updatedAtText())).toBeOnTheScreen();
   });
 });

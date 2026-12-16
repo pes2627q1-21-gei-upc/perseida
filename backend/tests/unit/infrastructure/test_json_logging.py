@@ -3,7 +3,11 @@ import logging
 import sys
 
 from app.infrastructure.api.correlation import correlation_id_var
-from app.infrastructure.logging import JsonFormatter, configure_logging
+from app.infrastructure.logging import (
+    JsonFormatter,
+    StripEventsQueryFilter,
+    configure_logging,
+)
 
 
 def _record(**extra: object) -> logging.LogRecord:
@@ -89,3 +93,65 @@ def test_configure_logging_routes_uvicorn_through_root() -> None:
         assert uvicorn_logger.propagate is True
     finally:
         root.handlers = before
+
+
+def _access(path: str) -> logging.LogRecord:
+    """A record as uvicorn's access log builds it."""
+    return logging.LogRecord(
+        "uvicorn.access",
+        logging.INFO,
+        "f.py",
+        1,
+        '%s - "%s %s HTTP/%s" %d',
+        ("127.0.0.1:5000", "GET", path, "1.1", 200),
+        None,
+    )
+
+
+def test_access_log_of_events_drops_the_query_string() -> None:
+    record = _access("/api/events/abc/details?lat=41.38&lon=2.17")
+
+    assert StripEventsQueryFilter().filter(record) is True
+
+    assert record.getMessage() == (
+        '127.0.0.1:5000 - "GET /api/events/abc/details HTTP/1.1" 200'
+    )
+
+
+def test_access_log_of_other_paths_keeps_the_query_string() -> None:
+    record = _access("/api/zones?page=2")
+
+    assert StripEventsQueryFilter().filter(record) is True
+
+    assert "/api/zones?page=2" in record.getMessage()
+
+
+def test_access_log_of_events_without_query_is_unchanged() -> None:
+    record = _access("/api/events")
+
+    StripEventsQueryFilter().filter(record)
+
+    assert record.getMessage() == '127.0.0.1:5000 - "GET /api/events HTTP/1.1" 200'
+
+
+def test_a_record_that_is_not_an_access_line_passes_untouched() -> None:
+    record = _record()
+
+    assert StripEventsQueryFilter().filter(record) is True
+
+    assert record.getMessage() == "hi x"
+
+
+def test_configure_logging_filters_the_uvicorn_access_log_once() -> None:
+    access = logging.getLogger("uvicorn.access")
+    root = logging.getLogger()
+    before, filters = list(root.handlers), list(access.filters)
+    try:
+        configure_logging()
+        configure_logging()
+
+        ours = [f for f in access.filters if isinstance(f, StripEventsQueryFilter)]
+        assert len(ours) == 1
+    finally:
+        root.handlers = before
+        access.filters = filters

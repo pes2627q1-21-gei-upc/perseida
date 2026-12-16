@@ -1,10 +1,10 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { useReducedMotion } from 'react-native-reanimated';
 import { WebView, type WebViewMessageEvent } from 'react-native-webview';
 
 import { onlyMapPage } from '../../../shared/map/onlyMapPage';
 import { useTheme } from '../../../shared/theme';
+import { useCalmMotion } from '../../../shared/ui/useCalmMotion';
 import { buildLeafletHtml } from './leafletHtml';
 import { markerPalette } from './markerIcon';
 import { parseMapMessage, reportedCamera } from '../../../shared/map/cameraMessage';
@@ -24,7 +24,7 @@ function selectedId(message: object): string | undefined {
 export function EventMap({ markers, label, onSelect }: EventMapProps) {
   const { t } = useTranslation();
   const { colors } = useTheme();
-  const reduceMotion = useReducedMotion();
+  const reduceMotion = useCalmMotion();
   const zoomIn = t('events.map.zoomIn');
   const zoomOut = t('events.map.zoomOut');
   const palette = useMemo(() => markerPalette(colors), [colors]);

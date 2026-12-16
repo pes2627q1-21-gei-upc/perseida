@@ -3,6 +3,7 @@ import {
   BASE_MAP_MAX_ZOOM,
   BASE_MAP_TILES,
   MAP_ATTRIBUTION_PREFIX,
+  WORLD_BOUNDS,
 } from './mapTiles';
 
 const NEW_TAB = 'target="_blank" rel="noopener noreferrer"';
@@ -42,5 +43,22 @@ describe('base map', () => {
 
     expect(links).toHaveLength(3);
     links.forEach((link) => expect(link).toContain(NEW_TAB));
+  });
+});
+
+// Regression (TG-966): the map opened with black bands above and below a thin strip of world.
+describe('world bounds', () => {
+  it('go from pole to pole of the base map, which stops at 85.0511° in Web Mercator', () => {
+    const [[south], [north]] = WORLD_BOUNDS;
+
+    expect(south).toBe(-85.0511287798);
+    expect(north).toBe(85.0511287798);
+  });
+
+  it('leave the longitude free, since the world repeats sideways', () => {
+    const [[, west], [, east]] = WORLD_BOUNDS;
+
+    expect(west).toBeLessThanOrEqual(-1e6);
+    expect(east).toBeGreaterThanOrEqual(1e6);
   });
 });

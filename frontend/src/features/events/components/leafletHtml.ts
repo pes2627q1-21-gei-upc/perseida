@@ -15,6 +15,7 @@ import {
   MAP_ATTRIBUTION_PREFIX,
   type MapCamera,
   type MapMarker,
+  WORLD_BOUNDS,
   WORLD_CENTER,
   WORLD_ZOOM,
 } from '../../../shared/map/mapTiles';
@@ -67,7 +68,12 @@ ${markerCss(style.palette, { reduceMotion: style.reduceMotion })}</style>
 <div id="map" role="region" aria-label="${attribute(label)}"></div>
 <script>
 var markers = ${scriptJson(data)};
-var map = L.map('map', { worldCopyJump: true, zoomControl: false }).setView(${start});
+var map = L.map('map', { worldCopyJump: true, zoomControl: false, maxBounds: ${scriptJson(WORLD_BOUNDS)}, maxBoundsViscosity: 1 }).setView(${start});
+// The lowest zoom is the one where the world fills the height of the map: never a black band.
+// It goes back to 0 first, since getBoundsZoom never answers below the current minimum.
+function fillWithWorld() { map.setMinZoom(0); map.setMinZoom(map.getBoundsZoom(${scriptJson(WORLD_BOUNDS)}, true)); }
+fillWithWorld();
+map.on('resize', fillWithWorld);
 map.on('moveend', function () {
   var c = map.getCenter().wrap();
   window.ReactNativeWebView.postMessage(JSON.stringify({ view: { latitude: c.lat, longitude: c.lng, zoom: map.getZoom() } }));

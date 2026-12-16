@@ -72,6 +72,12 @@ def is_renderable(value: str) -> bool:
 
 def check() -> int:
     secrets, variables = load_context()
+    # Fail closed on any value other than an explicitly disabled boolean.
+    for source in (secrets, variables):
+        value = source.get("E2E_LOGIN_ENABLED", "false").strip().lower()
+        if value not in ("", "false", "0", "no", "off"):
+            print("E2E_LOGIN_ENABLED no es pot activar a producció.", file=sys.stderr)
+            return 1
     names = required_names()
     missing = [
         n

@@ -1,9 +1,19 @@
 import { LinearGradient } from 'expo-linear-gradient';
 import { Warning, WarningCircle } from 'phosphor-react-native';
-import { type ComponentRef, useEffect, useRef } from 'react';
+import { type ComponentRef, useEffect, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { AccessibilityInfo, Platform, StyleSheet, Text, View } from 'react-native';
+import {
+  type AccessibilityActionEvent,
+  AccessibilityInfo,
+  Image,
+  Platform,
+  Pressable,
+  StyleSheet,
+  Text,
+  View,
+} from 'react-native';
 import Animated, {
+  cancelAnimation,
   Easing,
   useAnimatedStyle,
   useReducedMotion,
@@ -14,22 +24,30 @@ import Animated, {
 
 import { errorMessage } from '../../../shared/errors';
 import { type Theme, useTheme } from '../../../shared/theme';
-import { QuietButton, useReduceTransparency } from '../../../shared/ui';
+import { QuietButton, useCalmMotion, useReduceTransparency } from '../../../shared/ui';
 import { type BubbleSurface, bubbleSurface } from '../bubbleSurface';
 import type { MessageItem, PendingItem } from '../chatItems';
 import { dateTimeFormat } from '../dateFormat';
 import { rowSurface } from '../rowSurface';
+import { loadedRatio, PHOTO_MAX_HEIGHT, PHOTO_RATIO } from '../../posts/photoRatio';
+import { mediaUrl } from '../../posts/postImage';
 import { useAnnounceOnIos } from '../../../shared/a11y/useAnnounceOnIos';
+import { UserName } from '../../profile/components/UserName';
+import type { ReportedContentType } from '../../reports/api/reports';
+import { ContentMenu } from '../../reports/components/ContentMenu';
 import { ActionSurface } from './ActionSurface';
+import { ModerationNote, moderationNoteLabel } from '../../../shared/moderation/ModerationNote';
 
 interface Props {
   item: MessageItem | PendingItem;
-  /** Sends a failed or uncertain message again, with the same `clientMessageId`. */
+  /** Sends a failed message again, with the same `clientMessageId`. */
   onRetry?: (clientMessageId: string) => void;
   /** Drops a refused message from the room. */
   onDiscard?: (clientMessageId: string) => void;
   /** It arrived while the room is open: it floats in, unless the person asked for reduced motion. */
   entering?: boolean;
+  /** What the message is when someone reports it: a message of a public room unless told otherwise. */
+  reportType?: Extract<ReportedContentType, 'chat_message' | 'direct_message'>;
 }
 
 type Styles = ReturnType<typeof createStyles>;
@@ -47,16 +65,22 @@ function moveFocusTo(element: ComponentRef<typeof View>) {
 /** Soft pulse of a message on its way; still with reduced motion. */
 function SendingDot({ styles }: { styles: Styles }) {
   const { duration } = useTheme();
-  const reduceMotion = useReducedMotion();
+  const reduceMotion = useCalmMotion();
   const opacity = useSharedValue(1);
   useEffect(() => {
-    if (reduceMotion) return;
+    if (reduceMotion) {
+      // A screen reader switched on after the first render: the pulse already started (WCAG 2.2.2).
+      cancelAnimation(opacity);
+      opacity.value = 1;
+      return undefined;
+    }
     opacity.value = withRepeat(
       // Stryker disable next-line ObjectLiteral,ArithmeticOperator: pace of the pulse, visual only.
       withTiming(PULSE_LOW, { duration: duration.slow * 2, easing: Easing.inOut(Easing.sin) }),
       -1,
       true,
     );
+    return () => cancelAnimation(opacity);
   }, [reduceMotion, opacity, duration.slow]);
   // Stryker disable next-line ArrowFunction,ObjectLiteral: opacity of the pulse, visual only.
   const pulse = useAnimatedStyle(() => ({ opacity: opacity.value }));
@@ -150,7 +174,13 @@ function useFloatIn(entering: boolean) {
  * glass tinted with the accent and the others' plain glass; a message on its way is busy and pulses, and one that did not go
  * says so in text, with an icon (never only colour), and offers to retry it next to the bubble.
  */
-export function MessageBubble({ item, onRetry, onDiscard, entering = false }: Props) {
+export function MessageBubble({
+  item,
+  onRetry,
+  onDiscard,
+  entering = false,
+  reportType = 'chat_message',
+}: Props) {
   const { t, i18n } = useTranslation();
   const theme = useTheme();
   const reduceTransparency = useReduceTransparency();
@@ -159,7 +189,29 @@ export function MessageBubble({ item, onRetry, onDiscard, entering = false }: Pr
   // A <div> only takes the focus from code with a tab index; -1 keeps it out of the tab order.
   const webFocusable = Platform.OS === 'web' ? ({ tabIndex: -1 } as const) : {};
 
+  const [reportRequest, setReportRequest] = useState(0);
+
   const mine = item.kind === 'pending' || item.mine;
+  const hidden = item.kind === 'message' && item.message.hidden;
+  // Only the author sees that her message is still being moderated (TG-81).
+  const moderation =
+    item.kind === 'message' && item.mine ? item.message.moderation_status : 'approved';
+  // Only a message of someone else that the server already has can be reported: it has an id.
+  // A message hidden by moderation was already reported and reviewed (TG-740).
+  const reportableId =
+    item.kind === 'message' && !item.mine && !hidden ? item.message.id : undefined;
+  // Only a reportable message is pressable: a long press or a custom action of a screen reader
+  // reach the same dialog as the button. The others are plain views.
+  const Bubble = reportableId ? Pressable : View;
+  const reportProps = reportableId
+    ? {
+        onLongPress: () => setReportRequest((count) => count + 1),
+        accessibilityActions: [{ name: 'report', label: t('reports.menu.report') }],
+        onAccessibilityAction: (event: AccessibilityActionEvent) => {
+          if (event.nativeEvent.actionName === 'report') setReportRequest((count) => count + 1);
+        },
+      }
+    : {};
   const surface = bubbleSurface(theme.colors, mine, reduceTransparency);
   const styles = createStyles(theme, surface, reduceTransparency);
   const you = t('chat.you');
@@ -173,6 +225,22 @@ export function MessageBubble({ item, onRetry, onDiscard, entering = false }: Pr
   const canRetry = !failed || (failure?.retryable ?? true);
   useAnnounceOnIos(problem || undefined);
 
+  // The photo of the message (TG-949): the address of the API for a sent one, the local one while
+  // it is on its way. A hidden message shows none.
+  const photoUri = hidden
+    ? undefined
+    : item.kind === 'message'
+      ? mediaUrl(item.message.image_url ?? null)
+      : item.image;
+  const [photoRatio, setPhotoRatio] = useState(PHOTO_RATIO);
+  /** What a screen reader says of the text: a photo with no text is «Foto». */
+  const withPhoto = (written: string) => {
+    if (photoUri === undefined) return written;
+    return written === ''
+      ? t('chat.message.photoOnly')
+      : t('chat.message.withPhoto', { text: written });
+  };
+
   let label: string;
   let author: string | undefined;
   let time: string | undefined;
@@ -181,32 +249,63 @@ export function MessageBubble({ item, onRetry, onDiscard, entering = false }: Pr
     time = dateTimeFormat(i18n.language, { timeStyle: 'short' }).format(
       new Date(item.message.sent_at),
     );
-    label = t('chat.message.label', { author: name, time, text: item.message.text });
+    const shown = hidden ? t('chat.message.hidden') : withPhoto(item.message.text);
+    label = t('chat.message.label', { author: name, time, text: shown });
+    if (moderation !== 'approved') label += `. ${moderationNoteLabel(t, moderation)}`;
     author = item.showAuthor && !mine ? name : undefined;
   } else {
     label = t(sending ? 'chat.message.sendingLabel' : 'chat.message.pendingLabel', {
       author: you,
-      text: item.text,
+      text: withPhoto(item.text),
     });
   }
-  const text = item.kind === 'message' ? item.message.text : item.text;
+  let text = item.kind === 'message' ? item.message.text : item.text;
+  if (hidden) text = t('chat.message.hidden');
 
   return (
     <Animated.View style={[styles.column, mine ? styles.mine : styles.others, enter]}>
-      <View
+      {
+        // Stryker disable next-line ConditionalExpression: `item.kind` only narrows the type; `author` is never set for a pending item.
+        author !== undefined && item.kind === 'message' && (
+          // A link cannot live inside the bubble, which is read as one element: it goes above it,
+          // on the glass of the rows so it is legible over the whole scene (WCAG 1.4.3).
+          <ActionSurface>
+            <View style={styles.authorLink}>
+              <UserName userId={item.message.author.id} name={author} textStyle={styles.author} />
+            </View>
+          </ActionSurface>
+        )
+      }
+      <Bubble
         ref={bubble}
         testID={`chat-message-${item.key}`}
         accessible
         accessibilityLabel={label}
         accessibilityState={{ busy: sending }}
+        {...reportProps}
         {...webFocusable}
         style={[styles.bubble, mine ? styles.bubbleMine : styles.bubbleOthers]}
       >
         <BubbleSkin surface={surface} sending={sending} styles={styles} />
-        {author !== undefined && <Text style={styles.author}>{author}</Text>}
-        <Text selectable style={styles.body}>
-          {text}
-        </Text>
+        {photoUri !== undefined && (
+          <Image
+            testID="chat-message-photo"
+            source={{ uri: photoUri }}
+            // The bubble is read as one element, with «Foto» in its name: the image adds nothing.
+            accessible={false}
+            resizeMode="contain"
+            onLoad={({ nativeEvent }) => {
+              const ratio = loadedRatio(nativeEvent);
+              if (ratio !== null) setPhotoRatio(ratio);
+            }}
+            style={[styles.photo, { aspectRatio: photoRatio }]}
+          />
+        )}
+        {(text !== '' || photoUri === undefined) && (
+          <Text selectable style={styles.body}>
+            {text}
+          </Text>
+        )}
         {time !== undefined && <Text style={styles.meta}>{time}</Text>}
         {sending && (
           <View style={styles.status}>
@@ -214,7 +313,21 @@ export function MessageBubble({ item, onRetry, onDiscard, entering = false }: Pr
             <Text style={styles.statusText}>{t('chat.message.sending')}</Text>
           </View>
         )}
-      </View>
+        <ModerationNote
+          status={moderation}
+          color={surface.secondaryText}
+          style={styles.status}
+          hiddenFromScreenReader
+        />
+      </Bubble>
+      {reportableId && (
+        <ContentMenu
+          contentType={reportType}
+          contentId={reportableId}
+          reportRequest={reportRequest}
+          hiddenFromScreenReader
+        />
+      )}
       {item.kind === 'pending' && problem !== '' && (
         <>
           <ProblemNote failed={failed} text={problem} styles={styles} />
@@ -249,6 +362,8 @@ export function MessageBubble({ item, onRetry, onDiscard, entering = false }: Pr
 // pin down (convencions/testing.md, «Mutation testing»). Behaviour stays in the JSX above.
 // Stryker disable all
 const ENTER_OFFSET = 8;
+/** The photo is never narrower than this, so a bubble that is only a photo keeps a usable size. */
+const PHOTO_MIN_WIDTH = 200;
 const PULSE_LOW = 0.35;
 const HIGHLIGHT_INSET = 18;
 
@@ -294,8 +409,15 @@ function createStyles(
       left: HIGHLIGHT_INSET,
       right: HIGHLIGHT_INSET,
     },
-    author: { ...typography.caption, color: surface.secondaryText },
+    author: { ...typography.caption, color: colors.text.primary },
+    authorLink: { paddingHorizontal: spacing.md },
     body: { ...typography.body, color: surface.text },
+    photo: {
+      width: '100%',
+      minWidth: PHOTO_MIN_WIDTH,
+      maxHeight: PHOTO_MAX_HEIGHT,
+      borderRadius: radii.md,
+    },
     meta: { ...typography.caption, ...meta, color: surface.secondaryText },
     status: { ...meta, gap: spacing.xs },
     statusText: { ...typography.caption, color: surface.secondaryText },

@@ -17,7 +17,9 @@ CacheDep = Annotated[Cache, Depends(get_cache)]
 
 
 def get_pubsub(conn: HTTPConnection) -> PubSub:
-    return RedisPubSub(conn.app.state.redis)
+    # One pub/sub connection per process for every subscription (issue #663).
+    state = conn.app.state
+    return RedisPubSub(state.redis, state.redis_subscriptions)
 
 
 PubSubDep = Annotated[PubSub, Depends(get_pubsub)]

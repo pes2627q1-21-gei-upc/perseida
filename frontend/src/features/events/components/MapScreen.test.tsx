@@ -1,28 +1,43 @@
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react-native';
-import { StyleSheet } from 'react-native';
+import * as Location from 'expo-location';
+import { AccessibilityInfo, Platform, StyleSheet, Text } from 'react-native';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 
 import { jsonResponse, problemResponse } from '../../../../__mocks__/apod';
 import { launchEvent, lunarEvent, meteorShowerEvent } from '../../../../__mocks__/events';
-import { myOuting, otherOuting } from '../../../../__mocks__/outings';
+import { myOuting, otherOuting, outingPage } from '../../../../__mocks__/outings';
 import { pendingResponses } from '../../../../__mocks__/pendingResponses';
+import { freezeUpdatedAt, setConnection, updatedAtText } from '../../../../__mocks__/updatedAt';
 import MapScreen from '../../../app/(app)/map';
 import i18n from '../../../shared/i18n';
+import { touch } from '../../../shared/theme';
+import { eventKeys } from '../hooks/useEvents';
+import { buildLeafletHtml } from './leafletHtml';
 import { clearTokens, saveTokens } from '../../auth/tokenStorage';
+import { outingKeys } from '../../outings/hooks/useOutings';
 import { describeOuting } from '../../outings/formatOuting';
+import { EventSearchFiltersProvider, useEventSearchFilters } from '../EventSearchFiltersContext';
 
 const mockRouter = {
   back: jest.fn(),
   canGoBack: jest.fn(() => true),
   push: jest.fn(),
   replace: jest.fn(),
+  setParams: jest.fn(),
 };
+const mockNavigation = { setParams: jest.fn() };
 
 // Whether the map is the screen on top (TG-352): a test sets it to false as if another screen
 // had been pushed over it, since the router is a mock here.
 let mockFocused = true;
-jest.mock('expo-router', () => ({ useRouter: () => mockRouter, useIsFocused: () => mockFocused }));
+jest.mock('expo-router', () => ({
+  useRouter: () => mockRouter,
+  useNavigation: () => mockNavigation,
+  useIsFocused: () => mockFocused,
+  // TG-75: the map reads ?eventId (a reminder tap); here the screen is opened without it.
+  useLocalSearchParams: () => ({}),
+}));
 
 // SecureStore is native: an in-memory store stands in for the device keychain.
 jest.mock('expo-secure-store', () => {
@@ -39,25 +54,39 @@ let mockWide = false;
 jest.mock('../useIsWide', () => ({ useIsWide: () => mockWide }));
 
 // The native WebView does not run under Jest: a plain View keeps its props for the assertions.
-// It also counts its mounts: a new mount reloads the map page and loses the camera.
-let mockWebViewMounts = 0;
 jest.mock('react-native-webview', () => {
-  const { createElement, useEffect } = jest.requireActual<typeof import('react')>('react');
+  const { createElement } = jest.requireActual<typeof import('react')>('react');
   const { View } = jest.requireActual<typeof import('react-native')>('react-native');
-  function WebView(props: object) {
-    useEffect(() => {
-      mockWebViewMounts += 1;
-    }, []);
-    return createElement(View, props);
-  }
-  return { WebView };
+  return { WebView: (props: object) => createElement(View, props) };
 });
+
+jest.mock('./leafletHtml', () => {
+  const actual = jest.requireActual<typeof import('./leafletHtml')>('./leafletHtml');
+  return { ...actual, buildLeafletHtml: jest.fn(actual.buildLeafletHtml) };
+});
+
+jest.mock('expo-location', () => ({
+  requestForegroundPermissionsAsync: jest.fn(async () => ({ status: 'granted' })),
+  getCurrentPositionAsync: jest.fn(async () => ({
+    coords: { latitude: 41.3874, longitude: 2.1686 },
+    timestamp: 0,
+  })),
+  getForegroundPermissionsAsync: jest.fn(async () => ({ status: 'granted' })),
+}));
 
 const SAFE_AREA = {
   frame: { x: 0, y: 0, width: 390, height: 844 },
   insets: { top: 0, left: 0, right: 0, bottom: 0 },
 };
 const MAP_LABEL = 'Mapa dels esdeveniments amb ubicació';
+const SECOND_LAUNCH = {
+  ...launchEvent,
+  id: '01a19288-a3f6-7576-a37b-8926ca81b8ff',
+  title: 'Second launch',
+  starts_at: '2026-12-20T21:15:00Z',
+  ends_at: '2026-12-20T23:45:00Z',
+  location: { latitude: 40.7128, longitude: -74.006 },
+};
 
 let client: QueryClient;
 const pending = pendingResponses();
@@ -79,15 +108,42 @@ function urlOf(input: RequestInfo | URL): URL {
 type Route = () => Response | Promise<Response>;
 
 /** By default: the Leonids are active, and a launch and the full moon are upcoming. */
-function mockEventsApi(routes: { active?: Route; upcoming?: Route } = {}): jest.SpyInstance {
+function mockEventsApi(
+  routes: {
+    active?: Route;
+    upcoming?: Route;
+    search?: Route;
+    subscriptions?: Route;
+    outings?: Route;
+  } = {},
+): jest.SpyInstance {
   const active = routes.active ?? (() => jsonResponse([meteorShowerEvent]));
   const upcoming = routes.upcoming ?? (() => jsonResponse([launchEvent, lunarEvent]));
-  return jest.spyOn(globalThis, 'fetch').mockImplementation(async (input) => {
-    const { pathname } = urlOf(input);
+  const search =
+    routes.search ?? (() => jsonResponse([meteorShowerEvent, launchEvent, lunarEvent]));
+  const subscriptions = routes.subscriptions ?? (() => jsonResponse([]));
+  const outings = routes.outings ?? (() => jsonResponse(outingPage([])));
+  return jest.spyOn(globalThis, 'fetch').mockImplementation(async (input, init) => {
+    const url = urlOf(input);
+    const { pathname } = url;
     if (pathname === '/api/events/active') return active();
     if (pathname === '/api/events/upcoming') return upcoming();
+    if (pathname === '/api/events') return search();
+    if (pathname === '/api/me/subscriptions') return subscriptions();
+    if (pathname === '/api/outings') return outings();
+    if (/^\/api\/events\/[^/]+\/subscription$/.test(pathname)) {
+      const method =
+        typeof input === 'object' && 'method' in input ? input.method : (init?.method ?? 'GET');
+      return new Response(null, { status: method === 'DELETE' ? 204 : 201 });
+    }
     throw new Error(`unexpected request to ${pathname}`);
   });
+}
+
+function searchUrls(spy: jest.SpyInstance): URL[] {
+  return spy.mock.calls
+    .map(([input]) => urlOf(input))
+    .filter((url) => url.pathname === '/api/events');
 }
 
 /** The alerts of the status over the map, not the warning in the controls (TG-646). */
@@ -105,9 +161,21 @@ function screenTree() {
   return (
     <SafeAreaProvider initialMetrics={SAFE_AREA}>
       <QueryClientProvider client={client}>
-        <MapScreen />
+        <EventSearchFiltersProvider>
+          <MapScreen />
+          <SharedFiltersSnapshot />
+        </EventSearchFiltersProvider>
       </QueryClientProvider>
     </SafeAreaProvider>
+  );
+}
+
+function SharedFiltersSnapshot() {
+  const filters = useEventSearchFilters();
+  return (
+    <Text testID="shared-map-filter-state">
+      {`${filters.categories.join(',')}|${filters.range}|${filters.nearOn}`}
+    </Text>
   );
 }
 
@@ -131,41 +199,51 @@ async function waitForMapHtml(ready: (html: string) => boolean): Promise<string>
   return html;
 }
 
-beforeEach(() => {
+beforeEach(async () => {
   client = new QueryClient({ defaultOptions: { queries: { retryDelay: 0 } } });
   mockRouter.canGoBack.mockReturnValue(true);
   mockWide = false;
   mockFocused = true;
-  mockWebViewMounts = 0;
+  await saveTokens({ accessToken: 'access-1', refreshToken: 'refresh-1' });
   mockEventsApi();
 });
 
 afterEach(async () => {
   await pending.release();
   client.clear();
+  await clearTokens();
   jest.clearAllMocks();
   jest.restoreAllMocks();
 });
 
 describe('Events map screen', () => {
+  it('uses shared category, date and nearby filter state', async () => {
+    await renderScreen();
+    await fireEvent.press(screen.getByRole('button', { name: i18n.t('events.search.mapFilters') }));
+    await fireEvent.press(screen.getByRole('checkbox', { name: i18n.t('events.category.solar') }));
+    await fireEvent.press(screen.getByRole('radio', { name: i18n.t('events.search.range.days7') }));
+    await fireEvent(
+      screen.getByRole('switch', { name: i18n.t('events.search.near.label') }),
+      'valueChange',
+      true,
+    );
+
+    expect(screen.getByTestId('shared-map-filter-state')).toHaveTextContent('solar|7|true');
+  });
+
   it('has a screen title', async () => {
     await renderScreen();
 
     expect(screen.getByRole('header', { name: "Mapa d'esdeveniments" })).toBeTruthy();
   });
 
-  it('opens on the map view', async () => {
+  // TG-728: the list of the events is in the Agenda; the map is the only view of the screen.
+  it('shows only the map: no Map | List switch and no list', async () => {
     await renderScreen();
+    await waitForMapHtml((page) => page.includes(launchEvent.id));
 
-    expect(screen.getByRole('tab', { name: 'Mapa', selected: true })).toBeTruthy();
     expect(screen.getByLabelText(MAP_LABEL)).toBeTruthy();
-  });
-
-  it('has the Map | List switch at the bottom, not over the map', async () => {
-    await renderScreen();
-
-    expect(within(screen.getByTestId('map-top-bar')).queryAllByRole('tab')).toEqual([]);
-    expect(within(screen.getByTestId('map-controls')).getAllByRole('tab')).toHaveLength(2);
+    expect(screen.queryAllByRole('tab')).toEqual([]);
   });
 
   it('gives the whole view to the map', async () => {
@@ -174,7 +252,7 @@ describe('Events map screen', () => {
     expect(screen.getByTestId('map-area')).toHaveStyle({ flex: 1 });
   });
 
-  it('puts on the map only the events that have a location', async () => {
+  it('puts on the map only the events that have a location (criterion 4)', async () => {
     await renderScreen();
 
     const html = await waitForMapHtml((page) => page.includes(launchEvent.id));
@@ -182,61 +260,465 @@ describe('Events map screen', () => {
     expect(html).not.toContain(meteorShowerEvent.id);
   });
 
-  it('leaves the events without a location to the list view, not as markers (criterion 4)', async () => {
-    await renderScreen();
-
-    await waitForMapHtml((page) => page.includes(launchEvent.id));
-    expect(screen.queryByText(meteorShowerEvent.title)).toBeNull();
-    expect(screen.queryByText(lunarEvent.title)).toBeNull();
-
-    await fireEvent.press(screen.getByRole('tab', { name: 'Llista' }));
-
-    expect(await screen.findByText(meteorShowerEvent.title)).toBeTruthy();
-    expect(screen.getAllByText('Visible des de qualsevol lloc')).toHaveLength(2);
-  });
-
-  it('switches to the list, which shows every event', async () => {
-    await renderScreen();
-
-    await fireEvent.press(screen.getByRole('tab', { name: 'Llista' }));
-
-    expect(screen.getByRole('tab', { name: 'Llista', selected: true })).toBeTruthy();
-    expect(screen.queryByLabelText(MAP_LABEL)).toBeNull();
-    for (const event of [launchEvent, meteorShowerEvent, lunarEvent]) {
-      expect(await screen.findByText(event.title)).toBeTruthy();
-    }
-  });
-
-  it('keeps the map where the user left it after a trip to the list', async () => {
-    await renderScreen();
-    await waitForMapHtml((page) => page.includes(launchEvent.id));
-    const mounts = mockWebViewMounts;
-
-    await fireEvent.press(screen.getByRole('tab', { name: 'Llista' }));
-    expect(await screen.findByText(meteorShowerEvent.title)).toBeTruthy();
-    await fireEvent.press(screen.getByRole('tab', { name: 'Mapa' }));
-
-    // The same map, never mounted again: its zoom and position stay as they were.
-    expect(mockWebViewMounts).toBe(mounts);
-    expect(screen.getByLabelText(MAP_LABEL)).toBeTruthy();
-  });
-
-  it('hides the map under the list from touch and screen readers', async () => {
-    await renderScreen();
-
-    await fireEvent.press(screen.getByRole('tab', { name: 'Llista' }));
-
-    const area = screen.getByTestId('map-area', { includeHiddenElements: true });
-    expect(area).toHaveProp('pointerEvents', 'none');
-    expect(area).toHaveProp('accessibilityElementsHidden', true);
-    expect(area).toHaveProp('importantForAccessibility', 'no-hide-descendants');
-    expect(screen.queryByLabelText(MAP_LABEL)).toBeNull();
-  });
-
   it('shows all the events by default (criterion 2)', async () => {
     await renderScreen();
 
     expect(screen.getByRole('radio', { name: 'Tots', checked: true })).toBeTruthy();
+  });
+
+  it('TG-867 only requests filtered results after an advanced filter is applied', async () => {
+    jest.restoreAllMocks();
+    const spy = mockEventsApi();
+    await renderScreen();
+    await waitForMapHtml((page) => page.includes(launchEvent.id));
+
+    expect(searchUrls(spy)).toHaveLength(0);
+  });
+
+  it('TG-867 keeps advanced filters collapsed and exposes their expanded state', async () => {
+    await renderScreen();
+
+    const toggle = screen.getByRole('button', { name: i18n.t('events.search.mapFilters') });
+    expect(toggle.props.accessibilityState).toMatchObject({ expanded: false });
+    expect(screen.queryByRole('group', { name: i18n.t('events.search.categories') })).toBeNull();
+
+    await fireEvent.press(toggle);
+
+    const expandedToggle = screen.getByRole('button', {
+      name: i18n.t('events.search.mapFilters'),
+    });
+    expect(expandedToggle.props.accessibilityState).toMatchObject({ expanded: true });
+    expect(screen.getByLabelText(i18n.t('events.search.categories')).props.accessibilityRole).toBe(
+      'group',
+    );
+    expect(screen.getByLabelText(i18n.t('events.search.range.label')).props.accessibilityRole).toBe(
+      'radiogroup',
+    );
+    expect(
+      screen.getByRole('switch', { name: i18n.t('events.search.near.label') }).props.value,
+    ).toBe(false);
+    expect(screen.getByRole('switch', { name: i18n.t('events.search.favorites') })).toBeTruthy();
+  });
+
+  it('TG-867 exposes every category and date range in responsive filter rows', async () => {
+    await renderScreen();
+    await fireEvent.press(screen.getByRole('button', { name: i18n.t('events.search.mapFilters') }));
+
+    expect(screen.getByText(i18n.t('events.search.mapFilters'))).toBeTruthy();
+    expect(screen.getByText(i18n.t('events.search.categories'))).toBeTruthy();
+    expect(screen.getByText(i18n.t('events.search.range.label'))).toBeTruthy();
+    for (const category of ['lunar', 'solar', 'meteor_shower', 'launch']) {
+      expect(
+        screen.getByRole('checkbox', { name: i18n.t(`events.category.${category}`) }),
+      ).toBeTruthy();
+    }
+    for (const range of ['days7', 'days30', 'days90']) {
+      expect(
+        screen.getByRole('radio', { name: i18n.t(`events.search.range.${range}`) }),
+      ).toBeTruthy();
+    }
+
+    const group = screen.getByLabelText(i18n.t('events.search.categories'));
+    const rows = group.children.filter((child) => typeof child !== 'string');
+    expect(rows).toHaveLength(2);
+    expect(rows.map((row) => StyleSheet.flatten(row.props.style).flexDirection)).toEqual([
+      'row',
+      'row',
+    ]);
+
+    const categoryFlex = ['lunar', 'solar', 'meteor_shower', 'launch'].map((category) => {
+      let node = screen.getByRole('checkbox', {
+        name: i18n.t(`events.category.${category}`),
+      });
+      while (node !== group) {
+        const flex = StyleSheet.flatten(node.props.style)?.flex;
+        if (flex !== undefined) return flex;
+        if (!node.parent) break;
+        node = node.parent;
+      }
+      return null;
+    });
+    expect(categoryFlex).toEqual([1, 1, 1, 1]);
+  });
+
+  it.each([
+    { days: 7, label: 'days7' },
+    { days: 30, label: 'days30' },
+    { days: 90, label: 'days90' },
+  ])('TG-867 applies the exact $days-day map range', async ({ days, label }) => {
+    jest.restoreAllMocks();
+    const spy = mockEventsApi({ search: () => jsonResponse([launchEvent]) });
+    await renderScreen();
+    await fireEvent.press(screen.getByRole('button', { name: i18n.t('events.search.mapFilters') }));
+    await fireEvent.press(screen.getByRole('checkbox', { name: i18n.t('events.category.launch') }));
+    await fireEvent.press(
+      screen.getByRole('radio', { name: i18n.t(`events.search.range.${label}`) }),
+    );
+
+    const from = new Date().toISOString().slice(0, 10);
+    const to = new Date(`${from}T00:00:00Z`);
+    to.setUTCDate(to.getUTCDate() + days);
+    await waitFor(() => {
+      const requests = searchUrls(spy);
+      expect(requests.length).toBeGreaterThan(0);
+      const query = requests[requests.length - 1].searchParams;
+      expect(query.get('from')).toBe(from);
+      expect(query.get('to')).toBe(to.toISOString().slice(0, 10));
+    });
+  });
+
+  it('TG-867 gives both map switches the minimum touch target', async () => {
+    await renderScreen();
+    await fireEvent.press(screen.getByRole('button', { name: i18n.t('events.search.mapFilters') }));
+
+    const expectedHitSlop = Math.ceil((touch.min - 31) / 2);
+    for (const label of ['events.search.near.label', 'events.search.favorites']) {
+      expect(screen.getByRole('switch', { name: i18n.t(label) }).props.hitSlop).toEqual({
+        top: expectedHitSlop,
+        bottom: expectedHitSlop,
+      });
+    }
+  });
+
+  it('TG-867 combines category, date, distance and Favorites on the map', async () => {
+    jest.restoreAllMocks();
+    const spy = mockEventsApi({
+      search: () => jsonResponse([launchEvent, SECOND_LAUNCH]),
+      subscriptions: () => jsonResponse([launchEvent]),
+      outings: () => jsonResponse(outingPage([myOuting])),
+    });
+    await renderScreen();
+    await waitForMapHtml((html) => html.includes(launchEvent.id));
+
+    await fireEvent.press(screen.getByRole('button', { name: i18n.t('events.search.mapFilters') }));
+    await fireEvent.press(screen.getByRole('checkbox', { name: i18n.t('events.category.launch') }));
+    await fireEvent.press(screen.getByRole('radio', { name: i18n.t('events.search.range.days7') }));
+    await fireEvent(
+      screen.getByRole('switch', { name: i18n.t('events.search.near.label') }),
+      'valueChange',
+      true,
+    );
+    await fireEvent.press(
+      screen.getByRole('button', { name: i18n.t('events.search.near.useLocation') }),
+    );
+
+    await waitFor(() => {
+      const requests = searchUrls(spy);
+      expect(requests.length).toBeGreaterThan(0);
+      const query = requests[requests.length - 1].searchParams;
+      expect(query.getAll('category')).toEqual(['launch']);
+      expect(query.get('from')).toBe(new Date().toISOString().slice(0, 10));
+      const to = new Date();
+      to.setUTCDate(to.getUTCDate() + 7);
+      expect(query.get('to')).toBe(to.toISOString().slice(0, 10));
+      expect(query.get('lat')).toBe('41.3874');
+      expect(query.get('lon')).toBe('2.1686');
+    });
+
+    await fireEvent(
+      screen.getByRole('switch', { name: i18n.t('events.search.favorites') }),
+      'valueChange',
+      true,
+    );
+
+    const html = await waitForMapHtml(
+      (page) =>
+        page.includes(launchEvent.id) &&
+        !page.includes(SECOND_LAUNCH.id) &&
+        !page.includes(myOuting.id),
+    );
+    expect(html).toContain(launchEvent.id);
+  });
+
+  it('TG-867 filters advanced-search results by Active and Upcoming', async () => {
+    const today = new Date();
+    const todayString = today.toISOString().slice(0, 10);
+    const tomorrow = new Date(`${todayString}T00:00:00Z`);
+    tomorrow.setUTCDate(tomorrow.getUTCDate() + 1);
+    const tomorrowString = tomorrow.toISOString().slice(0, 10);
+    const activeEvent = {
+      ...launchEvent,
+      id: '01a19288-a3f6-7576-a37b-8929dd7f4101',
+      starts_at: `${todayString}T00:00:00Z`,
+      ends_at: `${todayString}T23:59:59Z`,
+    };
+    const upcomingEvent = {
+      ...launchEvent,
+      id: '01a19288-a3f6-7576-a37b-8929dd7f4102',
+      starts_at: `${tomorrowString}T00:00:00Z`,
+      ends_at: `${tomorrowString}T23:59:59Z`,
+    };
+    jest.restoreAllMocks();
+    mockEventsApi({ search: () => jsonResponse([activeEvent, upcomingEvent]) });
+    await renderScreen();
+    await fireEvent.press(screen.getByRole('button', { name: i18n.t('events.search.mapFilters') }));
+    await fireEvent.press(screen.getByRole('radio', { name: i18n.t('events.search.range.days7') }));
+    await waitForMapHtml(
+      (html) => html.includes(activeEvent.id) && html.includes(upcomingEvent.id),
+    );
+
+    await fireEvent.press(screen.getByRole('radio', { name: 'Actius' }));
+    expect(
+      await waitForMapHtml(
+        (html) => html.includes(activeEvent.id) && !html.includes(upcomingEvent.id),
+      ),
+    ).toContain(activeEvent.id);
+
+    await fireEvent.press(screen.getByRole('radio', { name: 'Futurs' }));
+    expect(
+      await waitForMapHtml(
+        (html) => html.includes(upcomingEvent.id) && !html.includes(activeEvent.id),
+      ),
+    ).toContain(upcomingEvent.id);
+  });
+
+  it('TG-867 hides previous search results while new filters load', async () => {
+    jest.restoreAllMocks();
+    let searchCalls = 0;
+    mockEventsApi({
+      search: () => {
+        searchCalls += 1;
+        return searchCalls === 1 ? jsonResponse([launchEvent]) : pending.neverAnswered();
+      },
+    });
+    await renderScreen();
+    await fireEvent.press(screen.getByRole('button', { name: i18n.t('events.search.mapFilters') }));
+    await fireEvent.press(screen.getByRole('checkbox', { name: i18n.t('events.category.launch') }));
+    await waitForMapHtml((html) => html.includes(launchEvent.id));
+
+    await fireEvent.press(screen.getByRole('checkbox', { name: i18n.t('events.category.solar') }));
+
+    expect(await screen.findByLabelText(i18n.t('events.loading'))).toBeTruthy();
+    expect(await waitForMapHtml((html) => !html.includes(launchEvent.id))).not.toContain(
+      launchEvent.id,
+    );
+    expect(searchCalls).toBe(2);
+  });
+
+  it('TG-867 searches by location alone and does not request permission when Near me is turned off', async () => {
+    jest.restoreAllMocks();
+    const spy = mockEventsApi();
+    await renderScreen();
+    await fireEvent.press(screen.getByRole('button', { name: i18n.t('events.search.mapFilters') }));
+    const near = screen.getByRole('switch', { name: i18n.t('events.search.near.label') });
+
+    await fireEvent(near, 'valueChange', true);
+    await fireEvent.press(
+      screen.getByRole('button', { name: i18n.t('events.search.near.useLocation') }),
+    );
+    await waitFor(() => {
+      const requests = searchUrls(spy);
+      expect(requests.length).toBeGreaterThan(0);
+      expect(requests[requests.length - 1].searchParams.get('lat')).toBe('41.3874');
+      expect(requests[requests.length - 1].searchParams.get('lon')).toBe('2.1686');
+    });
+    expect(Location.requestForegroundPermissionsAsync).toHaveBeenCalledTimes(1);
+
+    await fireEvent(near, 'valueChange', false);
+
+    expect(Location.requestForegroundPermissionsAsync).toHaveBeenCalledTimes(1);
+  });
+
+  it('TG-867 explains a pending location request and announces it on iOS', async () => {
+    const announce = jest.spyOn(AccessibilityInfo, 'announceForAccessibility');
+    jest.mocked(Location.requestForegroundPermissionsAsync).mockResolvedValueOnce({
+      status: 'granted',
+    } as Location.LocationPermissionResponse);
+    jest.mocked(Location.getCurrentPositionAsync).mockReturnValueOnce(new Promise(() => undefined));
+    await renderScreen();
+    await fireEvent.press(screen.getByRole('button', { name: i18n.t('events.search.mapFilters') }));
+
+    await fireEvent(
+      screen.getByRole('switch', { name: i18n.t('events.search.near.label') }),
+      'valueChange',
+      true,
+    );
+    await fireEvent.press(
+      screen.getByRole('button', { name: i18n.t('events.search.near.useLocation') }),
+    );
+
+    expect(await screen.findByText(i18n.t('events.search.near.locating'))).toBeTruthy();
+    expect(
+      screen.getByRole('switch', { name: i18n.t('events.search.near.label') }).props.value,
+    ).toBe(true);
+    await waitFor(() =>
+      expect(announce).toHaveBeenCalledWith(i18n.t('events.search.near.locating')),
+    );
+  });
+
+  it('TG-867 disables Near me and announces when location permission is denied', async () => {
+    const announce = jest.spyOn(AccessibilityInfo, 'announceForAccessibility');
+    jest.mocked(Location.requestForegroundPermissionsAsync).mockResolvedValueOnce({
+      status: 'denied',
+    } as Location.LocationPermissionResponse);
+    await renderScreen();
+    await fireEvent.press(screen.getByRole('button', { name: i18n.t('events.search.mapFilters') }));
+    await fireEvent(
+      screen.getByRole('switch', { name: i18n.t('events.search.near.label') }),
+      'valueChange',
+      true,
+    );
+    await fireEvent.press(
+      screen.getByRole('button', { name: i18n.t('events.search.near.useLocation') }),
+    );
+
+    expect(await screen.findByText(i18n.t('events.search.near.denied'))).toBeTruthy();
+    expect(
+      screen.getByRole('switch', { name: i18n.t('events.search.near.label') }).props,
+    ).toMatchObject({ disabled: true, value: false });
+    await waitFor(() => expect(announce).toHaveBeenCalledWith(i18n.t('events.search.near.denied')));
+  });
+
+  it('TG-867 explains and announces when the location is unavailable', async () => {
+    const announce = jest.spyOn(AccessibilityInfo, 'announceForAccessibility');
+    jest.mocked(Location.requestForegroundPermissionsAsync).mockResolvedValueOnce({
+      status: 'granted',
+    } as Location.LocationPermissionResponse);
+    jest
+      .mocked(Location.getCurrentPositionAsync)
+      .mockRejectedValueOnce(new Error('Location services are disabled'));
+    await renderScreen();
+    await fireEvent.press(screen.getByRole('button', { name: i18n.t('events.search.mapFilters') }));
+    await fireEvent(
+      screen.getByRole('switch', { name: i18n.t('events.search.near.label') }),
+      'valueChange',
+      true,
+    );
+    await fireEvent.press(
+      screen.getByRole('button', { name: i18n.t('events.search.near.useLocation') }),
+    );
+
+    expect(await screen.findByText(i18n.t('events.search.near.unavailable'))).toBeTruthy();
+    expect(
+      screen.getByRole('switch', { name: i18n.t('events.search.near.label') }).props,
+    ).toMatchObject({ disabled: false, value: true });
+    await waitFor(() =>
+      expect(announce).toHaveBeenCalledWith(i18n.t('events.search.near.unavailable')),
+    );
+  });
+
+  it('TG-867 reports and retries a failed filtered search', async () => {
+    jest.restoreAllMocks();
+    let searchCalls = 0;
+    mockEventsApi({
+      search: () => {
+        searchCalls += 1;
+        return searchCalls < 3
+          ? problemResponse(500, 'INTERNAL_ERROR')
+          : jsonResponse([launchEvent]);
+      },
+    });
+    await renderScreen();
+    await fireEvent.press(screen.getByRole('button', { name: i18n.t('events.search.mapFilters') }));
+    await fireEvent.press(screen.getByRole('checkbox', { name: i18n.t('events.category.launch') }));
+
+    await findStatusAlert();
+    await fireEvent.press(screen.getByRole('button', { name: i18n.t('events.retry') }));
+
+    await waitForMapHtml((page) => page.includes(launchEvent.id));
+    expect(searchCalls).toBe(3);
+  });
+
+  it('TG-867 opens the summary page of events returned by the extended date filter (TG-964)', async () => {
+    jest.restoreAllMocks();
+    mockEventsApi({
+      active: () => jsonResponse([]),
+      upcoming: () => jsonResponse([]),
+      search: () => jsonResponse([SECOND_LAUNCH]),
+    });
+    await renderScreen();
+    await fireEvent.press(screen.getByRole('button', { name: i18n.t('events.search.mapFilters') }));
+    await fireEvent.press(
+      screen.getByRole('radio', { name: i18n.t('events.search.range.days90') }),
+    );
+    await waitForMapHtml((page) => page.includes(SECOND_LAUNCH.id));
+
+    await act(() =>
+      screen
+        .getByLabelText(MAP_LABEL)
+        .props.onMessage({ nativeEvent: { data: JSON.stringify({ select: SECOND_LAUNCH.id }) } }),
+    );
+
+    expect(mockRouter.push).toHaveBeenCalledWith(`/events/summary/${SECOND_LAUNCH.id}`);
+    expect(client.getQueryData(eventKeys.summary(SECOND_LAUNCH.id))).toMatchObject({
+      id: SECOND_LAUNCH.id,
+      title: SECOND_LAUNCH.title,
+    });
+  });
+
+  it('TG-867 shows the filtered empty state when Favorites has no matching events', async () => {
+    jest.restoreAllMocks();
+    mockEventsApi({ subscriptions: () => jsonResponse([]) });
+    await renderScreen();
+    await fireEvent.press(screen.getByRole('button', { name: i18n.t('events.search.mapFilters') }));
+    await fireEvent(
+      screen.getByRole('switch', { name: i18n.t('events.search.favorites') }),
+      'valueChange',
+      true,
+    );
+
+    expect(await screen.findByText(i18n.t('events.search.empty'))).toBeTruthy();
+  });
+
+  it('TG-867 keeps Favorites unavailable while subscriptions are loading', async () => {
+    jest.restoreAllMocks();
+    mockEventsApi({ subscriptions: () => new Promise<Response>(() => undefined) });
+    await renderScreen();
+    await fireEvent.press(screen.getByRole('button', { name: i18n.t('events.search.mapFilters') }));
+
+    expect(
+      screen.getByRole('switch', { name: i18n.t('events.search.favorites') }).props.disabled,
+    ).toBe(true);
+  });
+
+  it('TG-867 shows a retryable notice when subscriptions fail', async () => {
+    jest.restoreAllMocks();
+    mockEventsApi({ subscriptions: () => problemResponse(500, 'INTERNAL_ERROR') });
+    await renderScreen();
+    await fireEvent.press(screen.getByRole('button', { name: i18n.t('events.search.mapFilters') }));
+
+    expect(await screen.findByText(i18n.t('events.subscription.unavailable'))).toBeTruthy();
+    expect(
+      screen.getByRole('button', { name: i18n.t('events.retry') }).props.accessibilityHint,
+    ).toBe(i18n.t('events.retryHint'));
+  });
+
+  it('TG-867 announces subscription errors on iOS when the advanced panel is open', async () => {
+    jest.restoreAllMocks();
+    jest.replaceProperty(Platform, 'OS', 'ios');
+    const announce = jest.spyOn(AccessibilityInfo, 'announceForAccessibility');
+    mockEventsApi({ subscriptions: () => problemResponse(500, 'INTERNAL_ERROR') });
+    await renderScreen();
+    await fireEvent.press(screen.getByRole('button', { name: i18n.t('events.search.mapFilters') }));
+
+    const subscriptionAlert = await screen.findByRole('alert');
+    await waitFor(() => expect(announce).toHaveBeenCalledWith(subscriptionAlert.props.children));
+  });
+
+  it('TG-867 retries subscriptions and enables Favorites after they load', async () => {
+    jest.restoreAllMocks();
+    let subscriptionCalls = 0;
+    mockEventsApi({
+      subscriptions: () => {
+        subscriptionCalls += 1;
+        return subscriptionCalls < 3
+          ? problemResponse(500, 'INTERNAL_ERROR')
+          : jsonResponse([launchEvent]);
+      },
+    });
+    await renderScreen();
+    await fireEvent.press(screen.getByRole('button', { name: i18n.t('events.search.mapFilters') }));
+    expect(await screen.findByText(i18n.t('events.subscription.unavailable'))).toBeTruthy();
+
+    await fireEvent.press(screen.getByRole('button', { name: i18n.t('events.retry') }));
+
+    await waitFor(() => {
+      expect(subscriptionCalls).toBe(3);
+      expect(
+        screen.getByRole('switch', { name: i18n.t('events.search.favorites') }).props.disabled,
+      ).toBe(false);
+    });
+    expect(screen.queryByText(i18n.t('events.subscription.unavailable'))).toBeNull();
   });
 
   it('shows only the active events with the Active filter (criterion 2)', async () => {
@@ -247,25 +729,22 @@ describe('Events map screen', () => {
 
     // The launch is upcoming: it leaves the map.
     await waitForMapHtml((page) => !page.includes(launchEvent.id));
-    await fireEvent.press(screen.getByRole('tab', { name: 'Llista' }));
-    expect(await screen.findByText(meteorShowerEvent.title)).toBeTruthy();
-    expect(screen.queryByText(launchEvent.title)).toBeNull();
-    expect(screen.queryByText(lunarEvent.title)).toBeNull();
   });
 
   it('shows only the upcoming events with the Upcoming filter (criterion 2)', async () => {
     await renderScreen();
-    await fireEvent.press(screen.getByRole('tab', { name: 'Llista' }));
-    await screen.findByText(meteorShowerEvent.title);
+    await waitForMapHtml((page) => page.includes(launchEvent.id));
+    await fireEvent.press(screen.getByRole('radio', { name: 'Actius' }));
+    await waitForMapHtml((page) => !page.includes(launchEvent.id));
 
     await fireEvent.press(screen.getByRole('radio', { name: 'Futurs' }));
 
-    expect(screen.queryByText(meteorShowerEvent.title)).toBeNull();
-    expect(screen.getByText(launchEvent.title)).toBeTruthy();
-    expect(screen.getByText(lunarEvent.title)).toBeTruthy();
+    // The launch is upcoming: it is back on the map.
+    await waitForMapHtml((page) => page.includes(launchEvent.id));
   });
 
-  it('opens the summary of the marker the user taps (criterion 3)', async () => {
+  // TG-964 (US TG-950): the summary of an event is a page (EventSummaryScreen), no longer a sheet.
+  it('opens the summary page of the marker the user taps (criterion 3, TG-964)', async () => {
     await renderScreen();
     await waitForMapHtml((page) => page.includes(launchEvent.id));
 
@@ -275,89 +754,88 @@ describe('Events map screen', () => {
         .props.onMessage({ nativeEvent: { data: JSON.stringify({ select: launchEvent.id }) } }),
     );
 
-    expect(screen.getByRole('header', { name: launchEvent.title })).toBeTruthy();
-    expect(screen.getByText('Inici')).toBeTruthy();
+    expect(mockRouter.push).toHaveBeenCalledTimes(1);
+    expect(mockRouter.push).toHaveBeenCalledWith(`/events/summary/${launchEvent.id}`);
+    // No sheet, over or beside the map, and nothing of the summary on this screen.
+    expect(screen.queryByTestId('event-sheet')).toBeNull();
+    expect(screen.queryByTestId('event-sheet-side')).toBeNull();
+    expect(screen.queryByRole('header', { name: launchEvent.title })).toBeNull();
   });
 
-  it('opens the outings of the event from its summary (TG-629)', async () => {
+  it('leaves the tapped event in the cache of the summary, as the page reads it (TG-964)', async () => {
     await renderScreen();
     await waitForMapHtml((page) => page.includes(launchEvent.id));
+
     await act(() =>
       screen
         .getByLabelText(MAP_LABEL)
         .props.onMessage({ nativeEvent: { data: JSON.stringify({ select: launchEvent.id }) } }),
     );
 
-    await fireEvent.press(screen.getByRole('button', { name: "Sortides d'aquest esdeveniment" }));
-
-    expect(mockRouter.push).toHaveBeenCalledWith({
-      pathname: '/outings',
-      params: { eventId: launchEvent.id },
+    expect(client.getQueryData(eventKeys.summary(launchEvent.id))).toMatchObject({
+      id: launchEvent.id,
+      title: launchEvent.title,
+      status: 'upcoming',
     });
   });
 
-  it('opens the meeting points of the event from its summary (TG-352, criterion 4)', async () => {
+  it.each([
+    ['wide', true],
+    ['narrow', false],
+  ])('opens the page, not a panel beside the map, on %s screens too (TG-964)', async (_, wide) => {
+    mockWide = wide;
     await renderScreen();
     await waitForMapHtml((page) => page.includes(launchEvent.id));
+
     await act(() =>
       screen
         .getByLabelText(MAP_LABEL)
         .props.onMessage({ nativeEvent: { data: JSON.stringify({ select: launchEvent.id }) } }),
     );
 
-    await fireEvent.press(
-      screen.getByRole('button', { name: i18n.t('events.sheet.meetingPoints') }),
-    );
-
-    // The route is /meeting-points/<eventId>, given as a path or as a pathname with params.
-    expect(mockRouter.push).toHaveBeenCalledTimes(1);
-    const [target] = mockRouter.push.mock.calls[0] as [
-      string | { pathname: string; params: { eventId: string } },
-    ];
-    const path =
-      typeof target === 'string'
-        ? target
-        : target.pathname.replace('[eventId]', target.params.eventId);
-    expect(path).toBe(`/meeting-points/${launchEvent.id}`);
+    expect(mockRouter.push).toHaveBeenCalledWith(`/events/summary/${launchEvent.id}`);
+    expect(screen.queryByTestId('event-sheet-side')).toBeNull();
+    expect(screen.queryByTestId('event-sheet')).toBeNull();
   });
 
-  // Found trying the app on a phone (TG-352): the sheet is a Modal, so it must not cover the
-  // screen just opened; changed requirement of the person: coming back, the sheet is there again.
-  it.each([
-    ['the outings', 'events.sheet.outings'],
-    ['the meeting points', 'events.sheet.meetingPoints'],
-  ])(
-    'hides the summary while %s are shown, and shows it again coming back (TG-352)',
-    async (_, key) => {
-      const view = await renderScreen();
-      await waitForMapHtml((page) => page.includes(launchEvent.id));
-      await act(() =>
-        screen
-          .getByLabelText(MAP_LABEL)
-          .props.onMessage({ nativeEvent: { data: JSON.stringify({ select: launchEvent.id }) } }),
-      );
-      await fireEvent.press(screen.getByRole('button', { name: i18n.t(key) }));
-      expect(mockRouter.push).toHaveBeenCalledTimes(1);
-
-      await setFocused(view, false);
-      // A hidden Modal renders nothing: the summary does not cover the new screen.
-      expect(screen.queryByTestId('event-sheet', { includeHiddenElements: true })).toBeNull();
-
-      await setFocused(view, true);
-      expect(screen.getByRole('header', { name: launchEvent.title })).toBeTruthy();
-    },
-  );
-
-  it('opens the summary from the list too, and closes it', async () => {
+  it('TG-867 does not rebuild the Leaflet page when a marker opens its summary page', async () => {
     await renderScreen();
-    await fireEvent.press(screen.getByRole('tab', { name: 'Llista' }));
-    await screen.findByText(lunarEvent.title);
+    await fireEvent.press(screen.getByRole('button', { name: i18n.t('events.search.mapFilters') }));
+    await fireEvent.press(screen.getByRole('checkbox', { name: i18n.t('events.category.launch') }));
+    await waitForMapHtml((page) => page.includes(launchEvent.id));
+    const buildHtml = jest.mocked(buildLeafletHtml);
+    buildHtml.mockClear();
 
-    await fireEvent.press(screen.getByRole('button', { name: /^Full Moon, Lluna, / }));
-    expect(screen.getByRole('header', { name: lunarEvent.title })).toBeTruthy();
+    await act(() =>
+      screen
+        .getByLabelText(MAP_LABEL)
+        .props.onMessage({ nativeEvent: { data: JSON.stringify({ select: launchEvent.id }) } }),
+    );
 
-    await fireEvent.press(screen.getByRole('button', { name: 'Tanca la fitxa' }));
-    expect(screen.queryByRole('header', { name: lunarEvent.title })).toBeNull();
+    expect(mockRouter.push).toHaveBeenCalledWith(`/events/summary/${launchEvent.id}`);
+    expect(buildHtml).not.toHaveBeenCalled();
+  });
+
+  it('TG-867 resolves the selected outing from refreshed data by id', async () => {
+    jest.restoreAllMocks();
+    mockEventsApi({ outings: () => jsonResponse(outingPage([myOuting])) });
+    await renderScreen();
+    await waitForMapHtml((page) => page.includes(myOuting.id));
+    await act(() =>
+      screen
+        .getByLabelText(MAP_LABEL)
+        .props.onMessage({ nativeEvent: { data: JSON.stringify({ select: myOuting.id }) } }),
+    );
+    expect(screen.getByRole('header', { name: myOuting.title })).toBeTruthy();
+
+    await act(() => {
+      client.setQueryData(outingKeys.list({}), {
+        pages: [outingPage([{ ...myOuting, title: 'Updated outing' }])],
+        pageParams: [undefined],
+      });
+    });
+
+    expect(await screen.findByRole('header', { name: 'Updated outing' })).toBeTruthy();
   });
 
   it('shows that the events are loading (criterion 5)', async () => {
@@ -416,79 +894,76 @@ describe('Events map screen', () => {
     expect(screen.getByText('Ara mateix no hi ha cap esdeveniment actiu.')).toBeTruthy();
   });
 
-  it('points to the list when none of the events has a place on the map', async () => {
+  it('points to the Agenda when none of the events has a place on the map (TG-728)', async () => {
     jest.restoreAllMocks();
     mockEventsApi({ upcoming: () => jsonResponse([lunarEvent]) });
     await renderScreen();
 
-    await fireEvent.press(await screen.findByRole('button', { name: 'Veure la llista' }));
+    await fireEvent.press(await screen.findByRole('button', { name: 'Veure els esdeveniments' }));
 
-    expect(screen.getByRole('tab', { name: 'Llista', selected: true })).toBeTruthy();
-    expect(await screen.findByText(lunarEvent.title)).toBeTruthy();
+    expect(mockRouter.push).toHaveBeenCalledWith('/events');
+    expect(screen.queryByRole('button', { name: 'Veure la llista' })).toBeNull();
   });
 
-  it('on wide screens opens the summary beside the map (responsive)', async () => {
-    mockWide = true;
-    await renderScreen();
-    await waitForMapHtml((page) => page.includes(launchEvent.id));
+  // The side panel and the bottom sheet are left for the outings (TG-646); their layout is tested
+  // with an outing marker.
+  describe('layout of the summary of an outing beside the map (TG-647)', () => {
+    async function selectOuting() {
+      jest.restoreAllMocks();
+      mockEventsApi({ outings: () => jsonResponse(outingPage([myOuting])) });
+      await renderScreen();
+      await waitForMapHtml((page) => page.includes(myOuting.id));
+      await act(() =>
+        screen
+          .getByLabelText(MAP_LABEL)
+          .props.onMessage({ nativeEvent: { data: JSON.stringify({ select: myOuting.id }) } }),
+      );
+    }
 
-    await act(() =>
-      screen
-        .getByLabelText(MAP_LABEL)
-        .props.onMessage({ nativeEvent: { data: JSON.stringify({ select: launchEvent.id }) } }),
-    );
+    it('on wide screens opens the summary of an outing beside the map (responsive)', async () => {
+      mockWide = true;
+      await selectOuting();
 
-    expect(screen.getByTestId('event-sheet-side')).toBeTruthy();
-    expect(screen.getByLabelText(MAP_LABEL)).toBeTruthy();
-    expect(screen.getByRole('header', { name: launchEvent.title })).toBeTruthy();
-  });
+      expect(screen.getByTestId('event-sheet-side')).toBeTruthy();
+      expect(screen.getByLabelText(MAP_LABEL)).toBeTruthy();
+      expect(screen.getByRole('header', { name: myOuting.title })).toBeTruthy();
+    });
 
-  it('on wide screens puts the summary in a row, beside the column of bar, map and controls (TG-647)', async () => {
-    mockWide = true;
-    await renderScreen();
-    await waitForMapHtml((page) => page.includes(launchEvent.id));
-    await act(() =>
-      screen
-        .getByLabelText(MAP_LABEL)
-        .props.onMessage({ nativeEvent: { data: JSON.stringify({ select: launchEvent.id }) } }),
-    );
+    it('on wide screens puts the summary in a row, beside the column of bar, map and controls (TG-647)', async () => {
+      mockWide = true;
+      await selectOuting();
 
-    const side = screen.getByTestId('event-sheet-side');
-    const row = side.parent!;
-    expect(StyleSheet.flatten(row.props.style).flexDirection).toBe('row');
-    const column = columnOf(screen.getByTestId('map-top-bar'));
-    expect(StyleSheet.flatten(column.parent!.props.style).flexDirection).toBe('row');
-    expect(within(column.parent!).getByTestId('event-sheet-side')).toBeTruthy();
-    expect(column).not.toBe(side);
-    expect(within(column).getByTestId('map-area')).toBeTruthy();
-    expect(within(column).getByTestId('map-controls')).toBeTruthy();
-    expect(within(column).queryByTestId('event-sheet-side')).toBeNull();
-  });
+      const side = screen.getByTestId('event-sheet-side');
+      const row = side.parent!;
+      expect(StyleSheet.flatten(row.props.style).flexDirection).toBe('row');
+      const column = columnOf(screen.getByTestId('map-top-bar'));
+      expect(StyleSheet.flatten(column.parent!.props.style).flexDirection).toBe('row');
+      expect(within(column.parent!).getByTestId('event-sheet-side')).toBeTruthy();
+      expect(column).not.toBe(side);
+      expect(within(column).getByTestId('map-area')).toBeTruthy();
+      expect(within(column).getByTestId('map-controls')).toBeTruthy();
+      expect(within(column).queryByTestId('event-sheet-side')).toBeNull();
+    });
 
-  it('on wide screens the column takes the whole width while no event is selected (TG-647)', async () => {
-    mockWide = true;
-    await renderScreen();
+    it('on wide screens the column takes the whole width while nothing is selected (TG-647)', async () => {
+      mockWide = true;
+      await renderScreen();
 
-    expect(screen.queryByTestId('event-sheet-side')).toBeNull();
-    const column = columnOf(screen.getByTestId('map-top-bar'));
-    expect(StyleSheet.flatten(column.props.style).flex).toBe(1);
-    expect(StyleSheet.flatten(column.parent!.props.style).flexDirection).toBe('row');
-    expect(within(column).getByTestId('map-controls')).toBeTruthy();
-  });
+      expect(screen.queryByTestId('event-sheet-side')).toBeNull();
+      const column = columnOf(screen.getByTestId('map-top-bar'));
+      expect(StyleSheet.flatten(column.props.style).flex).toBe(1);
+      expect(StyleSheet.flatten(column.parent!.props.style).flexDirection).toBe('row');
+      expect(within(column).getByTestId('map-controls')).toBeTruthy();
+    });
 
-  it('on narrow screens the summary is a bottom modal sheet, not a side panel (TG-647)', async () => {
-    await renderScreen();
-    await waitForMapHtml((page) => page.includes(launchEvent.id));
-    await act(() =>
-      screen
-        .getByLabelText(MAP_LABEL)
-        .props.onMessage({ nativeEvent: { data: JSON.stringify({ select: launchEvent.id }) } }),
-    );
+    it('on narrow screens the summary of an outing is a bottom modal sheet, not a side panel (TG-647)', async () => {
+      await selectOuting();
 
-    expect(screen.queryByTestId('event-sheet-side')).toBeNull();
-    const modal = screen.getByTestId('event-sheet');
-    expect(modal.props.visible).toBe(true);
-    expect(modal.props.transparent).toBe(true);
+      expect(screen.queryByTestId('event-sheet-side')).toBeNull();
+      const modal = screen.getByTestId('event-sheet');
+      expect(modal.props.visible).toBe(true);
+      expect(modal.props.transparent).toBe(true);
+    });
   });
 
   it('goes back to where the user came from', async () => {
@@ -513,7 +988,9 @@ describe('Events map screen', () => {
 // TG-646 (TG-52): the outings on the map, next to the events.
 describe('Events map screen with outings (TG-646)', () => {
   /** Events as in the rest of the file, plus the outings route of the API. */
-  function mockApi(outings: () => Response | Promise<Response> = () => jsonResponse([myOuting])) {
+  function mockApi(
+    outings: () => Response | Promise<Response> = () => jsonResponse(outingPage([myOuting])),
+  ) {
     jest.restoreAllMocks();
     const events = mockEventsApi();
     const base = events.getMockImplementation()!;
@@ -602,67 +1079,30 @@ describe('Events map screen with outings (TG-646)', () => {
     );
   });
 
-  it('lists the events and then the outings in the list view with the All filter (TG-52)', async () => {
-    mockApi(() => jsonResponse([myOuting, otherOuting]));
+  it('TG-867 switches the summary between outing markers and closes it; an event marker leaves it for its page (TG-964)', async () => {
+    mockApi(() => jsonResponse(outingPage([myOuting, otherOuting])));
     await renderScreen();
     await waitForMapHtml((page) => page.includes(myOuting.id));
 
-    await fireEvent.press(screen.getByRole('tab', { name: 'Llista' }));
+    await tapMarker(myOuting.id);
+    expect(screen.getByRole('header', { name: myOuting.title })).toBeTruthy();
 
-    for (const title of [lunarEvent.title, myOuting.title, otherOuting.title]) {
-      expect(await screen.findByText(title)).toBeTruthy();
-    }
-    const names = screen.getAllByRole('button').map((row) => String(row.props.accessibilityLabel));
-    const position = (title: string) => names.findIndex((name) => name.startsWith(title));
-    expect(position(lunarEvent.title)).toBeGreaterThanOrEqual(0);
-    expect(position(lunarEvent.title)).toBeLessThan(position(myOuting.title));
-  });
-
-  it('lists only the outings in the list view with the Outings filter (TG-52)', async () => {
-    mockApi(() => jsonResponse([myOuting, otherOuting]));
-    await renderScreen();
-    await waitForMapHtml((page) => page.includes(myOuting.id));
-
-    await fireEvent.press(screen.getByRole('radio', { name: 'Sortides' }));
-    await fireEvent.press(screen.getByRole('tab', { name: 'Llista' }));
-
-    expect(await screen.findByText(otherOuting.title)).toBeTruthy();
-    expect(screen.getByText(myOuting.title)).toBeTruthy();
-    expect(screen.queryByText(lunarEvent.title)).toBeNull();
-    expect(screen.queryByText(i18n.t('events.empty.outings'))).toBeNull();
-  });
-
-  it('leaves the outings out of the list view with the Upcoming filter (TG-52)', async () => {
-    mockApi();
-    await renderScreen();
-    await waitForMapHtml((page) => page.includes(myOuting.id));
-    await fireEvent.press(screen.getByRole('tab', { name: 'Llista' }));
-
-    await fireEvent.press(screen.getByRole('radio', { name: 'Futurs' }));
-
-    expect(await screen.findByText(lunarEvent.title)).toBeTruthy();
-    expect(screen.queryByText(myOuting.title)).toBeNull();
-  });
-
-  it('opens the summary of an outing from the list, with the button to its page (TG-52)', async () => {
-    mockApi(() => jsonResponse([otherOuting]));
-    await renderScreen();
-    await waitForMapHtml((page) => page.includes(otherOuting.id));
-    await fireEvent.press(screen.getByRole('radio', { name: 'Sortides' }));
-    await fireEvent.press(screen.getByRole('tab', { name: 'Llista' }));
-
-    const row = await screen.findByRole('button', {
-      name: new RegExp(`^${otherOuting.title}`),
-    });
-    await fireEvent.press(row);
-
+    await tapMarker(otherOuting.id);
     expect(screen.getByRole('header', { name: otherOuting.title })).toBeTruthy();
-    await fireEvent.press(screen.getByRole('button', { name: i18n.t('events.outings.open') }));
-    expect(mockRouter.push).toHaveBeenCalledWith(`/outings/${otherOuting.id}`);
+    expect(screen.queryByRole('header', { name: myOuting.title })).toBeNull();
+
+    // An event has no sheet: its page opens, and the summary of the outing is closed.
+    await tapMarker(launchEvent.id);
+    expect(mockRouter.push).toHaveBeenCalledWith(`/events/summary/${launchEvent.id}`);
+    expect(screen.queryByRole('header', { name: otherOuting.title })).toBeNull();
+
+    await tapMarker(myOuting.id);
+    await fireEvent.press(screen.getByRole('button', { name: 'Tanca la fitxa' }));
+    expect(screen.queryByRole('header', { name: myOuting.title })).toBeNull();
   });
 
   it('hides the summary of the outing while its page is shown, and shows it again coming back (TG-352)', async () => {
-    mockApi(() => jsonResponse([otherOuting]));
+    mockApi(() => jsonResponse(outingPage([otherOuting])));
     const view = await renderScreen();
     await waitForMapHtml((page) => page.includes(otherOuting.id));
     await act(() =>
@@ -682,26 +1122,72 @@ describe('Events map screen with outings (TG-646)', () => {
     expect(screen.getByRole('header', { name: otherOuting.title })).toBeTruthy();
   });
 
-  it('names a row of an outing in the list with its title, "Sortida" and its date (TG-52)', async () => {
-    mockApi();
-    await renderScreen();
-    await waitForMapHtml((page) => page.includes(myOuting.id));
+  describe('outings in several pages (TG-644)', () => {
+    /** The events as in the rest of the file; the caller answers the outings by cursor. */
+    function mockPages(answer: (cursor: string | null) => Response) {
+      const spy = mockApi();
+      const base = spy.getMockImplementation()!;
+      spy.mockImplementation(async (input: RequestInfo | URL, init?: RequestInit) => {
+        const url = urlOf(input);
+        if (url.pathname !== '/api/outings') return base(input, init);
+        return answer(url.searchParams.get('cursor'));
+      });
+      return spy;
+    }
 
-    await fireEvent.press(screen.getByRole('tab', { name: 'Llista' }));
+    const twoPages = (cursor: string | null) =>
+      cursor === 'c1'
+        ? jsonResponse(outingPage([otherOuting]))
+        : jsonResponse(outingPage([myOuting], 'c1'));
 
-    const label = describeOuting(myOuting, i18n.getFixedT('ca'), 'ca');
-    expect(await screen.findByRole('button', { name: label })).toBeTruthy();
-  });
+    it('asks for every page and puts the outings of all of them on the map', async () => {
+      const spy = mockPages(twoPages);
 
-  it('keeps the events in the list and warns in the controls when the outings fail with the All filter (TG-52)', async () => {
-    mockApi(() => problemResponse(500, 'INTERNAL_ERROR'));
-    await renderScreen();
-    await waitForMapHtml((page) => page.includes(launchEvent.id));
+      await renderScreen();
 
-    await fireEvent.press(screen.getByRole('tab', { name: 'Llista' }));
+      await waitForMapHtml((page) => page.includes(myOuting.id) && page.includes(otherOuting.id));
+      const requests = outingRequests(spy);
+      expect(requests).toHaveLength(2);
+      expect(requests[0].searchParams.has('cursor')).toBe(false);
+      expect(requests[1].searchParams.get('cursor')).toBe('c1');
+    });
 
-    expect(await screen.findByText(lunarEvent.title)).toBeTruthy();
-    expect(await findWarning()).toHaveTextContent(i18n.t('errors.INTERNAL_ERROR'));
+    it('follows the cursors until there is none: three pages, three requests', async () => {
+      const third = {
+        ...otherOuting,
+        id: '01a19288-a3f6-7576-a37b-8929dd7f4009',
+        title: 'Tercera',
+      };
+      const spy = mockPages((cursor) => {
+        if (cursor === 'c2') return jsonResponse(outingPage([third]));
+        if (cursor === 'c1') return jsonResponse(outingPage([otherOuting], 'c2'));
+        return jsonResponse(outingPage([myOuting], 'c1'));
+      });
+
+      await renderScreen();
+
+      await waitForMapHtml((page) => page.includes(third.id));
+      expect(outingRequests(spy)).toHaveLength(3);
+    });
+
+    it('stops at a page that fails: it does not ask for it again and again, and keeps the earlier ones', async () => {
+      const spy = mockPages((cursor) =>
+        cursor === 'c1'
+          ? problemResponse(500, 'INTERNAL_ERROR')
+          : jsonResponse(outingPage([myOuting], 'c1')),
+      );
+
+      await renderScreen();
+
+      // The failed page (with its single retry) shows its warning: the chain has stopped there.
+      expect(await findWarning()).toHaveTextContent(i18n.t('errors.INTERNAL_ERROR'));
+      const settled = outingRequests(spy).length;
+      expect(settled).toBeLessThanOrEqual(3);
+      await act(() => new Promise((resolve) => setTimeout(resolve, 200)));
+      expect(outingRequests(spy)).toHaveLength(settled);
+      const html = await waitForMapHtml((page) => page.includes(myOuting.id));
+      expect(html).toContain(myOuting.id);
+    });
   });
 
   describe('state with the All filter while the outings are still loading (TG-52)', () => {
@@ -730,14 +1216,13 @@ describe('Events map screen with outings (TG-646)', () => {
       await renderScreen();
 
       expect(await screen.findByLabelText(i18n.t('events.loading'))).toBeTruthy();
-      expect(screen.queryByRole('button', { name: 'Veure la llista' })).toBeNull();
+      expect(screen.queryByRole('button', { name: 'Veure els esdeveniments' })).toBeNull();
     });
   });
 
-  describe('state of the list view with the Outings filter (TG-52)', () => {
-    async function openOutingsList() {
+  describe('state with the Outings filter (TG-52)', () => {
+    async function chooseOutings() {
       await fireEvent.press(screen.getByRole('radio', { name: 'Sortides' }));
-      await fireEvent.press(screen.getByRole('tab', { name: 'Llista' }));
     }
 
     it('does not cover the outings with the error of the events', async () => {
@@ -745,26 +1230,27 @@ describe('Events map screen with outings (TG-646)', () => {
       const spy = mockEventsApi({ active: () => problemResponse(500, 'INTERNAL_ERROR') });
       const base = spy.getMockImplementation()!;
       spy.mockImplementation(async (input, init) =>
-        urlOf(input).pathname === '/api/outings' ? jsonResponse([myOuting]) : base(input, init),
+        urlOf(input).pathname === '/api/outings'
+          ? jsonResponse(outingPage([myOuting]))
+          : base(input, init),
       );
       await renderScreen();
 
-      await openOutingsList();
+      await chooseOutings();
 
-      expect(await screen.findByText(myOuting.title)).toBeTruthy();
+      await waitForMapHtml((page) => page.includes(myOuting.id));
       expect(queryStatusAlerts()).toHaveLength(0);
     });
 
-    it('shows the error of the outings, not an empty list, when only they fail', async () => {
+    it('shows the error of the outings, not the empty state, when only they fail', async () => {
       mockApi(() => problemResponse(500, 'INTERNAL_ERROR'));
       await renderScreen();
       await waitForMapHtml((page) => page.includes(launchEvent.id));
 
-      await openOutingsList();
+      await chooseOutings();
 
       expect(await findStatusAlert()).toHaveTextContent(i18n.t('errors.INTERNAL_ERROR'));
       expect(screen.queryByText(i18n.t('events.empty.outings'))).toBeNull();
-      expect(screen.queryByText(lunarEvent.title)).toBeNull();
     });
 
     it('shows loading while the outings load, not the events', async () => {
@@ -772,15 +1258,14 @@ describe('Events map screen with outings (TG-646)', () => {
       await renderScreen();
       await waitForMapHtml((page) => page.includes(launchEvent.id));
 
-      await openOutingsList();
+      await chooseOutings();
 
       expect(await screen.findByLabelText(i18n.t('events.loading'))).toBeTruthy();
-      expect(screen.queryByText(lunarEvent.title)).toBeNull();
     });
   });
 
   it('says so when there are no outings with the Outings filter', async () => {
-    mockApi(() => jsonResponse([]));
+    mockApi(() => jsonResponse(outingPage([])));
     await renderScreen();
     await waitForMapHtml((page) => page.includes(launchEvent.id));
 
@@ -791,7 +1276,7 @@ describe('Events map screen with outings (TG-646)', () => {
   });
 
   it('opens the summary of the outing the user taps, with the button to its page (criterion 3)', async () => {
-    mockApi(() => jsonResponse([myOuting, otherOuting]));
+    mockApi(() => jsonResponse(outingPage([myOuting, otherOuting])));
     await renderScreen();
     await waitForMapHtml((page) => page.includes(myOuting.id));
 
@@ -802,14 +1287,15 @@ describe('Events map screen with outings (TG-646)', () => {
     expect(mockRouter.push).toHaveBeenCalledWith(`/outings/${myOuting.id}`);
   });
 
-  it('still opens the summary of an event when the user taps its marker', async () => {
+  it('still opens the page of the summary of an event when the user taps its marker (TG-964)', async () => {
     mockApi();
     await renderScreen();
     await waitForMapHtml((page) => page.includes(myOuting.id));
 
     await tapMarker(launchEvent.id);
 
-    expect(screen.getByRole('header', { name: launchEvent.title })).toBeTruthy();
+    expect(mockRouter.push).toHaveBeenCalledWith(`/events/summary/${launchEvent.id}`);
+    expect(screen.queryByTestId('event-sheet')).toBeNull();
     expect(screen.queryByRole('button', { name: i18n.t('events.outings.open') })).toBeNull();
   });
 
@@ -896,5 +1382,22 @@ describe('Events map screen with outings (TG-646)', () => {
     const text = i18n.t('errors.INVALID_SESSION');
     expect(await screen.findAllByText(text)).toHaveLength(2);
     expect(screen.getAllByRole('alert')).toHaveLength(2);
+  });
+});
+
+describe('Events map: updated on (TG-66 #793, PR 5b)', () => {
+  afterEach(async () => {
+    await setConnection(true);
+  });
+
+  it('says offline when the data on screen was read', async () => {
+    const clock = freezeUpdatedAt();
+    await renderScreen();
+    await waitForMapHtml((html) => html.includes(launchEvent.title));
+    clock.mockRestore();
+
+    await setConnection(false);
+
+    expect(screen.getByText(updatedAtText())).toBeOnTheScreen();
   });
 });

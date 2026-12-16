@@ -33,7 +33,7 @@ export interface paths {
     };
     /**
      * Imatge astronòmica del dia (APOD)
-     * @description Retorna l'APOD de la data indicada o, si no se'n dona cap, el d'avui (data UTC). La data ha d'estar entre el 16/06/1995 i avui. L'endpoint és públic: la sessió (capçalera `Authorization: Bearer`) és opcional i, si n'hi ha una de vàlida, registra l'activitat del dia de la ratxa. Una sessió absent o invàlida no és un error i no canvia la resposta.
+     * @description Retorna l'APOD de la data indicada o, si no se'n dona cap, el d'avui (data UTC). La data ha d'estar entre el 16/06/1995 i avui. L'endpoint és públic: la sessió (capçalera `Authorization: Bearer`) és opcional i, si n'hi ha una de vàlida, registra l'activitat del dia de la ratxa. Una sessió absent o invàlida no és un error i no canvia la resposta. Amb `lang`, el títol i l'explicació arriben traduïts a aquest idioma i la traducció es desa a la cache; si no es pot traduir, arriben en l'anglès de la NASA.
      */
     get: operations['get_apod'];
     put?: never;
@@ -95,9 +95,93 @@ export interface paths {
     put?: never;
     /**
      * Tancament de sessió
-     * @description Revoca la sessió sencera (access i refresh token) a la qual pertany el token `Bearer`. És idempotent: amb un token caducat, ja revocat, invàlid o sense token també respon 204.
+     * @description Revoca la sessió sencera (access i refresh token) a la qual pertany el token `Bearer`. És idempotent: amb un token caducat, ja revocat, invàlid o sense token també respon 204. Opcionalment, `device_token` dona també de baixa aquest dispositiu de les notificacions push (si és de l'usuari de la sessió); si la baixa falla, el logout igualment respon 204.
      */
     post: operations['logout'];
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  '/api/users/me/following/ids': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    /**
+     * Ids dels usuaris que segueixo
+     * @description Retorna tots els ids que segueix l'usuari de la sessió.
+     */
+    get: operations['list_my_following_ids'];
+    put?: never;
+    post?: never;
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  '/api/users/{user_id}/follow': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get?: never;
+    put?: never;
+    /**
+     * Segueix un usuari
+     * @description Idempotent: seguir qui ja se segueix també és un èxit.
+     */
+    post: operations['follow_user'];
+    /**
+     * Deixa de seguir un usuari
+     * @description Idempotent: no importa si no se seguia o si l'usuari ja no existeix.
+     */
+    delete: operations['unfollow_user'];
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  '/api/users/{user_id}/followers': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    /**
+     * Seguidors d'un usuari
+     * @description Pàgina per cursor, el seguiment més nou primer.
+     */
+    get: operations['list_followers'];
+    put?: never;
+    post?: never;
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  '/api/users/{user_id}/following': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    /**
+     * Usuaris que segueix un usuari
+     * @description Pàgina per cursor, el seguiment més nou primer.
+     */
+    get: operations['list_following'];
+    put?: never;
+    post?: never;
     delete?: never;
     options?: never;
     head?: never;
@@ -126,6 +210,154 @@ export interface paths {
      * @description Canvia l'idioma preferit de l'usuari propietari de la sessió.
      */
     patch: operations['update_current_user'];
+    trace?: never;
+  };
+  '/api/users/{user_id}': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    /**
+     * Perfil públic d'un usuari
+     * @description Retorna les dades públiques d'un usuari (sense correu, idioma ni rol), amb els seus seguidors i seguits i si la sessió el segueix. Requereix sessió.
+     */
+    get: operations['get_public_user'];
+    put?: never;
+    post?: never;
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  '/api/admin/users': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    /**
+     * Llistat de comptes (admin)
+     * @description Pàgina de comptes no esborrats, dels més nous als més antics, amb paginació per cursor. Filtra per text (correu o nom), estat i rol.
+     */
+    get: operations['list_admin_users'];
+    put?: never;
+    post?: never;
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  '/api/admin/users/{user_id}/suspension': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get?: never;
+    /**
+     * Suspèn un compte (admin)
+     * @description Suspèn el compte, hi tanca les sessions i en desa el motiu. L'hora i l'administrador els posa el servidor. No es poden suspendre un mateix ni un altre administrador.
+     */
+    put: operations['suspend_user'];
+    post?: never;
+    /**
+     * Reactiva un compte (admin)
+     * @description Aixeca la suspensió i esborra'n els camps. És idempotent: un compte actiu respon 200 sense canvis.
+     */
+    delete: operations['reactivate_user'];
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  '/api/users/me/notification-preferences': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    /**
+     * Preferències de notificació de l'usuari autenticat
+     * @description Retorna què vol rebre l'usuari de la sessió. Si mai les ha desades, retorna els valors per defecte (totes les categories, 1 dia abans i tots els avisos activats) sense crear res.
+     */
+    get: operations['get_notification_preferences'];
+    /**
+     * Substitueix les preferències de notificació
+     * @description Desa les preferències de l'usuari de la sessió. Substitueix tot el que hi havia (no es fusiona) i és idempotent. Sense categories, les notificacions queden apagades.
+     */
+    put: operations['replace_notification_preferences'];
+    post?: never;
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  '/api/devices': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get?: never;
+    put?: never;
+    /**
+     * Registre d'un dispositiu per a notificacions push
+     * @description Registra (o renova) el token FCM del dispositiu de l'usuari de la sessió. És idempotent: repetir-lo no duplica res. Si el token era d'un altre usuari, passa a ser d'aquest.
+     */
+    post: operations['register_device'];
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  '/api/devices/unregister': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get?: never;
+    put?: never;
+    /**
+     * Baixa d'un dispositiu de les notificacions push
+     * @description Esborra el token FCM de l'usuari de la sessió. És idempotent: un token desconegut o d'un altre usuari també respon 204.
+     */
+    post: operations['unregister_device'];
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  '/api/admin/devices/push-test': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get?: never;
+    put?: never;
+    /**
+     * Push de prova a un usuari (admin)
+     * @description Envia una notificació de prova a tots els dispositius d'un usuari. Un usuari sense dispositius o inexistent respon `sent: 0`.
+     */
+    post: operations['push_test_device'];
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
     trace?: never;
   };
   '/api/events': {
@@ -278,6 +510,146 @@ export interface paths {
     patch?: never;
     trace?: never;
   };
+  '/api/events/{event_id}/calendar.ics': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    /**
+     * Exporta un esdeveniment al calendari
+     * @description Retorna l'esdeveniment com a fitxer iCalendar (`.ics`) perquè es pugui afegir al calendari del dispositiu. El fitxer es descarrega com a `perseida-<event_id>.ics`. Un esdeveniment que ja ha acabat també s'exporta. Endpoint públic, sense autenticació.
+     */
+    get: operations['get_event_calendar'];
+    put?: never;
+    post?: never;
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  '/api/events/{event_id}/details': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    /**
+     * Fitxa tècnica i explicació d'un esdeveniment
+     * @description Retorna les dades tècniques de l'esdeveniment i una explicació física curada en l'idioma `lang` (`ca`, `es` o `en`; per defecte `en`). El format de `technical_data` depèn de `category`: llançament (coet, proveïdor, estat, missió, òrbita, plataforma), Lluna (il·luminació, distància, diàmetre aparent, apsis i, si n'hi ha, eclipsi), pluja de meteors (ZHR, màxim, període, radiant, velocitat, índex de població) o eclipsi solar (tipus i, si es demanen `lat` i `lon`, les circumstàncies en aquell lloc: magnitud, obscuració, durada en segons i instant del màxim). `lat` i `lon` només tenen efecte en els eclipsis solars i cal donar-los tots dos; un sol dels dos dona 422. Un valor que la font no dona surt com a `null`: cap clau no hi manca. Si una font de dades falla, la resposta és igualment 200 amb aquelles dades a `null`. Endpoint públic, sense autenticació.
+     *
+     *     Exemples de la forma de la resposta, un per categoria (dades fictícies, no la resposta a un esdeveniment concret):
+     *
+     *     ```json
+     *     [
+     *       {
+     *         "event_id": "01a19288-a3f6-7576-a37b-8926ca81b8fe",
+     *         "category": "launch",
+     *         "technical_data": {
+     *           "rocket_name": "Falcon 9 Block 5",
+     *           "rocket_family": "Falcon",
+     *           "provider": "SpaceX",
+     *           "status": "Go for Launch",
+     *           "mission_type": "Communications",
+     *           "orbit": "Low Earth Orbit",
+     *           "pad_name": "Space Launch Complex 40"
+     *         },
+     *         "explanation": {
+     *           "title": "How a rocket reaches space",
+     *           "body": "Plain text that explains what happens, in the language asked for."
+     *         }
+     *       },
+     *       {
+     *         "event_id": "01a19288-a3f6-7576-a37b-89276502d574",
+     *         "category": "lunar",
+     *         "technical_data": {
+     *           "illumination_pct": 99.9,
+     *           "distance_km": 363300.0,
+     *           "angular_diameter_arcmin": 32.9,
+     *           "apsis": null,
+     *           "waxing": true,
+     *           "eclipse_type": null,
+     *           "umbral_magnitude": null,
+     *           "penumbral_magnitude": null
+     *         },
+     *         "explanation": {
+     *           "title": "The Moon's fully lit face",
+     *           "body": "Plain text that explains what happens, in the language asked for."
+     *         }
+     *       },
+     *       {
+     *         "event_id": "01a19288-a3f6-7576-a37b-8929dd7f497f",
+     *         "category": "meteor_shower",
+     *         "technical_data": {
+     *           "zhr": 15.0,
+     *           "peak": "2026-11-17",
+     *           "period": {
+     *             "start": "2026-11-06",
+     *             "end": "2026-11-30"
+     *           },
+     *           "radiant_constellation": "Leo",
+     *           "radiant_ra": 153.0,
+     *           "radiant_dec": 22.0,
+     *           "entry_velocity_km_s": 71.0,
+     *           "population_index": 2.5
+     *         },
+     *         "explanation": {
+     *           "title": "Comet dust burning up",
+     *           "body": "Plain text that explains what happens, in the language asked for."
+     *         }
+     *       },
+     *       {
+     *         "event_id": "01a19288-a3f6-7576-a37b-892803b0d593",
+     *         "category": "solar",
+     *         "technical_data": {
+     *           "eclipse_type": "total",
+     *           "local": {
+     *             "magnitude": 1.03,
+     *             "obscuration": 1.0,
+     *             "duration": 108.5,
+     *             "max_time": "2026-08-12T18:30:11Z"
+     *           }
+     *         },
+     *         "explanation": {
+     *           "title": "Day turns into night",
+     *           "body": "Plain text that explains what happens, in the language asked for."
+     *         }
+     *       }
+     *     ]
+     *     ```
+     */
+    get: operations['get_event_details'];
+    put?: never;
+    post?: never;
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  '/api/admin/events/{event_id}/push-test': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get?: never;
+    put?: never;
+    /**
+     * Push de prova d'un recordatori d'esdeveniment (admin)
+     * @description Envia a l'administrador que fa la crida, i només a ell, el recordatori de l'esdeveniment, en el seu idioma preferit i amb el temps d'antelació més proper ja arribat (o 1 dia). No registra res al registre de lliuraments. Un administrador sense dispositius respon `sent: 0`.
+     */
+    post: operations['push_test_event'];
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
   '/api/events/{event_id}/subscription': {
     parameters: {
       query?: never;
@@ -316,6 +688,26 @@ export interface paths {
     get: operations['list_my_subscriptions'];
     put?: never;
     post?: never;
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  '/api/events/{event_id}/calendar-exports': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get?: never;
+    put?: never;
+    /**
+     * Registra que has exportat un esdeveniment
+     * @description L'app el crida després d'exportar l'esdeveniment al calendari (`GET /api/events/{event_id}/calendar.ics`, que és públic): compta per a les fites d'exportar, un cop per esdeveniment (TG-862). Resposta sense cos.
+     */
+    post: operations['record_event_calendar_export'];
     delete?: never;
     options?: never;
     head?: never;
@@ -422,6 +814,26 @@ export interface paths {
     patch?: never;
     trace?: never;
   };
+  '/api/users/me/achievements/{code}/shares': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get?: never;
+    put?: never;
+    /**
+     * Registra que has compartit una fita
+     * @description L'app el crida després de compartir una fita desbloquejada: compta per a les fites de compartir, un cop per fita (TG-862). Una fita desconeguda o encara bloquejada no compta. Resposta sense cos.
+     */
+    post: operations['record_achievement_share'];
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
   '/api/outings': {
     parameters: {
       query?: never;
@@ -431,13 +843,13 @@ export interface paths {
     };
     /**
      * Sortides que encara no han començat
-     * @description Retorna les sortides amb l'inici a partir d'ara, ordenades per `starts_at` i després per `id`. Es poden filtrar per esdeveniment (`event_id`) i quedar-se només amb les de la usuària de la sessió (`mine=true`).
+     * @description Retorna una pàgina de les sortides amb l'inici a partir d'ara, ordenades per `starts_at` i després per `id`. Es poden filtrar per esdeveniment (`event_id`) i quedar-se només amb les de la usuària de la sessió (`mine=true`). Per demanar la pàgina següent, envia el `next_cursor` de la resposta com a `cursor`; és `null` a l'última pàgina.
      */
     get: operations['list_outings'];
     put?: never;
     /**
      * Crea una sortida d'observació
-     * @description Crea una sortida de la usuària de la sessió. L'esdeveniment relacionat és opcional; si se'n dona un, ha d'existir. La capçalera `Location` porta la URL de la sortida creada.
+     * @description Crea una sortida de la usuària de la sessió. L'esdeveniment relacionat és opcional; si se'n dona un, ha d'existir. La capçalera `Location` porta la URL de la sortida creada. Un reenviament amb el mateix `client_id` retorna la sortida ja creada.
      */
     post: operations['create_outing'];
     delete?: never;
@@ -462,16 +874,152 @@ export interface paths {
     post?: never;
     /**
      * Esborra una sortida
-     * @description Només l'autora.
+     * @description Només l'autora. Amb `client_updated_at`, només s'esborra si la sortida no s'ha canviat després (last-write-wins).
      */
     delete: operations['delete_outing'];
     options?: never;
     head?: never;
     /**
      * Edita una sortida
-     * @description Només l'autora. Canvien només els camps enviats; `event_id: null` treu l'esdeveniment. Si canvien `starts_at` o `ends_at`, l'inici no pot ser en el passat; si no, es pot editar una sortida que ja ha començat.
+     * @description Només l'autora. Canvien només els camps enviats; `event_id: null` treu l'esdeveniment. Si canvien `starts_at` o `ends_at`, l'inici no pot ser en el passat; si no, es pot editar una sortida que ja ha començat. Amb `client_updated_at`, només s'aplica si la sortida no s'ha canviat després (last-write-wins).
      */
     patch: operations['update_outing'];
+    trace?: never;
+  };
+  '/api/outings/{outing_id}/calendar.ics': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    /**
+     * Exporta una sortida al calendari
+     * @description Retorna la sortida com a fitxer iCalendar (`.ics`), amb el títol, les dates i el lloc, perquè es pugui afegir al calendari del dispositiu. El fitxer es descarrega com a `perseida-<outing_id>.ics`.
+     */
+    get: operations['get_outing_calendar'];
+    put?: never;
+    post?: never;
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  '/api/outings/{outing_id}/participation': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get?: never;
+    /**
+     * Apunta't a una sortida
+     * @description Fa que la usuària de la sessió participi en la sortida. És idempotent: si ja hi participava (l'autora sempre hi participa) respon 200 i no canvia res. Resposta sense cos.
+     */
+    put: operations['join_outing'];
+    post?: never;
+    /**
+     * Deixa una sortida
+     * @description Treu la usuària de la sessió dels participants de la sortida. És idempotent: respon 204 també si no hi participava. L'autora no pot deixar la seva sortida; l'ha d'esborrar.
+     */
+    delete: operations['leave_outing'];
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  '/api/posts': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    /**
+     * Feed general de publicacions
+     * @description Llista les publicacions del feed general (amb o sense esdeveniment vinculat), de la més nova a la més antiga, paginades per cursor. Al feed general `votes_count` és `0` i `voted_by_me` és `false` (la votació de millor foto és a la vista d'esdeveniment).
+     */
+    get: operations['list_feed_posts'];
+    put?: never;
+    /**
+     * Crea una publicació al feed general
+     * @description Crea una publicació de la usuària de la sessió al feed general, opcionalment vinculada a un esdeveniment (`event_id`). Amb `multipart/form-data` pot portar una imatge (`image`) i amb JSON només text.
+     */
+    post: operations['create_post'];
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  '/api/posts/{post_id}/like': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get?: never;
+    put?: never;
+    /**
+     * Fes m'agrada a una publicació
+     * @description Registra un m'agrada de la usuària de la sessió sobre una publicació aprovada (operació idempotent).
+     */
+    post: operations['like_post'];
+    /**
+     * Treu el m'agrada d'una publicació
+     * @description Elimina el m'agrada de la usuària de la sessió sobre una publicació aprovada (operació idempotent).
+     */
+    delete: operations['unlike_post'];
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  '/api/posts/{post_id}/comments': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    /**
+     * Llista els comentaris d'una publicació
+     * @description Llista els comentaris d'una publicació aprovada, del més nou al més antic, paginats per cursor.
+     */
+    get: operations['list_post_comments'];
+    put?: never;
+    /**
+     * Comenta una publicació
+     * @description Crea un comentari de text pla en una publicació aprovada.
+     */
+    post: operations['create_post_comment'];
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  '/api/posts/{post_id}/comments/{comment_id}': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get?: never;
+    put?: never;
+    post?: never;
+    /**
+     * Esborra un comentari propi
+     * @description Esborra un comentari d'una publicació aprovada. Només l'autora.
+     */
+    delete: operations['delete_post_comment'];
+    options?: never;
+    head?: never;
+    patch?: never;
     trace?: never;
   };
   '/api/events/{event_id}/posts': {
@@ -489,7 +1037,7 @@ export interface paths {
     put?: never;
     /**
      * Publica un text en un esdeveniment
-     * @description Crea una publicació de text de la usuària de la sessió.
+     * @description Crea una publicació de la usuària de la sessió. Amb `multipart/form-data` pot portar una imatge (`image`), que el servidor redimensiona a un costat màxim de 2048 px i torna a codificar sense metadades (TG-96); amb JSON, només text.
      */
     post: operations['create_event_post'];
     delete?: never;
@@ -510,16 +1058,204 @@ export interface paths {
     post?: never;
     /**
      * Esborra una publicació pròpia
-     * @description Esborra la publicació. Només ho pot fer l'autora.
+     * @description Esborra la publicació, la seva imatge i els seus vots. Només ho pot fer l'autora. Amb `client_updated_at`, només s'esborra si la publicació no s'ha canviat després (last-write-wins). Si la imatge no es pot esborrar, la publicació es manté i es pot tornar a provar.
      */
     delete: operations['delete_post'];
     options?: never;
     head?: never;
     /**
      * Edita una publicació pròpia
-     * @description Substitueix el text i desa `edited_at`. Només ho pot fer l'autora.
+     * @description Desa el text nou, que s'avalua abans de publicar-lo. Només ho pot fer l'autora. Una publicació no aprovada canvia el text; una d'aprovada manté el text publicat i porta el nou a `pending_revision` fins al veredicte, que publica el text i desa `edited_at`. Amb `client_updated_at`, només s'aplica si la publicació no s'ha canviat després (last-write-wins).
      */
     patch: operations['update_post'];
+    trace?: never;
+  };
+  '/api/events/{event_id}/stories': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    /**
+     * Publicacions de 24 hores d'un esdeveniment
+     * @description Llista les publicacions no caducades de l'esdeveniment que la usuària pot veure (les aprovades i les seves pendents), de la més nova a la més antiga.
+     */
+    get: operations['list_event_stories'];
+    put?: never;
+    /**
+     * Publica una imatge de 24 hores en un esdeveniment
+     * @description Crea una publicació efímera de la usuària de la sessió amb la imatge del camp `image` (`multipart/form-data`), que el servidor redimensiona i torna a codificar sense metadades. Queda pendent de moderació (només la veu l'autora) i caduca 24 hores després.
+     */
+    post: operations['create_event_story'];
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  '/api/stories/{story_id}': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get?: never;
+    put?: never;
+    post?: never;
+    /**
+     * Esborra una publicació de 24 hores pròpia
+     * @description Esborra la publicació i la seva imatge. Només ho pot fer l'autora, i només mentre no ha caducat. Si la imatge no es pot esborrar, la publicació es manté i es pot tornar a provar.
+     */
+    delete: operations['delete_story'];
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  '/api/events/{event_id}/photo-vote': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get?: never;
+    /**
+     * Vota la millor foto d'un esdeveniment
+     * @description Desa el vot de la usuària de la sessió. Té un vot per esdeveniment: si ja n'havia votat una altra, el vot s'hi mou. Tornar a votar la mateixa foto no canvia res.
+     */
+    put: operations['vote_event_photo'];
+    post?: never;
+    /**
+     * Retira el vot de la millor foto
+     * @description Treu el vot de la usuària en l'esdeveniment; si no en tenia, no fa res.
+     */
+    delete: operations['withdraw_event_photo_vote'];
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  '/api/events/{event_id}/best-photo': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    /**
+     * Millor foto d'un esdeveniment
+     * @description La foto amb més vots; si n'hi ha diverses empatades, la més antiga. Les publicacions ocultes per moderació no compten.
+     */
+    get: operations['get_event_best_photo'];
+    put?: never;
+    post?: never;
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  '/api/reports': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get?: never;
+    put?: never;
+    /**
+     * Denuncia un contingut
+     * @description Denuncia un missatge de xat, un missatge directe, una sortida o una publicació d'una altra usuària. Queda pendent de revisió. Un missatge directe només el pot denunciar qui és a la conversa, i un missatge de xat qui està subscrita a l'esdeveniment o participa a la sortida; per a la resta, és com si no existís.
+     */
+    post: operations['create_report'];
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  '/api/admin/reports': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    /**
+     * Cua de denúncies (moderació)
+     * @description Llista les denúncies d'un estat (per defecte, les pendents), de la més antiga a la més nova i paginades per cursor: per a la pàgina següent, envia `next_cursor` com a `cursor`. Només moderadors i administradors.
+     */
+    get: operations['list_reports'];
+    put?: never;
+    post?: never;
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  '/api/admin/reports/{report_id}': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get?: never;
+    put?: never;
+    post?: never;
+    delete?: never;
+    options?: never;
+    head?: never;
+    /**
+     * Resol una denúncia (moderació)
+     * @description Marca una denúncia pendent com a revisada o descartada. No toca el contingut ni la denunciant. Només moderadors i administradors.
+     */
+    patch: operations['resolve_report'];
+    trace?: never;
+  };
+  '/api/admin/moderation-reviews': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    /**
+     * Cua de revisió de la moderació automàtica
+     * @description Llista el contingut en revisió, del més antic al més nou i paginat per cursor: per a la pàgina següent, envia `next_cursor` com a `cursor`. Només moderadors i administradors.
+     */
+    get: operations['list_moderation_reviews'];
+    put?: never;
+    post?: never;
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  '/api/admin/moderation-reviews/{review_id}': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get?: never;
+    put?: never;
+    post?: never;
+    delete?: never;
+    options?: never;
+    head?: never;
+    /**
+     * Aprova o rebutja un contingut en revisió
+     * @description En aprovar, el contingut es publica i es difon com un d'aprovat automàticament; en rebutjar, no es mostra mai als altres. L'autora rep l'estat nou. Només moderadors i administradors.
+     */
+    patch: operations['resolve_moderation_review'];
     trace?: never;
   };
   '/api/chat/rooms': {
@@ -530,8 +1266,8 @@ export interface paths {
       cookie?: never;
     };
     /**
-     * Sales de xat de les teves subscripcions
-     * @description Retorna les sales dels esdeveniments als quals està subscrita la usuària de la sessió, ordenades pel darrer missatge (o, si no en tenen, per creació) de més nou a més antic. Cada sala inclou el darrer missatge o `null`. Els esdeveniments sense sala encara no hi surten. Array buit si no n'hi ha cap.
+     * Sales de xat de les teves subscripcions i sortides
+     * @description Retorna les sales dels esdeveniments als quals està subscrita la usuària de la sessió i de les sortides on participa (camp `kind`), ordenades pel darrer missatge (o, si no en tenen, per creació) de més nou a més antic. Cada sala inclou el darrer missatge o `null`. Els esdeveniments sense sala encara no hi surten. Array buit si no n'hi ha cap.
      */
     get: operations['list_my_chat_rooms'];
     put?: never;
@@ -576,6 +1312,66 @@ export interface paths {
     get: operations['list_event_chat_messages'];
     put?: never;
     post?: never;
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  '/api/outings/{outing_id}/chat/room': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get?: never;
+    /**
+     * Obre la sala de xat d'una sortida
+     * @description Retorna la sala de la sortida, i la crea si encara no existeix. És idempotent: sempre respon 200 amb la mateixa sala. Inclou el darrer missatge o `null` si encara no en té. Cal participar a la sortida (l'autora sempre hi participa); si no, 403 i no es crea res.
+     */
+    put: operations['open_outing_chat_room'];
+    post?: never;
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  '/api/outings/{outing_id}/chat/messages': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    /**
+     * Historial de xat d'una sortida
+     * @description Retorna una pàgina de l'historial, del missatge més nou al més antic. `limit` va de 1 a 50 (per defecte 50). `before` és el `next_cursor` de la pàgina anterior; `next_cursor` és `null` quan no hi ha missatges més antics. Cal participar a la sortida. Crea la sala si encara no existeix.
+     */
+    get: operations['list_outing_chat_messages'];
+    put?: never;
+    post?: never;
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  '/api/chat/images': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get?: never;
+    put?: never;
+    /**
+     * Puja una foto per enviar-la a un xat
+     * @description Desa la foto del camp `image` (`multipart/form-data`, JPEG, PNG o WebP) recodificada sense metadades i en retorna la referència. Després s'envia el missatge pel WebSocket amb aquesta referència al camp `image` i el `client_message_id` de sempre: un reintent no duplica res. És el mateix per a les sales i per al xat directe. Només qui l'ha pujada la pot enviar, durant unes hores (`CHAT_IMAGE_UPLOAD_TTL_SECONDS`, 6 h per defecte); després el missatge es refusa amb `CHAT_IMAGE_NOT_UPLOADED`. La foto no es modera encara.
+     */
+    post: operations['upload_chat_image'];
     delete?: never;
     options?: never;
     head?: never;
@@ -672,10 +1468,215 @@ export interface paths {
     patch?: never;
     trace?: never;
   };
+  '/api/admin/metrics': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    /**
+     * Mètriques d'ús (administració)
+     * @description Xifres agregades de la plataforma: usuaris, actius, registres nous i activitat dels últims 7 i 30 dies. Es calculen com a molt cada 5 minuts.
+     */
+    get: operations['get_usage_metrics'];
+    put?: never;
+    post?: never;
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  '/api/admin/events': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    /**
+     * Esdeveniments publicats (administració)
+     * @description Llista els esdeveniments amb les seves subscripcions, publicacions i sortides, de l'inici més tardà al més primerenc, paginats per cursor: per a la pàgina següent, envia `next_cursor` com a `cursor`. Es pot filtrar per categoria i per dies d'inici (UTC, tots dos inclosos).
+     */
+    get: operations['list_supervised_events'];
+    put?: never;
+    post?: never;
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  '/api/minigame/challenges': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get?: never;
+    put?: never;
+    /**
+     * Repta un usuari al minijoc
+     * @description Crea un repte a un usuari amb qui la sessió té una conversa directa, amb una ronda de 10 preguntes. Caduca en 48 hores.
+     */
+    post: operations['create_minigame_challenge'];
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  '/api/minigame/challenges/{challenge_id}': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    /**
+     * Estat d'un repte
+     * @description Retorna on és el repte per a la sessió i, si han jugat tots dos, el resultat.
+     */
+    get: operations['get_minigame_challenge'];
+    put?: never;
+    post?: never;
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  '/api/minigame/challenges/{challenge_id}/round': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get?: never;
+    put?: never;
+    /**
+     * Comença la partida d'un repte
+     * @description Dona la ronda a la sessió, sense les respostes, i comença a comptar el minut. Si es torna a demanar abans de respondre, retorna la mateixa ronda amb el mateix inici.
+     */
+    post: operations['start_minigame_round'];
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  '/api/minigame/challenges/{challenge_id}/answers': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get?: never;
+    put?: never;
+    /**
+     * Envia les respostes de la partida
+     * @description Corregeix les respostes al servidor. Fora del minut (amb un marge per a la xarxa) la partida compta 0, si no és sense límit de temps.
+     */
+    post: operations['answer_minigame_round'];
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  '/api/minigame/record': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    /**
+     * Rècord personal del minijoc
+     * @description Retorna el rècord personal.
+     */
+    get: operations['get_minigame_record'];
+    put?: never;
+    post?: never;
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  '/api/observation-zones/recommended': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    /**
+     * Zones d'observació recomanades
+     * @description Zones d'observació dins del radi, amb la nuvolositat a l'hora `at` (ara, si no s'indica), la contaminació lumínica i una puntuació de 0 a 100: `round(0,50 · (100 − núvols) + 0,35 · (9 − Bortle) / 8 · 100 + 0,15 · (1 − distància / radi) · 100)`, arrodonida cap amunt a partir de 0,5. Ordenades per puntuació descendent; empat per distància i per `id`.
+     */
+    get: operations['list_recommended_observation_zones'];
+    put?: never;
+    post?: never;
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  '/api/asteroids/close-approaches': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    /**
+     * Asteroides que passen a prop de la Terra
+     * @description Aproximacions dels propers `days` dies a `max_dist_au` unitats astronòmiques o menys (JPL CNEOS CAD), per data i després per distància, cadascuna amb el risc d'impacte de Sentry (`null` si l'objecte no hi és). Es desen 6 h (Sentry, 24 h).
+     */
+    get: operations['list_close_approaches'];
+    put?: never;
+    post?: never;
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  '/api/asteroids/{designation}': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    /**
+     * Detall d'un asteroide
+     * @description Risc d'impacte (Sentry) i aproximacions dels propers 10 anys a 0,2 ua o menys (CAD) d'un objecte. La designació va codificada a la URL (`2026%20WZ4`).
+     */
+    get: operations['get_asteroid'];
+    put?: never;
+    post?: never;
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
 }
 export type webhooks = Record<string, never>;
 export interface components {
   schemas: {
+    /**
+     * AccountStatus
+     * @enum {string}
+     */
+    AccountStatus: 'active' | 'suspended' | 'banned';
     /**
      * AchievementCategory
      * @description Catalog section an achievement is grouped under (independent of ``kind``).
@@ -727,6 +1728,110 @@ export interface components {
        */
       unlocked_at: string | null;
     };
+    /** ActivityPeriodResponse */
+    ActivityPeriodResponse: {
+      /**
+       * Start
+       * Format: date
+       * @description Primer dia d'activitat (ISO 8601, UTC)
+       */
+      start: string;
+      /**
+       * End
+       * Format: date
+       * @description Darrer dia d'activitat, inclòs (ISO 8601)
+       */
+      end: string;
+    };
+    /** AdminUserListResponse */
+    AdminUserListResponse: {
+      /**
+       * Items
+       * @description Comptes de la pàgina
+       */
+      items: components['schemas']['AdminUserResponse'][];
+      /**
+       * Next Cursor
+       * @description Cursor opac de la pàgina següent; nul a la darrera
+       */
+      next_cursor: string | null;
+    };
+    /** AdminUserResponse */
+    AdminUserResponse: {
+      /**
+       * Id
+       * @description Identificador intern de l'usuari (UUID)
+       */
+      id: string;
+      /**
+       * Email
+       * @description Correu del compte de Google
+       */
+      email: string;
+      /**
+       * Display Name
+       * @description Nom del perfil de Google
+       */
+      display_name: string | null;
+      /**
+       * Avatar Url
+       * @description Avatar del perfil de Google
+       */
+      avatar_url: string | null;
+      /** @description Rol de l'usuari */
+      role: components['schemas']['Role'];
+      /** @description Estat del compte */
+      status: components['schemas']['AccountStatus'];
+      /**
+       * Created At
+       * Format: date-time
+       * @description Data d'alta del compte (UTC)
+       */
+      created_at: string;
+      /**
+       * Last Login At
+       * @description Darrer inici de sessió (UTC)
+       */
+      last_login_at: string | null;
+      /** @description Dades de la suspensió; nul si el compte no és suspès */
+      suspension: components['schemas']['SuspensionResponse'] | null;
+    };
+    /** AnswersRequest */
+    AnswersRequest: {
+      /**
+       * Answers
+       * @description L'opció triada (0-3) de cada pregunta, en ordre (10); null si no s'ha respost.
+       */
+      answers: (number | null)[];
+    };
+    /** AnswersResponse */
+    AnswersResponse: {
+      /** Score */
+      score: number;
+      /**
+       * Timed Out
+       * @description Les respostes han arribat fora de temps i compten 0
+       */
+      timed_out: boolean;
+      /** Answers */
+      answers: (number | null)[];
+      /**
+       * Correct Options
+       * @description L'opció correcta de cada pregunta, en ordre
+       */
+      correct_options: number[];
+      /**
+       * Best Score
+       * @description Rècord personal
+       */
+      best_score: number | null;
+      /**
+       * Record Beaten
+       * @description Si aquesta partida supera el rècord
+       */
+      record_beaten: boolean;
+      result: components['schemas']['ChallengeResultResponse'] | null;
+    };
     /** ApodResponse */
     ApodResponse: {
       /**
@@ -759,6 +1864,153 @@ export interface components {
        */
       copyright?: string | null;
     };
+    /** AsteroidApproachResponse */
+    AsteroidApproachResponse: {
+      /**
+       * Designation
+       * @description Designació de JPL, p. ex. 2026 WZ4
+       */
+      designation: string;
+      /**
+       * Approach At
+       * Format: date-time
+       * @description Instant de màxima aproximació (UTC)
+       */
+      approach_at: string;
+      /**
+       * Distance Km
+       * @description Distància nominal en km
+       */
+      distance_km: number;
+      /**
+       * Distance Min Km
+       * @description Distància mínima (3σ)
+       */
+      distance_min_km: number;
+      /**
+       * Distance Max Km
+       * @description Distància màxima (3σ)
+       */
+      distance_max_km: number;
+      /**
+       * Distance Lunar
+       * @description Distància en distàncies lunars (384.400 km)
+       */
+      distance_lunar: number;
+      /**
+       * Velocity Km S
+       * @description Velocitat relativa en km/s
+       */
+      velocity_km_s: number;
+      /**
+       * Absolute Magnitude
+       * @description Magnitud absoluta H; null si JPL no la dona
+       */
+      absolute_magnitude: number | null;
+      /** @description Risc d'impacte de Sentry; null si l'objecte no hi és */
+      impact_risk: components['schemas']['ImpactRiskResponse'] | null;
+    };
+    /** AsteroidDetailResponse */
+    AsteroidDetailResponse: {
+      /**
+       * Designation
+       * @description Designació de JPL
+       */
+      designation: string;
+      /**
+       * Absolute Magnitude
+       * @description Magnitud absoluta H; null sense aproximacions
+       */
+      absolute_magnitude: number | null;
+      /** @description Risc d'impacte de Sentry; null si l'objecte no hi és */
+      impact_risk: components['schemas']['ImpactRiskResponse'] | null;
+      /**
+       * Approaches
+       * @description Aproximacions dels propers 10 anys a 0,2 ua o menys
+       */
+      approaches: components['schemas']['CloseApproachResponse'][];
+    };
+    /** BestPhotoResponse */
+    BestPhotoResponse: {
+      /** @description La publicació amb la foto més votada (la més antiga si hi ha empat), amb els seus vots; `null` si cap foto no té vots. */
+      post: components['schemas']['PostResponse'] | null;
+    };
+    /** ChallengeRequest */
+    ChallengeRequest: {
+      /**
+       * Opponent Id
+       * Format: uuid
+       * @description Usuari que es repta
+       */
+      opponent_id: string;
+    };
+    /** ChallengeResponse */
+    ChallengeResponse: {
+      /**
+       * Id
+       * Format: uuid
+       */
+      id: string;
+      /**
+       * Challenger Id
+       * Format: uuid
+       */
+      challenger_id: string;
+      /**
+       * Opponent Id
+       * Format: uuid
+       */
+      opponent_id: string;
+      /**
+       * Created At
+       * Format: date-time
+       * @description Moment del repte (UTC)
+       */
+      created_at: string;
+      /**
+       * Expires At
+       * Format: date-time
+       * @description Fins quan es pot jugar si no hi han jugat tots dos (UTC)
+       */
+      expires_at: string;
+      /** @description Per a la sessió: `to_play` (li toca jugar), `waiting` (espera l'altre), `complete` o `expired`. */
+      status: components['schemas']['ChallengeStatus'];
+      /**
+       * My Score
+       * @description Puntuació de la sessió, si ha jugat
+       */
+      my_score: number | null;
+      /** @description Puntuacions i guanyador quan hi han jugat tots dos */
+      result: components['schemas']['ChallengeResultResponse'] | null;
+    };
+    /** ChallengeResultResponse */
+    ChallengeResultResponse: {
+      /** Challenger Score */
+      challenger_score: number;
+      /** Opponent Score */
+      opponent_score: number;
+      /**
+       * Winner Id
+       * @description Guanyador, o null si empaten
+       */
+      winner_id: string | null;
+      /**
+       * Challenger Untimed
+       * @description Qui ha reptat ha jugat sense límit de temps
+       */
+      challenger_untimed: boolean;
+      /**
+       * Opponent Untimed
+       * @description Qui ha estat reptat ha jugat sense límit de temps
+       */
+      opponent_untimed: boolean;
+    };
+    /**
+     * ChallengeStatus
+     * @description Where a challenge stands for one of its players.
+     * @enum {string}
+     */
+    ChallengeStatus: 'to_play' | 'waiting' | 'complete' | 'expired';
     /** ChatAuthorResponse */
     ChatAuthorResponse: {
       /**
@@ -786,6 +2038,19 @@ export interface components {
        */
       next_cursor?: string | null;
     };
+    /** ChatImageResponse */
+    ChatImageResponse: {
+      /**
+       * Image
+       * @description Referència de la foto pujada (`chat/<uuid>.jpg` o `.png`): s'envia al camp `image` del frame `message` (sales) o `dm.send` (xat directe).
+       */
+      image: string;
+      /**
+       * Image Url
+       * @description Adreça pública de la foto (`/media/...`).
+       */
+      image_url: string;
+    };
     /** ChatMessageResponse */
     ChatMessageResponse: {
       /**
@@ -807,11 +2072,24 @@ export interface components {
        */
       text: string;
       /**
+       * Image Url
+       * @description Foto del missatge (TG-949): ruta `/media/chat/<uuid>.jpg` o `.png`, servida per nginx-proxy-manager; `null` si és només text. Si hi ha foto, `text` pot ser buit.
+       */
+      image_url?: string | null;
+      /**
        * Sent At
        * Format: date-time
        * @description Instant d'enviament (el posa el servidor).
        */
       sent_at: string;
+      /** @description Estat de moderació (TG-81): l'autora veu `pending` o `in_review` als seus; la resta només rep missatges `approved`. */
+      moderation_status: components['schemas']['ModerationStatus'];
+      /**
+       * Hidden
+       * @description Ocultat per moderació (TG-740): es manté al fil, però `text` és buit; l'app hi escriu «Missatge ocultat per moderació».
+       * @default false
+       */
+      hidden: boolean;
     };
     /** ChatRoomResponse */
     ChatRoomResponse: {
@@ -822,11 +2100,21 @@ export interface components {
        */
       id: string;
       /**
-       * Event Id
-       * Format: uuid
-       * @description Esdeveniment de la sala (n'hi ha una per esdeveniment).
+       * Kind
+       * @description De què penja la sala: un esdeveniment o una sortida.
+       * @enum {string}
        */
-      event_id: string;
+      kind: 'event' | 'outing';
+      /**
+       * Event Id
+       * @description Esdeveniment de la sala; `null` si és d'una sortida.
+       */
+      event_id: string | null;
+      /**
+       * Outing Id
+       * @description Sortida de la sala; `null` si és d'un esdeveniment.
+       */
+      outing_id: string | null;
       /**
        * Created At
        * Format: date-time
@@ -836,6 +2124,69 @@ export interface components {
       /** @description Últim missatge de la sala; null si encara no n'hi ha. */
       last_message?: components['schemas']['ChatMessageResponse'] | null;
     };
+    /** CloseApproachResponse */
+    CloseApproachResponse: {
+      /**
+       * Designation
+       * @description Designació de JPL, p. ex. 2026 WZ4
+       */
+      designation: string;
+      /**
+       * Approach At
+       * Format: date-time
+       * @description Instant de màxima aproximació (UTC)
+       */
+      approach_at: string;
+      /**
+       * Distance Km
+       * @description Distància nominal en km
+       */
+      distance_km: number;
+      /**
+       * Distance Min Km
+       * @description Distància mínima (3σ)
+       */
+      distance_min_km: number;
+      /**
+       * Distance Max Km
+       * @description Distància màxima (3σ)
+       */
+      distance_max_km: number;
+      /**
+       * Distance Lunar
+       * @description Distància en distàncies lunars (384.400 km)
+       */
+      distance_lunar: number;
+      /**
+       * Velocity Km S
+       * @description Velocitat relativa en km/s
+       */
+      velocity_km_s: number;
+      /**
+       * Absolute Magnitude
+       * @description Magnitud absoluta H; null si JPL no la dona
+       */
+      absolute_magnitude: number | null;
+    };
+    /** CommentPageResponse */
+    CommentPageResponse: {
+      /**
+       * Items
+       * @description Del comentari més nou al més antic
+       */
+      items: components['schemas']['PostCommentResponse'][];
+      /**
+       * Next Cursor
+       * @description Cursor opac de la pàgina següent; `null` si no n'hi ha més
+       */
+      next_cursor: string | null;
+    };
+    /**
+     * ContentKind
+     * @description Kind of content that waits in the moderation queue.
+     * @enum {string}
+     */
+    ContentKind: 'chat_message' | 'direct_message' | 'post' | 'story';
     /**
      * ConversationOverview
      * @description One row of the conversation list of a user.
@@ -857,10 +2208,22 @@ export interface components {
       other_avatar_url?: string | null;
       /** Last Message Preview */
       last_message_preview: string | null;
+      /**
+       * Last Message Hidden
+       * @default false
+       */
+      last_message_hidden: boolean;
+      /**
+       * Last Message Has Image
+       * @default false
+       */
+      last_message_has_image: boolean;
       /** Last Message At */
       last_message_at: string | null;
       /** Last Message Sender Id */
       last_message_sender_id: string | null;
+      last_message_moderation_status: components['schemas']['ModerationStatus'] | null;
+      last_message_kind: components['schemas']['DirectMessageKind'] | null;
       /** Unread Count */
       unread_count: number;
       /** Blocked By Me */
@@ -870,6 +2233,35 @@ export interface components {
        * Format: date-time
        */
       created_at: string;
+    };
+    /** CreateReportRequest */
+    CreateReportRequest: {
+      /** @description Tipus de contingut denunciat (els esdeveniments no ho són) */
+      content_type: components['schemas']['ReportedContentType'];
+      /**
+       * Content Id
+       * Format: uuid
+       * @description Identificador del contingut
+       */
+      content_id: string;
+      /** @description Motiu de la denúncia */
+      reason: components['schemas']['ReportReason'];
+      /**
+       * Details
+       * @description Detalls opcionals en text pla, fins a 500 caràcters un cop retallats els blancs dels extrems
+       */
+      details?: string | null;
+    };
+    /** DeviceResponse */
+    DeviceResponse: {
+      /**
+       * Id
+       * Format: uuid
+       * @description Identificador del registre
+       */
+      id: string;
+      /** @description Sistema del dispositiu */
+      platform: components['schemas']['Platform'];
     };
     /** DirectConversationResponse */
     DirectConversationResponse: {
@@ -901,6 +2293,12 @@ export interface components {
       /** Next Cursor */
       next_cursor: string | null;
     };
+    /**
+     * DirectMessageKind
+     * @description What a message is: one written by a user, or one the minigame posts (TG-97).
+     * @enum {string}
+     */
+    DirectMessageKind: 'text' | 'minigame_challenge' | 'minigame_result';
     /** DirectMessageResponse */
     DirectMessageResponse: {
       /**
@@ -921,10 +2319,33 @@ export interface components {
       /** Text */
       text: string;
       /**
+       * Image Url
+       * @description Foto del missatge (TG-949): ruta `/media/chat/<uuid>.jpg` o `.png`, servida per nginx-proxy-manager; `null` si és només text. Si hi ha foto, `text` pot ser buit.
+       */
+      image_url?: string | null;
+      /**
        * Sent At
        * Format: date-time
        */
       sent_at: string;
+      /** @description Estat de moderació (TG-81): l'autora veu `pending` o `in_review` als seus; l'altra participant només rep missatges `approved`. */
+      moderation_status: components['schemas']['ModerationStatus'];
+      /**
+       * Hidden
+       * @description Ocultat per moderació (TG-740): es manté al fil, però `text` és buit; l'app hi escriu «Missatge ocultat per moderació».
+       * @default false
+       */
+      hidden: boolean;
+      /**
+       * @description `text` (escrit per un usuari) o un missatge del minijoc (TG-97): `minigame_challenge` o `minigame_result`, que l'app mostra com una targeta.
+       * @default text
+       */
+      kind: components['schemas']['DirectMessageKind'];
+      /**
+       * Minigame Challenge Id
+       * @description El repte d'un missatge del minijoc; null per a un text.
+       */
+      minigame_challenge_id?: string | null;
     };
     /**
      * EventCategory
@@ -985,6 +2406,19 @@ export interface components {
        */
       source_url: string | null;
     };
+    /** ExplanationResponse */
+    ExplanationResponse: {
+      /**
+       * Title
+       * @description Títol curt de l'explicació, en l'idioma `lang`
+       */
+      title: string;
+      /**
+       * Body
+       * @description Explicació en text pla (sense HTML ni Markdown), en `lang`
+       */
+      body: string;
+    };
     /** FieldError */
     FieldError: {
       /**
@@ -1002,6 +2436,56 @@ export interface components {
        * @description Tipus d'error de validació
        */
       type: string;
+    };
+    /** FollowItemResponse */
+    FollowItemResponse: {
+      /**
+       * Id
+       * @description Identificador de l'usuari (UUID)
+       */
+      id: string;
+      /**
+       * Display Name
+       * @description Nom del perfil de Google
+       */
+      display_name: string | null;
+      /**
+       * Avatar Url
+       * @description Avatar del perfil de Google
+       */
+      avatar_url: string | null;
+      /**
+       * Followed At
+       * Format: date-time
+       * @description Quan es va seguir (UTC)
+       */
+      followed_at: string;
+      /**
+       * Is Following
+       * @description Si l'usuari de la sessió segueix aquest usuari
+       */
+      is_following: boolean;
+    };
+    /** FollowPageResponse */
+    FollowPageResponse: {
+      /**
+       * Items
+       * @description Usuaris de la pàgina
+       */
+      items: components['schemas']['FollowItemResponse'][];
+      /**
+       * Next Cursor
+       * @description Cursor de la pàgina següent; null a l'última
+       */
+      next_cursor: string | null;
+    };
+    /** FollowingIdsResponse */
+    FollowingIdsResponse: {
+      /**
+       * Ids
+       * @description Ids dels usuaris que segueix la sessió, el més nou primer
+       */
+      ids: string[];
     };
     /** GoogleLoginRequest */
     GoogleLoginRequest: {
@@ -1041,12 +2525,185 @@ export interface components {
      * @enum {string}
      */
     HealthStatus: 'ok' | 'down';
+    /** ImpactRiskResponse */
+    ImpactRiskResponse: {
+      /**
+       * Impact Probability
+       * @description Probabilitat acumulada d'impacte (Sentry)
+       */
+      impact_probability: number;
+      /**
+       * Palermo Cumulative
+       * @description Escala de Palerm acumulada
+       */
+      palermo_cumulative: number;
+      /**
+       * Palermo Max
+       * @description Escala de Palerm màxima
+       */
+      palermo_max: number;
+      /**
+       * Torino Max
+       * @description Escala de Torí màxima
+       */
+      torino_max: number;
+      /**
+       * Potential Impacts
+       * @description Nombre d'impactes possibles calculats
+       */
+      potential_impacts: number;
+      /**
+       * Years
+       * @description Anys dels impactes possibles, p. ex. 2064-2064
+       */
+      years: string;
+      /**
+       * Diameter Km
+       * @description Diàmetre estimat en km; null si no se sap
+       */
+      diameter_km: number | null;
+    };
     /**
      * Language
      * @description The languages of the app. Shared by several features (users, quiz).
      * @enum {string}
      */
     Language: 'ca' | 'es' | 'en';
+    /** LaunchDetailsResponse */
+    LaunchDetailsResponse: {
+      /**
+       * Event Id
+       * Format: uuid
+       * @description Identificador de l'esdeveniment
+       */
+      event_id: string;
+      /** @description Explicació física curada, en l'idioma demanat */
+      explanation: components['schemas']['ExplanationResponse'];
+      /**
+       * @description Categoria (enum property replaced by openapi-typescript)
+       * @enum {string}
+       */
+      category: 'launch';
+      technical_data: components['schemas']['LaunchTechnicalDataResponse'];
+    };
+    /** LaunchTechnicalDataResponse */
+    LaunchTechnicalDataResponse: {
+      /**
+       * Rocket Name
+       * @description Nom del coet (configuració)
+       */
+      rocket_name: string | null;
+      /**
+       * Rocket Family
+       * @description Família del coet
+       */
+      rocket_family: string | null;
+      /**
+       * Provider
+       * @description Proveïdor del llançament
+       */
+      provider: string | null;
+      /**
+       * Status
+       * @description Estat del llançament, segons la font
+       */
+      status: string | null;
+      /**
+       * Mission Type
+       * @description Tipus de missió
+       */
+      mission_type: string | null;
+      /**
+       * Orbit
+       * @description Òrbita de destí
+       */
+      orbit: string | null;
+      /**
+       * Pad Name
+       * @description Plataforma de llançament
+       */
+      pad_name: string | null;
+    };
+    /**
+     * LeadTime
+     * @description How long before an event the notification is sent.
+     * @enum {string}
+     */
+    LeadTime: '1h' | '1d' | '7d';
+    /**
+     * LightPollution
+     * @description How bright the night sky of a zone is, from its Bortle class (TG-69).
+     * @enum {string}
+     */
+    LightPollution: 'low' | 'medium' | 'high';
+    /** LogoutRequest */
+    LogoutRequest: {
+      /**
+       * Device Token
+       * @description Token FCM d'aquest dispositiu. Si és de l'usuari de la sessió, també se'n dona de baixa. Un valor inutilitzable s'ignora: el logout no falla per això.
+       */
+      device_token?: string | null;
+    };
+    /** LunarDetailsResponse */
+    LunarDetailsResponse: {
+      /**
+       * Event Id
+       * Format: uuid
+       * @description Identificador de l'esdeveniment
+       */
+      event_id: string;
+      /** @description Explicació física curada, en l'idioma demanat */
+      explanation: components['schemas']['ExplanationResponse'];
+      /**
+       * @description Categoria (enum property replaced by openapi-typescript)
+       * @enum {string}
+       */
+      category: 'lunar';
+      technical_data: components['schemas']['LunarTechnicalDataResponse'];
+    };
+    /** LunarTechnicalDataResponse */
+    LunarTechnicalDataResponse: {
+      /**
+       * Illumination Pct
+       * @description Fracció il·luminada del disc, en % (0-100)
+       */
+      illumination_pct: number | null;
+      /**
+       * Distance Km
+       * @description Distància Terra-Lluna, en km
+       */
+      distance_km: number | null;
+      /**
+       * Angular Diameter Arcmin
+       * @description Diàmetre aparent, en minuts d'arc
+       */
+      angular_diameter_arcmin: number | null;
+      /**
+       * Apsis
+       * @description `perigee` o `apogee` si la Lluna hi és a prop; si no, null
+       */
+      apsis: ('perigee' | 'apogee') | null;
+      /**
+       * Waxing
+       * @description true si la Lluna creix (de nova a plena), false si minva (de plena a nova); null si no es pot calcular
+       */
+      waxing: boolean | null;
+      /**
+       * Eclipse Type
+       * @description Tipus d'eclipsi lunar (Total, Partial, Penumbral); null si no n'hi ha
+       */
+      eclipse_type: string | null;
+      /**
+       * Umbral Magnitude
+       * @description Magnitud umbral de l'eclipsi (sense unitat)
+       */
+      umbral_magnitude: number | null;
+      /**
+       * Penumbral Magnitude
+       * @description Magnitud penumbral de l'eclipsi (sense unitat)
+       */
+      penumbral_magnitude: number | null;
+    };
     /** MarkDirectReadRequest */
     MarkDirectReadRequest: {
       /**
@@ -1112,6 +2769,223 @@ export interface components {
        */
       open_now: boolean | null;
     };
+    /** MeteorShowerDetailsResponse */
+    MeteorShowerDetailsResponse: {
+      /**
+       * Event Id
+       * Format: uuid
+       * @description Identificador de l'esdeveniment
+       */
+      event_id: string;
+      /** @description Explicació física curada, en l'idioma demanat */
+      explanation: components['schemas']['ExplanationResponse'];
+      /**
+       * @description Categoria (enum property replaced by openapi-typescript)
+       * @enum {string}
+       */
+      category: 'meteor_shower';
+      technical_data: components['schemas']['MeteorShowerTechnicalDataResponse'];
+    };
+    /** MeteorShowerTechnicalDataResponse */
+    MeteorShowerTechnicalDataResponse: {
+      /**
+       * Zhr
+       * @description Taxa horària zenital: meteors per hora amb cel fosc ideal
+       */
+      zhr: number | null;
+      /**
+       * Peak
+       * @description Dia del màxim (ISO 8601, UTC)
+       */
+      peak: string | null;
+      /** @description Dies en què la pluja és activa */
+      period: components['schemas']['ActivityPeriodResponse'] | null;
+      /**
+       * Radiant Constellation
+       * @description Constel·lació del radiant (abreviatura IAU)
+       */
+      radiant_constellation: string | null;
+      /**
+       * Radiant Ra
+       * @description Ascensió recta del radiant, en graus (0-360)
+       */
+      radiant_ra: number | null;
+      /**
+       * Radiant Dec
+       * @description Declinació del radiant, en graus (-90 a 90)
+       */
+      radiant_dec: number | null;
+      /**
+       * Entry Velocity Km S
+       * @description Velocitat d'entrada a l'atmosfera, en km/s
+       */
+      entry_velocity_km_s: number | null;
+      /**
+       * Population Index
+       * @description Índex de població r (sense unitat)
+       */
+      population_index: number | null;
+    };
+    /** ModerationReviewPageResponse */
+    ModerationReviewPageResponse: {
+      /**
+       * Items
+       * @description De la més antiga a la més nova
+       */
+      items: components['schemas']['ModerationReviewResponse'][];
+      /**
+       * Next Cursor
+       * @description Cursor opac de la pàgina següent; `null` si no n'hi ha més
+       */
+      next_cursor: string | null;
+    };
+    /** ModerationReviewResponse */
+    ModerationReviewResponse: {
+      /**
+       * Id
+       * @description Identificador de la revisió
+       */
+      id: number;
+      /** @description Tipus de contingut */
+      content_type: components['schemas']['ContentKind'];
+      /**
+       * Content Id
+       * Format: uuid
+       * @description Identificador del contingut
+       */
+      content_id: string;
+      /**
+       * Version
+       * @description Versió del contingut en revisió
+       */
+      version: number;
+      /**
+       * Text
+       * @description Text en revisió (en una publicació editada, el de l'edició). Text pla; el client no l'ha de renderitzar com a HTML.
+       */
+      text: string;
+      /**
+       * Category
+       * @description Categoria de la moderació automàtica; `null` si no en té
+       */
+      category: string | null;
+      author: components['schemas']['ReviewAuthorResponse'];
+      /**
+       * Flagged At
+       * Format: date-time
+       * @description Quan ha entrat a revisió
+       */
+      flagged_at: string;
+      /**
+       * Is Edit
+       * @description És l'edició d'una publicació ja aprovada
+       */
+      is_edit: boolean;
+      /**
+       * Image Url
+       * @description URL relativa de la imatge en revisió; `null` si no en té
+       */
+      image_url: string | null;
+    };
+    /**
+     * ModerationStatus
+     * @enum {string}
+     */
+    ModerationStatus: 'pending' | 'approved' | 'in_review' | 'rejected';
+    /**
+     * NotificationCategory
+     * @description Kinds of event a user can be notified about. Same values as
+     *     ``EventCategory``; an architecture test keeps them in sync, so this feature does
+     *     not import the events one.
+     * @enum {string}
+     */
+    NotificationCategory: 'lunar' | 'solar' | 'meteor_shower' | 'launch';
+    /**
+     * NotificationLocationBody
+     * @description A point and a radius: the three values go together.
+     */
+    NotificationLocationBody: {
+      /**
+       * Latitude
+       * @example 41.3874
+       */
+      latitude: number;
+      /**
+       * Longitude
+       * @example 2.1686
+       */
+      longitude: number;
+      /**
+       * Radius Km
+       * @description Radi en quilòmetres, d'1 a 20000
+       * @example 50
+       */
+      radius_km: number;
+    };
+    /** NotificationPreferenceResponse */
+    NotificationPreferenceResponse: {
+      /**
+       * Categories
+       * @description Categories d'esdeveniment de les quals es vol rebre avisos, sense repetits; buida vol dir notificacions apagades
+       */
+      categories: components['schemas']['NotificationCategory'][];
+      /**
+       * Lead Times
+       * @description Antelacions dels avisos (`1h`, `1d`, `7d`), sense repetits; obligatòria si hi ha categories
+       */
+      lead_times: components['schemas']['LeadTime'][];
+      /**
+       * @deprecated
+       * @description Obsolet (TG-875): les apps antigues encara l'envien; s'accepta i no es desa, i la resposta sempre és null
+       */
+      location: components['schemas']['NotificationLocationBody'] | null;
+      /** New Followers */
+      new_followers: boolean;
+      /** Photo Votes */
+      photo_votes: boolean;
+      /** Daily Image */
+      daily_image: boolean;
+      /** Direct Messages */
+      direct_messages: boolean;
+    };
+    /** NotificationPreferenceUpdate */
+    NotificationPreferenceUpdate: {
+      /**
+       * Categories
+       * @description Categories d'esdeveniment de les quals es vol rebre avisos, sense repetits; buida vol dir notificacions apagades
+       */
+      categories: components['schemas']['NotificationCategory'][];
+      /**
+       * Lead Times
+       * @description Antelacions dels avisos (`1h`, `1d`, `7d`), sense repetits; obligatòria si hi ha categories
+       */
+      lead_times: components['schemas']['LeadTime'][];
+      /**
+       * @deprecated
+       * @description Obsolet (TG-875): les apps antigues encara l'envien; s'accepta i no es desa, i la resposta sempre és null
+       */
+      location?: components['schemas']['NotificationLocationBody'] | null;
+      /**
+       * New Followers
+       * @description Avisos de nous seguidors; si no s'envia, es conserva el valor desat
+       */
+      new_followers?: boolean | null;
+      /**
+       * Photo Votes
+       * @description Avisos de vots a les fotos; si no s'envia, es conserva el valor desat
+       */
+      photo_votes?: boolean | null;
+      /**
+       * Daily Image
+       * @description Avisos de la imatge del dia; si no s'envia, es conserva el valor desat
+       */
+      daily_image?: boolean | null;
+      /**
+       * Direct Messages
+       * @description Avisos de missatges privats; si no s'envia, es conserva el valor desat
+       */
+      direct_messages?: boolean | null;
+    };
     /** OpenDirectConversationRequest */
     OpenDirectConversationRequest: {
       /**
@@ -1174,6 +3048,24 @@ export interface components {
        * @description Esdeveniment astronòmic relacionat; null si no n'hi ha
        */
       event_id?: string | null;
+      /**
+       * Client Id
+       * @description Clau d'idempotència que genera el client. Si l'autora ja ha creat una sortida amb aquesta clau, es retorna aquella tal com es va crear la primera vegada (201), encara que el cos d'aquest reenviament sigui diferent, i no se'n crea cap altra.
+       */
+      client_id?: string | null;
+    };
+    /** OutingPageResponse */
+    OutingPageResponse: {
+      /**
+       * Outings
+       * @description Les sortides de la pàgina
+       */
+      outings: components['schemas']['OutingResponse'][];
+      /**
+       * Next Cursor
+       * @description Cursor opac de la pàgina següent; null a l'última
+       */
+      next_cursor: string | null;
     };
     /**
      * OutingPlaceBody
@@ -1248,6 +3140,53 @@ export interface components {
        * @description Última edició (ISO 8601, UTC)
        */
       updated_at: string;
+      /**
+       * Is Participant
+       * @description Si la usuària de la sessió participa en la sortida; l'autora sempre hi participa
+       */
+      is_participant: boolean;
+    };
+    /**
+     * OutingStaleWriteProblem
+     * @description The 409 ``STALE_WRITE`` of an outing, with the outing as it is now.
+     */
+    OutingStaleWriteProblem: {
+      /**
+       * Type
+       * @example about:blank
+       */
+      type: string;
+      /**
+       * Title
+       * @description Frase HTTP estàndard de l'estat
+       */
+      title: string;
+      /** Status */
+      status: number;
+      /**
+       * Detail
+       * @description Missatge tècnic, mai per a l'usuari
+       */
+      detail: string;
+      /**
+       * Instance
+       * @description Ruta de la petició
+       */
+      instance: string;
+      /**
+       * Code
+       * @description Codi d'error estable que tradueix el frontend
+       */
+      code: string;
+      /** Correlation Id */
+      correlation_id: string;
+      /**
+       * Errors
+       * @description Només en errors de validació; en la resta, la clau no hi és
+       */
+      errors?: components['schemas']['FieldError'][];
+      /** @description La sortida tal com és ara */
+      current: components['schemas']['OutingResponse'];
     };
     /**
      * OutingUpdate
@@ -1287,7 +3226,27 @@ export interface components {
        * @description Esdeveniment astronòmic relacionat; null si no n'hi ha
        */
       event_id?: string | null;
+      /**
+       * Client Updated At
+       * @description Quan la usuària ha fet el canvi (ISO 8601 amb zona horària), per a les escriptures fetes sense connexió (last-write-wins). Si és més antic que l'última escriptura desada, no s'aplica (409 `STALE_WRITE`); si és en el futur, compta l'hora del servidor. Sense aquest camp, el canvi és d'ara.
+       */
+      client_updated_at?: string | null;
     };
+    /** PhotoVoteRequest */
+    PhotoVoteRequest: {
+      /**
+       * Post Id
+       * Format: uuid
+       * @description Publicació amb foto que es vota
+       */
+      post_id: string;
+    };
+    /**
+     * Platform
+     * @description Operating system of the device that receives the push notifications.
+     * @enum {string}
+     */
+    Platform: 'android' | 'ios';
     /**
      * PlugLevel
      * @enum {string}
@@ -1306,6 +3265,67 @@ export interface components {
        * @description Nom del perfil de l'autora; `null` si no en té. Mai és el correu: l'app hi posa un nom genèric.
        */
       name: string | null;
+    };
+    /** PostCommentCreateRequest */
+    PostCommentCreateRequest: {
+      /**
+       * Text
+       * @description Text pla del comentari: d'1 a 500 caràcters un cop retallats els blancs dels extrems. Mai s'interpreta com a HTML.
+       */
+      text: string;
+    };
+    /** PostCommentResponse */
+    PostCommentResponse: {
+      /**
+       * Id
+       * Format: uuid
+       * @description Identificador del comentari
+       */
+      id: string;
+      /**
+       * Post Id
+       * Format: uuid
+       * @description Identificador de la publicació
+       */
+      post_id: string;
+      author: components['schemas']['PostAuthorResponse'];
+      /**
+       * Text
+       * @description Text pla del comentari
+       */
+      text: string;
+      /**
+       * Created At
+       * Format: date-time
+       */
+      created_at: string;
+    };
+    /** PostEventResponse */
+    PostEventResponse: {
+      /**
+       * Id
+       * Format: uuid
+       * @description Identificador de l'esdeveniment
+       */
+      id: string;
+      /**
+       * Title
+       * @description Títol de l'esdeveniment vinculat
+       */
+      title: string;
+    };
+    /** PostLikeResponse */
+    PostLikeResponse: {
+      /**
+       * Likes Count
+       * @description Nombre actualitzat de m'agrada de la publicació
+       */
+      likes_count: number;
+      /**
+       * Liked By Me
+       * @description Si la usuària de la sessió té m'agrada actiu
+       */
+      liked_by_me: boolean;
     };
     /** PostPageResponse */
     PostPageResponse: {
@@ -1328,6 +3348,8 @@ export interface components {
        * @description Identificador de la publicació
        */
       id: string;
+      /** @description Esdeveniment vinculat a la publicació; `null` si és una publicació general del feed (TG-859). */
+      event: components['schemas']['PostEventResponse'] | null;
       author: components['schemas']['PostAuthorResponse'];
       /**
        * Text
@@ -1344,14 +3366,109 @@ export interface components {
        * @description Última edició; `null` si no s'ha editat mai
        */
       edited_at: string | null;
+      /**
+       * Image Url
+       * @description Ruta de la imatge (`/media/posts/<uuid>.jpg` o `.png`), servida per nginx-proxy-manager al mateix domini; `null` si no en té (TG-96).
+       */
+      image_url: string | null;
+      /**
+       * Likes Count
+       * @description Nombre de m'agrada de la publicació (TG-859)
+       */
+      likes_count: number;
+      /**
+       * Liked By Me
+       * @description Si la usuària de la sessió ha fet m'agrada (TG-859)
+       */
+      liked_by_me: boolean;
+      /**
+       * Comments Count
+       * @description Nombre de comentaris de la publicació (TG-859)
+       */
+      comments_count: number;
+      /**
+       * Votes Count
+       * @description Vots per a la millor foto de l'esdeveniment (TG-67); 0 sense foto
+       */
+      votes_count: number;
+      /**
+       * Voted By Me
+       * @description La usuària de la sessió ha votat aquesta foto (TG-67)
+       */
+      voted_by_me: boolean;
+      /** @description Estat de moderació de `text` (TG-81) */
+      moderation_status: components['schemas']['ModerationStatus'];
+      /** @description Edició d'una publicació aprovada encara no publicada; només la rep l'autora, per a la resta sempre `null` (TG-81). */
+      pending_revision: components['schemas']['PostRevisionResponse'] | null;
     };
-    /** PostTextRequest */
-    PostTextRequest: {
+    /** PostRevisionResponse */
+    PostRevisionResponse: {
+      /**
+       * Text
+       * @description Text nou, encara no publicat
+       */
+      text: string;
+      /**
+       * Status
+       * @description `pending` mentre s'avalua; `in_review` si la revisa una persona; `rejected` si una persona l'ha rebutjada (TG-812)
+       * @enum {string}
+       */
+      status: 'pending' | 'in_review' | 'rejected';
+    };
+    /**
+     * PostStaleWriteProblem
+     * @description The 409 ``STALE_WRITE`` of a post, with the post as it is now.
+     */
+    PostStaleWriteProblem: {
+      /**
+       * Type
+       * @example about:blank
+       */
+      type: string;
+      /**
+       * Title
+       * @description Frase HTTP estàndard de l'estat
+       */
+      title: string;
+      /** Status */
+      status: number;
+      /**
+       * Detail
+       * @description Missatge tècnic, mai per a l'usuari
+       */
+      detail: string;
+      /**
+       * Instance
+       * @description Ruta de la petició
+       */
+      instance: string;
+      /**
+       * Code
+       * @description Codi d'error estable que tradueix el frontend
+       */
+      code: string;
+      /** Correlation Id */
+      correlation_id: string;
+      /**
+       * Errors
+       * @description Només en errors de validació; en la resta, la clau no hi és
+       */
+      errors?: components['schemas']['FieldError'][];
+      /** @description La publicació tal com és ara */
+      current: components['schemas']['PostResponse'];
+    };
+    /** PostUpdateRequest */
+    PostUpdateRequest: {
       /**
        * Text
        * @description Text pla de la publicació: d'1 a 1000 caràcters un cop retallats els blancs dels extrems. Mai s'interpreta com a HTML.
        */
       text: string;
+      /**
+       * Client Updated At
+       * @description Quan la usuària ha fet el canvi (ISO 8601 amb zona horària), per a les escriptures fetes sense connexió (last-write-wins). Si és més antic que l'última escriptura desada, no s'aplica (409 `STALE_WRITE`); si és en el futur, compta l'hora del servidor. Sense aquest camp, el canvi és d'ara.
+       */
+      client_updated_at?: string | null;
     };
     /**
      * ProblemDetails
@@ -1392,6 +3509,72 @@ export interface components {
        * @description Només en errors de validació; en la resta, la clau no hi és
        */
       errors?: components['schemas']['FieldError'][];
+    };
+    /** PublicUserResponse */
+    PublicUserResponse: {
+      /**
+       * Id
+       * @description Identificador de l'usuari (UUID)
+       */
+      id: string;
+      /**
+       * Display Name
+       * @description Nom del perfil de Google
+       */
+      display_name: string | null;
+      /**
+       * Avatar Url
+       * @description Avatar del perfil de Google
+       */
+      avatar_url: string | null;
+      /**
+       * Created At
+       * Format: date-time
+       * @description Data d'alta del compte (UTC)
+       */
+      created_at: string;
+      /**
+       * Followers Count
+       * @description Seguidors (només comptes actius)
+       */
+      followers_count: number;
+      /**
+       * Following Count
+       * @description Seguits (només comptes actius)
+       */
+      following_count: number;
+      /**
+       * Is Following
+       * @description Si l'usuari de la sessió segueix aquest usuari
+       */
+      is_following: boolean;
+    };
+    /** PushTestRequest */
+    PushTestRequest: {
+      /**
+       * User Id
+       * Format: uuid
+       * @description Usuari destinatari de la prova
+       */
+      user_id: string;
+      /**
+       * Title
+       * @description Títol del push
+       */
+      title: string;
+      /**
+       * Body
+       * @description Cos del push
+       */
+      body: string;
+    };
+    /** PushTestResponse */
+    PushTestResponse: {
+      /**
+       * Sent
+       * @description Dispositius als quals s'ha enviat
+       */
+      sent: number;
     };
     /** QuizAnswerRequest */
     QuizAnswerRequest: {
@@ -1476,6 +3659,55 @@ export interface components {
       /** @description Resultat de l'usuari, o null si encara no ha respost */
       result: components['schemas']['QuizResultResponse'] | null;
     };
+    /** RecommendedZoneResponse */
+    RecommendedZoneResponse: {
+      /**
+       * Id
+       * Format: uuid
+       * @description Identificador (UUIDv7) de la zona
+       */
+      id: string;
+      /**
+       * Name
+       * @description Nom de la zona
+       */
+      name: string;
+      /**
+       * Latitude
+       * @description Latitud de la zona (WGS 84)
+       */
+      latitude: number;
+      /**
+       * Longitude
+       * @description Longitud de la zona (WGS 84)
+       */
+      longitude: number;
+      /**
+       * Distance Km
+       * @description Distància en km des de la ubicació de la petició
+       */
+      distance_km: number;
+      /**
+       * Cloud Coverage
+       * @description Percentatge de cel cobert a l'hora `at`
+       */
+      cloud_coverage: number;
+      /** @description Contaminació lumínica segons la classe de Bortle */
+      light_pollution: components['schemas']['LightPollution'];
+      /**
+       * Recommendation Score
+       * @description Puntuació de 0 a 100; com més alta, millor per observar
+       */
+      recommendation_score: number;
+    };
+    /** RecordResponse */
+    RecordResponse: {
+      /**
+       * Best Score
+       * @description Millor puntuació, o null sense partides
+       */
+      best_score: number | null;
+    };
     /** RefreshRequest */
     RefreshRequest: {
       /**
@@ -1484,21 +3716,322 @@ export interface components {
        */
       refresh_token: string;
     };
+    /** RegisterDeviceRequest */
+    RegisterDeviceRequest: {
+      /**
+       * Token
+       * @description Token FCM del dispositiu
+       */
+      token: string;
+      /** @description Sistema del dispositiu */
+      platform: components['schemas']['Platform'];
+    };
+    /** ReportPageResponse */
+    ReportPageResponse: {
+      /**
+       * Items
+       * @description De la més antiga a la més nova
+       */
+      items: components['schemas']['ReportResponse'][];
+      /**
+       * Next Cursor
+       * @description Cursor opac de la pàgina següent; `null` si no n'hi ha més
+       */
+      next_cursor: string | null;
+    };
+    /**
+     * ReportReason
+     * @description Why the reporter flags the content.
+     * @enum {string}
+     */
+    ReportReason: 'spam' | 'harassment' | 'offensive' | 'other';
+    /** ReportResponse */
+    ReportResponse: {
+      /**
+       * Id
+       * Format: uuid
+       * @description Identificador de la denúncia
+       */
+      id: string;
+      /**
+       * Reporter Id
+       * Format: uuid
+       * @description Usuària que denuncia
+       */
+      reporter_id: string;
+      /** @description Tipus de contingut */
+      content_type: components['schemas']['ReportedContentType'];
+      /**
+       * Content Id
+       * Format: uuid
+       * @description Identificador del contingut
+       */
+      content_id: string;
+      /** @description Motiu de la denúncia */
+      reason: components['schemas']['ReportReason'];
+      /**
+       * Details
+       * @description Detalls de la denunciant; `null` si no n'ha donat
+       */
+      details: string | null;
+      /**
+       * Content Excerpt
+       * @description Còpia del text denunciat (fins a 500 caràcters) en el moment de la denúncia: es manté encara que l'autora l'editi o l'esborri. Text pla; el client no l'ha de renderitzar com a HTML.
+       */
+      content_excerpt: string;
+      /**
+       * Content Image Url
+       * @description Adreça de la imatge de la publicació denunciada (`/media/posts/...`) en el moment de la denúncia; `null` si no en té. Si l'autora esborra la publicació, el fitxer s'esborra i l'adreça deixa de servir res.
+       */
+      content_image_url: string | null;
+      /** @description Estat de revisió */
+      status: components['schemas']['ReportStatus'];
+      /**
+       * Created At
+       * Format: date-time
+       */
+      created_at: string;
+    };
+    /**
+     * ReportStatus
+     * @description Review state of a report: ``pending`` until a moderator resolves it.
+     * @enum {string}
+     */
+    ReportStatus: 'pending' | 'reviewed' | 'dismissed';
+    /**
+     * ReportedContentType
+     * @description Kinds of user content that can be reported (events are not reportable).
+     * @enum {string}
+     */
+    ReportedContentType: 'chat_message' | 'direct_message' | 'outing' | 'post';
+    /** ResolveReportRequest */
+    ResolveReportRequest: {
+      /**
+       * Status
+       * @description Resolució: `reviewed` (revisada) o `dismissed` (descartada). Una denúncia ja resolta no es pot tornar a resoldre.
+       * @enum {string}
+       */
+      status: 'reviewed' | 'dismissed';
+    };
+    /** ResolveReviewRequest */
+    ResolveReviewRequest: {
+      /** @description `approve` (aprovar) o `reject` (rebutjar), definitiva */
+      decision: components['schemas']['ReviewDecision'];
+    };
+    /** ResolvedReviewResponse */
+    ResolvedReviewResponse: {
+      /**
+       * Id
+       * @description Identificador de la revisió
+       */
+      id: number;
+      /** @description Tipus de contingut */
+      content_type: components['schemas']['ContentKind'];
+      /**
+       * Content Id
+       * Format: uuid
+       * @description Identificador del contingut
+       */
+      content_id: string;
+      /**
+       * Version
+       * @description Versió del contingut decidida
+       */
+      version: number;
+      /** @description Estat de moderació d'aquesta versió després de la decisió */
+      moderation_status: components['schemas']['ModerationStatus'];
+    };
+    /** ReviewAuthorResponse */
+    ReviewAuthorResponse: {
+      /**
+       * Id
+       * Format: uuid
+       * @description Identificador de l'autora
+       */
+      id: string;
+      /**
+       * Display Name
+       * @description Nom visible; `null` si no en té
+       */
+      display_name: string | null;
+    };
+    /**
+     * ReviewDecision
+     * @description What a moderator decides about content in review (TG-812).
+     * @enum {string}
+     */
+    ReviewDecision: 'approve' | 'reject';
+    /**
+     * ReviewableKind
+     * @description Kind of content that can appear in the human review queue (TG-812).
+     * @enum {string}
+     */
+    ReviewableKind: 'chat_message' | 'direct_message' | 'post';
     /**
      * Role
      * @enum {string}
      */
     Role: 'user' | 'moderator' | 'admin';
+    /** RoundQuestionResponse */
+    RoundQuestionResponse: {
+      /** Statement */
+      statement: string;
+      /** Options */
+      options: string[];
+    };
+    /** RoundRequest */
+    RoundRequest: {
+      /**
+       * Untimed
+       * @description Jugar sense límit de temps (WCAG 2.2.1). Només compta en demanar la ronda per primer cop.
+       * @default false
+       */
+      untimed: boolean;
+    };
+    /** RoundResponse */
+    RoundResponse: {
+      /**
+       * Challenge Id
+       * Format: uuid
+       */
+      challenge_id: string;
+      language: components['schemas']['Language'];
+      /** Questions */
+      questions: components['schemas']['RoundQuestionResponse'][];
+      /**
+       * Started At
+       * Format: date-time
+       * @description Inici de la partida (UTC)
+       */
+      started_at: string;
+      /** Untimed */
+      untimed: boolean;
+      /**
+       * Time Limit Seconds
+       * @description Segons per respondre, o null sense límit
+       */
+      time_limit_seconds: number | null;
+      /**
+       * Deadline
+       * @description Fins quan compten les respostes (UTC), o null sense límit
+       */
+      deadline: string | null;
+      /**
+       * Seconds Left
+       * @description Segons que queden pel rellotge del servidor, d'on l'app compta enrere (el del mòbil pot anar desajustat), o null sense límit
+       */
+      seconds_left: number | null;
+    };
     /**
      * SilenceLevel
      * @enum {string}
      */
     SilenceLevel: 'silent' | 'murmur' | 'noisy';
+    /** SolarDetailsResponse */
+    SolarDetailsResponse: {
+      /**
+       * Event Id
+       * Format: uuid
+       * @description Identificador de l'esdeveniment
+       */
+      event_id: string;
+      /** @description Explicació física curada, en l'idioma demanat */
+      explanation: components['schemas']['ExplanationResponse'];
+      /**
+       * @description Categoria (enum property replaced by openapi-typescript)
+       * @enum {string}
+       */
+      category: 'solar';
+      technical_data: components['schemas']['SolarEclipseTechnicalDataResponse'];
+    };
+    /** SolarEclipseLocalResponse */
+    SolarEclipseLocalResponse: {
+      /**
+       * Magnitude
+       * @description Magnitud de l'eclipsi al lloc (sense unitat)
+       */
+      magnitude: number | null;
+      /**
+       * Obscuration
+       * @description Fracció del disc solar ocultada, de 0 a 1
+       */
+      obscuration: number | null;
+      /**
+       * Duration
+       * @description Durada de l'eclipsi al lloc, en segons
+       */
+      duration: number | null;
+      /**
+       * Max Time
+       * @description Instant del màxim al lloc (ISO 8601, UTC)
+       */
+      max_time: string | null;
+    };
+    /** SolarEclipseTechnicalDataResponse */
+    SolarEclipseTechnicalDataResponse: {
+      /**
+       * Eclipse Type
+       * @description Tipus d'eclipsi solar, deduït del títol de la font
+       */
+      eclipse_type: ('total' | 'annular' | 'partial' | 'hybrid') | null;
+      /** @description Circumstàncies al lloc `lat`/`lon`; null si no es demanen o la font no en dona */
+      local: components['schemas']['SolarEclipseLocalResponse'] | null;
+    };
     /**
      * SpaceType
      * @enum {string}
      */
     SpaceType: 'library' | 'cafe' | 'other';
+    /** StoryAuthorResponse */
+    StoryAuthorResponse: {
+      /**
+       * Id
+       * Format: uuid
+       * @description Identificador de l'autora
+       */
+      id: string;
+      /**
+       * Name
+       * @description Nom del perfil de l'autora; `null` si no en té. Mai és el correu: l'app hi posa un nom genèric.
+       */
+      name: string | null;
+    };
+    /** StoryListResponse */
+    StoryListResponse: {
+      /**
+       * Stories
+       * @description Les visibles ara, de la més nova a la més antiga
+       */
+      stories: components['schemas']['StoryResponse'][];
+    };
+    /** StoryResponse */
+    StoryResponse: {
+      /**
+       * Id
+       * Format: uuid
+       * @description Identificador de la publicació
+       */
+      id: string;
+      /**
+       * Image Url
+       * @description Ruta de la imatge (`/media/stories/<uuid>.jpg` o `.png`), servida per nginx-proxy-manager al mateix domini.
+       */
+      image_url: string;
+      author: components['schemas']['StoryAuthorResponse'];
+      /**
+       * Created At
+       * Format: date-time
+       */
+      created_at: string;
+      /**
+       * Expires At
+       * Format: date-time
+       * @description Moment en què deixa de ser visible (24 h després)
+       */
+      expires_at: string;
+      /** @description Estat de moderació: `pending` i `in_review` només els veu l'autora; `approved`, tothom. */
+      status: components['schemas']['ModerationStatus'];
+    };
     /** StreakResponse */
     StreakResponse: {
       /**
@@ -1506,6 +4039,102 @@ export interface components {
        * @description Dies consecutius d'activitat de la ratxa vigent
        */
       current_count: number;
+    };
+    /** SupervisedEventPageResponse */
+    SupervisedEventPageResponse: {
+      /**
+       * Items
+       * @description De l'inici més tardà al més primerenc
+       */
+      items: components['schemas']['SupervisedEventResponse'][];
+      /**
+       * Next Cursor
+       * @description Cursor opac de la pàgina següent; `null` si no n'hi ha més
+       */
+      next_cursor: string | null;
+    };
+    /** SupervisedEventResponse */
+    SupervisedEventResponse: {
+      /**
+       * Id
+       * Format: uuid
+       * @description Identificador de l'esdeveniment
+       */
+      id: string;
+      /**
+       * Title
+       * @description Títol
+       */
+      title: string;
+      /**
+       * Category
+       * @description Categoria de l'esdeveniment
+       */
+      category: string;
+      /**
+       * Source
+       * @description Font de les dades
+       */
+      source: string;
+      /**
+       * Starts At
+       * Format: date-time
+       * @description Inici (UTC)
+       */
+      starts_at: string;
+      /**
+       * Ends At
+       * Format: date-time
+       * @description Final (UTC)
+       */
+      ends_at: string;
+      /**
+       * Subscriptions
+       * @description Subscripcions
+       */
+      subscriptions: number;
+      /**
+       * Posts
+       * @description Publicacions
+       */
+      posts: number;
+      /**
+       * Outings
+       * @description Sortides
+       */
+      outings: number;
+    };
+    /** SuspendUserRequest */
+    SuspendUserRequest: {
+      /**
+       * Reason
+       * @description Motiu de la suspensió (fins a 500 caràcters un cop net)
+       */
+      reason: string;
+    };
+    /** SuspensionResponse */
+    SuspensionResponse: {
+      /**
+       * Reason
+       * @description Motiu de la suspensió
+       */
+      reason: string;
+      /**
+       * At
+       * Format: date-time
+       * @description Moment de la suspensió (UTC)
+       */
+      at: string;
+      /**
+       * By
+       * @description Administrador que l'ha feta (UUID)
+       */
+      by: string | null;
+      /**
+       * By Display Name
+       * @description Nom de l'administrador que l'ha feta; nul si no en té
+       */
+      by_display_name: string | null;
     };
     /** TokenResponse */
     TokenResponse: {
@@ -1533,10 +4162,52 @@ export interface components {
        */
       expires_in: number;
     };
+    /** UnregisterDeviceRequest */
+    UnregisterDeviceRequest: {
+      /**
+       * Token
+       * @description Token FCM del dispositiu a donar de baixa
+       */
+      token: string;
+    };
     /** UpdateUserRequest */
     UpdateUserRequest: {
       /** @description Nou idioma preferit */
       preferred_language: components['schemas']['Language'];
+    };
+    /** UsageMetricsResponse */
+    UsageMetricsResponse: {
+      /**
+       * Generated At
+       * Format: date-time
+       * @description Moment del càlcul (UTC)
+       */
+      generated_at: string;
+      /**
+       * Total Users
+       * @description Comptes actius no esborrats
+       */
+      total_users: number;
+      /**
+       * Active Today
+       * @description Usuaris amb inici de sessió o ratxa avui (dia UTC)
+       */
+      active_today: number;
+      /**
+       * Active Last 7 Days
+       * @description Usuaris amb inici de sessió o ratxa en els últims 7 dies UTC
+       */
+      active_last_7_days: number;
+      /** @description Registres nous de comptes actius no esborrats */
+      new_users: components['schemas']['WindowCountsResponse'];
+      /** @description Subscripcions a esdeveniments */
+      subscriptions: components['schemas']['WindowCountsResponse'];
+      /** @description Publicacions */
+      posts: components['schemas']['WindowCountsResponse'];
+      /** @description Sortides creades */
+      outings: components['schemas']['WindowCountsResponse'];
+      /** @description Missatges de xat (sales i xat directe) */
+      chat_messages: components['schemas']['WindowCountsResponse'];
     };
     /** UserResponse */
     UserResponse: {
@@ -1570,6 +4241,19 @@ export interface components {
        * @description Data d'alta del compte (UTC)
        */
       created_at: string;
+    };
+    /** WindowCountsResponse */
+    WindowCountsResponse: {
+      /**
+       * Last 7 Days
+       * @description Últims 7 dies sencers en UTC, avui inclòs
+       */
+      last_7_days: number;
+      /**
+       * Last 30 Days
+       * @description Últims 30 dies sencers en UTC, avui inclòs
+       */
+      last_30_days: number;
     };
   };
   responses: never;
@@ -1615,6 +4299,8 @@ export interface operations {
       query?: {
         /** @description Data de l'APOD (YYYY-MM-DD). Per defecte, avui. */
         date?: string | null;
+        /** @description Idioma del títol i l'explicació (ca, es o en). Per defecte, l'anglès original de la NASA. */
+        lang?: components['schemas']['Language'] | null;
       };
       header?: never;
       path?: never;
@@ -1631,7 +4317,7 @@ export interface operations {
           'application/json': components['schemas']['ApodResponse'];
         };
       };
-      /** @description Data amb format incorrecte, futura o anterior al 16/06/1995. */
+      /** @description Data amb format incorrecte, futura o anterior al 16/06/1995, o `lang` no suportat. */
       422: {
         headers: {
           [name: string]: unknown;
@@ -1805,7 +4491,11 @@ export interface operations {
       path?: never;
       cookie?: never;
     };
-    requestBody?: never;
+    requestBody?: {
+      content: {
+        'application/json': components['schemas']['LogoutRequest'] | null;
+      };
+    };
     responses: {
       /** @description Sessió tancada. */
       204: {
@@ -1814,7 +4504,359 @@ export interface operations {
         };
         content?: never;
       };
+      /** @description El cos de la petició no es pot llegir (codificació no vàlida). */
+      400: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/problem+json': components['schemas']['ProblemDetails'];
+        };
+      };
+      /** @description Cos de la petició incorrecte (`VALIDATION_ERROR`). */
+      422: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/problem+json': components['schemas']['ProblemDetails'];
+        };
+      };
       /** @description No es pot revocar la sessió (`SESSION_UNAVAILABLE`). */
+      503: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/problem+json': components['schemas']['ProblemDetails'];
+        };
+      };
+    };
+  };
+  list_my_following_ids: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description Els ids, el seguiment més nou primer. */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['FollowingIdsResponse'];
+        };
+      };
+      /** @description Sessió absent, invàlida o revocada (`INVALID_SESSION`). */
+      401: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/problem+json': components['schemas']['ProblemDetails'];
+        };
+      };
+      /** @description El compte és suspès (`ACCOUNT_SUSPENDED`) o esborrat (`ACCOUNT_DELETED`). */
+      403: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/problem+json': components['schemas']['ProblemDetails'];
+        };
+      };
+      /** @description No es pot comprovar la sessió (`SESSION_UNAVAILABLE`) o la base de dades no respon. */
+      503: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/problem+json': components['schemas']['ProblemDetails'];
+        };
+      };
+    };
+  };
+  follow_user: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        /** @description Identificador de l'usuari (UUID). */
+        user_id: string;
+      };
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description Seguit. */
+      204: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content?: never;
+      };
+      /** @description Sessió absent, invàlida o revocada (`INVALID_SESSION`). */
+      401: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/problem+json': components['schemas']['ProblemDetails'];
+        };
+      };
+      /** @description El compte és suspès (`ACCOUNT_SUSPENDED`) o esborrat (`ACCOUNT_DELETED`). */
+      403: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/problem+json': components['schemas']['ProblemDetails'];
+        };
+      };
+      /** @description L'usuari no existeix o s'ha esborrat (`USER_NOT_FOUND`). */
+      404: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/problem+json': components['schemas']['ProblemDetails'];
+        };
+      };
+      /** @description `user_id` no és un UUID (`VALIDATION_ERROR`), un mateix (`CANNOT_FOLLOW_SELF`), un compte suspès o expulsat (`USER_NOT_FOLLOWABLE`) o un bloqueig (`FOLLOW_BLOCKED`). */
+      422: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/problem+json': components['schemas']['ProblemDetails'];
+        };
+      };
+      /** @description Massa peticions (`RATE_LIMITED`): més de 600 per minut entre tots els clients (comptador compartit), amb una ràfega de 100. La capçalera `Retry-After` indica quants segons cal esperar. */
+      429: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/problem+json': components['schemas']['ProblemDetails'];
+        };
+      };
+      /** @description No es pot comprovar la sessió (`SESSION_UNAVAILABLE`) o la base de dades no respon. */
+      503: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/problem+json': components['schemas']['ProblemDetails'];
+        };
+      };
+    };
+  };
+  unfollow_user: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        /** @description Identificador de l'usuari (UUID). */
+        user_id: string;
+      };
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description Ja no se segueix. */
+      204: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content?: never;
+      };
+      /** @description Sessió absent, invàlida o revocada (`INVALID_SESSION`). */
+      401: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/problem+json': components['schemas']['ProblemDetails'];
+        };
+      };
+      /** @description El compte és suspès (`ACCOUNT_SUSPENDED`) o esborrat (`ACCOUNT_DELETED`). */
+      403: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/problem+json': components['schemas']['ProblemDetails'];
+        };
+      };
+      /** @description `user_id` no és un UUID (`VALIDATION_ERROR`). */
+      422: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/problem+json': components['schemas']['ProblemDetails'];
+        };
+      };
+      /** @description Massa peticions (`RATE_LIMITED`): més de 600 per minut entre tots els clients (comptador compartit), amb una ràfega de 100. La capçalera `Retry-After` indica quants segons cal esperar. */
+      429: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/problem+json': components['schemas']['ProblemDetails'];
+        };
+      };
+      /** @description No es pot comprovar la sessió (`SESSION_UNAVAILABLE`) o la base de dades no respon. */
+      503: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/problem+json': components['schemas']['ProblemDetails'];
+        };
+      };
+    };
+  };
+  list_followers: {
+    parameters: {
+      query?: {
+        /** @description Usuaris per pàgina (1-100). */
+        limit?: number;
+        /** @description `next_cursor` de la pàgina anterior; sense ell, la primera. */
+        cursor?: string | null;
+      };
+      header?: never;
+      path: {
+        /** @description Identificador de l'usuari (UUID). */
+        user_id: string;
+      };
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description Una pàgina de seguidors. */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['FollowPageResponse'];
+        };
+      };
+      /** @description Sessió absent, invàlida o revocada (`INVALID_SESSION`). */
+      401: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/problem+json': components['schemas']['ProblemDetails'];
+        };
+      };
+      /** @description El compte és suspès (`ACCOUNT_SUSPENDED`) o esborrat (`ACCOUNT_DELETED`). */
+      403: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/problem+json': components['schemas']['ProblemDetails'];
+        };
+      };
+      /** @description L'usuari no existeix o s'ha esborrat (`USER_NOT_FOUND`). */
+      404: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/problem+json': components['schemas']['ProblemDetails'];
+        };
+      };
+      /** @description Cursor invàlid (`INVALID_FOLLOW_CURSOR`) o paràmetre invàlid, com un `limit` fora de 1-100 (`VALIDATION_ERROR`). */
+      422: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/problem+json': components['schemas']['ProblemDetails'];
+        };
+      };
+      /** @description No es pot comprovar la sessió (`SESSION_UNAVAILABLE`) o la base de dades no respon. */
+      503: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/problem+json': components['schemas']['ProblemDetails'];
+        };
+      };
+    };
+  };
+  list_following: {
+    parameters: {
+      query?: {
+        /** @description Usuaris per pàgina (1-100). */
+        limit?: number;
+        /** @description `next_cursor` de la pàgina anterior; sense ell, la primera. */
+        cursor?: string | null;
+      };
+      header?: never;
+      path: {
+        /** @description Identificador de l'usuari (UUID). */
+        user_id: string;
+      };
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description Una pàgina d'usuaris seguits. */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['FollowPageResponse'];
+        };
+      };
+      /** @description Sessió absent, invàlida o revocada (`INVALID_SESSION`). */
+      401: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/problem+json': components['schemas']['ProblemDetails'];
+        };
+      };
+      /** @description El compte és suspès (`ACCOUNT_SUSPENDED`) o esborrat (`ACCOUNT_DELETED`). */
+      403: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/problem+json': components['schemas']['ProblemDetails'];
+        };
+      };
+      /** @description L'usuari no existeix o s'ha esborrat (`USER_NOT_FOUND`). */
+      404: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/problem+json': components['schemas']['ProblemDetails'];
+        };
+      };
+      /** @description Cursor invàlid (`INVALID_FOLLOW_CURSOR`) o paràmetre invàlid, com un `limit` fora de 1-100 (`VALIDATION_ERROR`). */
+      422: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/problem+json': components['schemas']['ProblemDetails'];
+        };
+      };
+      /** @description No es pot comprovar la sessió (`SESSION_UNAVAILABLE`) o la base de dades no respon. */
       503: {
         headers: {
           [name: string]: unknown;
@@ -1931,6 +4973,671 @@ export interface operations {
         };
       };
       /** @description No es pot comprovar la sessió (`SESSION_UNAVAILABLE`). */
+      503: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/problem+json': components['schemas']['ProblemDetails'];
+        };
+      };
+    };
+  };
+  get_public_user: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        user_id: string;
+      };
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description El perfil públic de l'usuari. */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['PublicUserResponse'];
+        };
+      };
+      /** @description Sessió absent, invàlida o revocada (`INVALID_SESSION`). */
+      401: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/problem+json': components['schemas']['ProblemDetails'];
+        };
+      };
+      /** @description El compte és suspès (`ACCOUNT_SUSPENDED`) o esborrat (`ACCOUNT_DELETED`). */
+      403: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/problem+json': components['schemas']['ProblemDetails'];
+        };
+      };
+      /** @description L'usuari no existeix o s'ha esborrat (`USER_NOT_FOUND`). */
+      404: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/problem+json': components['schemas']['ProblemDetails'];
+        };
+      };
+      /** @description `user_id` no és un UUID (`VALIDATION_ERROR`). */
+      422: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/problem+json': components['schemas']['ProblemDetails'];
+        };
+      };
+      /** @description No es pot comprovar la sessió (`SESSION_UNAVAILABLE`). */
+      503: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/problem+json': components['schemas']['ProblemDetails'];
+        };
+      };
+    };
+  };
+  list_admin_users: {
+    parameters: {
+      query?: {
+        /** @description Text a cercar al correu o al nom */
+        q?: string | null;
+        /** @description Estat del compte */
+        status?: components['schemas']['AccountStatus'] | null;
+        /** @description Rol del compte */
+        role?: components['schemas']['Role'] | null;
+        /** @description Mida de la pàgina */
+        limit?: number;
+        /** @description Cursor de la pàgina */
+        cursor?: string | null;
+      };
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description Una pàgina de comptes i el cursor de la següent. */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['AdminUserListResponse'];
+        };
+      };
+      /** @description Sessió absent, invàlida o revocada (`INVALID_SESSION`). */
+      401: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/problem+json': components['schemas']['ProblemDetails'];
+        };
+      };
+      /** @description El rol no és administrador (`INSUFFICIENT_ROLE`) o el compte és suspès (`ACCOUNT_SUSPENDED`) o esborrat (`ACCOUNT_DELETED`). */
+      403: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/problem+json': components['schemas']['ProblemDetails'];
+        };
+      };
+      /** @description Paràmetre fora de rang (`VALIDATION_ERROR`) o cursor que l'API no ha emès (`INVALID_USER_CURSOR`). */
+      422: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/problem+json': components['schemas']['ProblemDetails'];
+        };
+      };
+      /** @description Error intern inesperat (`INTERNAL_ERROR`), amb `correlation_id`. */
+      500: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/problem+json': components['schemas']['ProblemDetails'];
+        };
+      };
+      /** @description No es pot comprovar la sessió (`SESSION_UNAVAILABLE`) o la base de dades no respon (`DATABASE_UNAVAILABLE`). */
+      503: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/problem+json': components['schemas']['ProblemDetails'];
+        };
+      };
+    };
+  };
+  suspend_user: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        user_id: string;
+      };
+      cookie?: never;
+    };
+    requestBody: {
+      content: {
+        'application/json': components['schemas']['SuspendUserRequest'];
+      };
+    };
+    responses: {
+      /** @description El compte, ja suspès. */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['AdminUserResponse'];
+        };
+      };
+      /** @description El cos de la petició no es pot llegir (codificació no vàlida). */
+      400: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/problem+json': components['schemas']['ProblemDetails'];
+        };
+      };
+      /** @description Sessió absent, invàlida o revocada (`INVALID_SESSION`). */
+      401: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/problem+json': components['schemas']['ProblemDetails'];
+        };
+      };
+      /** @description El rol no és administrador (`INSUFFICIENT_ROLE`) o el compte és suspès (`ACCOUNT_SUSPENDED`) o esborrat (`ACCOUNT_DELETED`). */
+      403: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/problem+json': components['schemas']['ProblemDetails'];
+        };
+      };
+      /** @description El compte no existeix o s'ha esborrat (`USER_NOT_FOUND`). */
+      404: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/problem+json': components['schemas']['ProblemDetails'];
+        };
+      };
+      /** @description `CANNOT_SUSPEND_SELF`, `CANNOT_SUSPEND_ADMIN`, `ACCOUNT_ALREADY_SUSPENDED` o `ACCOUNT_NOT_SUSPENDABLE`. */
+      409: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/problem+json': components['schemas']['ProblemDetails'];
+        };
+      };
+      /** @description `user_id` no és un UUID o el cos és invàlid (`VALIDATION_ERROR`), o el motiu és buit un cop net (`SUSPENSION_REASON_EMPTY`) o supera els 500 caràcters un cop net (`SUSPENSION_REASON_TOO_LONG`). */
+      422: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/problem+json': components['schemas']['ProblemDetails'];
+        };
+      };
+      /** @description Error intern inesperat (`INTERNAL_ERROR`), amb `correlation_id`. */
+      500: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/problem+json': components['schemas']['ProblemDetails'];
+        };
+      };
+      /** @description No es pot comprovar la sessió (`SESSION_UNAVAILABLE`) o la base de dades no respon (`DATABASE_UNAVAILABLE`). */
+      503: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/problem+json': components['schemas']['ProblemDetails'];
+        };
+      };
+    };
+  };
+  reactivate_user: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        user_id: string;
+      };
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description El compte, ja actiu. */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['AdminUserResponse'];
+        };
+      };
+      /** @description Sessió absent, invàlida o revocada (`INVALID_SESSION`). */
+      401: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/problem+json': components['schemas']['ProblemDetails'];
+        };
+      };
+      /** @description El rol no és administrador (`INSUFFICIENT_ROLE`) o el compte és suspès (`ACCOUNT_SUSPENDED`) o esborrat (`ACCOUNT_DELETED`). */
+      403: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/problem+json': components['schemas']['ProblemDetails'];
+        };
+      };
+      /** @description El compte no existeix o s'ha esborrat (`USER_NOT_FOUND`). */
+      404: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/problem+json': components['schemas']['ProblemDetails'];
+        };
+      };
+      /** @description El compte està vetat (`ACCOUNT_NOT_SUSPENDABLE`). */
+      409: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/problem+json': components['schemas']['ProblemDetails'];
+        };
+      };
+      /** @description `user_id` no és un UUID (`VALIDATION_ERROR`). */
+      422: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/problem+json': components['schemas']['ProblemDetails'];
+        };
+      };
+      /** @description Error intern inesperat (`INTERNAL_ERROR`), amb `correlation_id`. */
+      500: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/problem+json': components['schemas']['ProblemDetails'];
+        };
+      };
+      /** @description No es pot comprovar la sessió (`SESSION_UNAVAILABLE`) o la base de dades no respon (`DATABASE_UNAVAILABLE`). */
+      503: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/problem+json': components['schemas']['ProblemDetails'];
+        };
+      };
+    };
+  };
+  get_notification_preferences: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description Les preferències de notificació. */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['NotificationPreferenceResponse'];
+        };
+      };
+      /** @description Sessió absent, invàlida o revocada (`INVALID_SESSION`). */
+      401: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/problem+json': components['schemas']['ProblemDetails'];
+        };
+      };
+      /** @description El compte és suspès (`ACCOUNT_SUSPENDED`) o esborrat (`ACCOUNT_DELETED`). */
+      403: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/problem+json': components['schemas']['ProblemDetails'];
+        };
+      };
+      /** @description Error intern del servidor (`INTERNAL_ERROR`). */
+      500: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/problem+json': components['schemas']['ProblemDetails'];
+        };
+      };
+      /** @description No es pot comprovar la sessió (`SESSION_UNAVAILABLE`). */
+      503: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/problem+json': components['schemas']['ProblemDetails'];
+        };
+      };
+    };
+  };
+  replace_notification_preferences: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    requestBody: {
+      content: {
+        'application/json': components['schemas']['NotificationPreferenceUpdate'];
+      };
+    };
+    responses: {
+      /** @description Les preferències desades. */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['NotificationPreferenceResponse'];
+        };
+      };
+      /** @description El cos de la petició no es pot llegir (codificació no vàlida). */
+      400: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/problem+json': components['schemas']['ProblemDetails'];
+        };
+      };
+      /** @description Sessió absent, invàlida o revocada (`INVALID_SESSION`). */
+      401: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/problem+json': components['schemas']['ProblemDetails'];
+        };
+      };
+      /** @description El compte és suspès (`ACCOUNT_SUSPENDED`) o esborrat (`ACCOUNT_DELETED`). */
+      403: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/problem+json': components['schemas']['ProblemDetails'];
+        };
+      };
+      /** @description Dades no vàlides: `VALIDATION_ERROR` (format, camp per camp) o, com a xarxa de seguretat del domini, `NOTIFICATION_PREFERENCE_CATEGORIES_DUPLICATED`, `NOTIFICATION_PREFERENCE_LEAD_TIMES_DUPLICATED` o `NOTIFICATION_PREFERENCE_LEAD_TIMES_REQUIRED`. */
+      422: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/problem+json': components['schemas']['ProblemDetails'];
+        };
+      };
+      /** @description Error intern del servidor (`INTERNAL_ERROR`). */
+      500: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/problem+json': components['schemas']['ProblemDetails'];
+        };
+      };
+      /** @description No es pot comprovar la sessió (`SESSION_UNAVAILABLE`). */
+      503: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/problem+json': components['schemas']['ProblemDetails'];
+        };
+      };
+    };
+  };
+  register_device: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    requestBody: {
+      content: {
+        'application/json': components['schemas']['RegisterDeviceRequest'];
+      };
+    };
+    responses: {
+      /** @description El registre: identificador i plataforma. */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['DeviceResponse'];
+        };
+      };
+      /** @description El cos de la petició no es pot llegir (codificació no vàlida). */
+      400: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/problem+json': components['schemas']['ProblemDetails'];
+        };
+      };
+      /** @description Sessió absent, invàlida o revocada (`INVALID_SESSION`). */
+      401: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/problem+json': components['schemas']['ProblemDetails'];
+        };
+      };
+      /** @description El compte és suspès (`ACCOUNT_SUSPENDED`) o esborrat (`ACCOUNT_DELETED`). */
+      403: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/problem+json': components['schemas']['ProblemDetails'];
+        };
+      };
+      /** @description Dades mal formades (`VALIDATION_ERROR`). */
+      422: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/problem+json': components['schemas']['ProblemDetails'];
+        };
+      };
+      /** @description No es pot comprovar la sessió (`SESSION_UNAVAILABLE`) o la base de dades no respon (`DATABASE_UNAVAILABLE`). */
+      503: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/problem+json': components['schemas']['ProblemDetails'];
+        };
+      };
+    };
+  };
+  unregister_device: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    requestBody: {
+      content: {
+        'application/json': components['schemas']['UnregisterDeviceRequest'];
+      };
+    };
+    responses: {
+      /** @description Dispositiu donat de baixa. */
+      204: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content?: never;
+      };
+      /** @description El cos de la petició no es pot llegir (codificació no vàlida). */
+      400: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/problem+json': components['schemas']['ProblemDetails'];
+        };
+      };
+      /** @description Sessió absent, invàlida o revocada (`INVALID_SESSION`). */
+      401: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/problem+json': components['schemas']['ProblemDetails'];
+        };
+      };
+      /** @description El compte és suspès (`ACCOUNT_SUSPENDED`) o esborrat (`ACCOUNT_DELETED`). */
+      403: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/problem+json': components['schemas']['ProblemDetails'];
+        };
+      };
+      /** @description Dades mal formades (`VALIDATION_ERROR`). */
+      422: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/problem+json': components['schemas']['ProblemDetails'];
+        };
+      };
+      /** @description No es pot comprovar la sessió (`SESSION_UNAVAILABLE`) o la base de dades no respon (`DATABASE_UNAVAILABLE`). */
+      503: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/problem+json': components['schemas']['ProblemDetails'];
+        };
+      };
+    };
+  };
+  push_test_device: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    requestBody: {
+      content: {
+        'application/json': components['schemas']['PushTestRequest'];
+      };
+    };
+    responses: {
+      /** @description Quants dispositius l'han rebut. */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['PushTestResponse'];
+        };
+      };
+      /** @description El cos de la petició no es pot llegir (codificació no vàlida). */
+      400: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/problem+json': components['schemas']['ProblemDetails'];
+        };
+      };
+      /** @description Sessió absent, invàlida o revocada (`INVALID_SESSION`). */
+      401: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/problem+json': components['schemas']['ProblemDetails'];
+        };
+      };
+      /** @description El rol no és administrador (`INSUFFICIENT_ROLE`) o el compte és suspès (`ACCOUNT_SUSPENDED`) o esborrat (`ACCOUNT_DELETED`). */
+      403: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/problem+json': components['schemas']['ProblemDetails'];
+        };
+      };
+      /** @description Dades mal formades (`VALIDATION_ERROR`). */
+      422: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/problem+json': components['schemas']['ProblemDetails'];
+        };
+      };
+      /** @description El proveïdor de push no respon (`PUSH_UNAVAILABLE`), no es pot comprovar la sessió (`SESSION_UNAVAILABLE`) o la base de dades no respon (`DATABASE_UNAVAILABLE`). */
       503: {
         headers: {
           [name: string]: unknown;
@@ -2092,6 +5799,222 @@ export interface operations {
       };
       /** @description Error inesperat (code `INTERNAL_ERROR`). */
       500: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/problem+json': components['schemas']['ProblemDetails'];
+        };
+      };
+    };
+  };
+  get_event_calendar: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        event_id: string;
+      };
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description Fitxer iCalendar (RFC 5545) amb l'esdeveniment. */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          /**
+           * @example BEGIN:VCALENDAR
+           *     VERSION:2.0
+           *     PRODID:-//Perseida//Events//EN
+           *     BEGIN:VEVENT
+           *     UID:01a19288-a3f6-7576-a37b-89276502d574@perseida
+           *     DTSTART:20261213T000000Z
+           *     DTEND:20261214T000000Z
+           *     SUMMARY:Geminids
+           *     END:VEVENT
+           *     END:VCALENDAR
+           */
+          'text/calendar': string;
+        };
+      };
+      /** @description L'esdeveniment no existeix (`EVENT_NOT_FOUND`). */
+      404: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/problem+json': components['schemas']['ProblemDetails'];
+        };
+      };
+      /** @description Paràmetre invàlid (code `VALIDATION_ERROR`). */
+      422: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/problem+json': components['schemas']['ProblemDetails'];
+        };
+      };
+      /** @description Massa peticions (code `RATE_LIMITED`): més de 600 per minut entre tots els clients (comptador compartit), amb una ràfega de 100. La capçalera `Retry-After` indica quants segons cal esperar. */
+      429: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/problem+json': components['schemas']['ProblemDetails'];
+        };
+      };
+      /** @description Error inesperat (code `INTERNAL_ERROR`). */
+      500: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/problem+json': components['schemas']['ProblemDetails'];
+        };
+      };
+    };
+  };
+  get_event_details: {
+    parameters: {
+      query?: {
+        /** @description Idioma de l'explicació: `ca`, `es` o `en`. */
+        lang?: components['schemas']['Language'];
+        /** @description Latitud en graus (WGS 84); cal amb `lon`. Només per a eclipsis solars. */
+        lat?: number | null;
+        /** @description Longitud en graus (WGS 84); cal amb `lat`. Només per a eclipsis solars. */
+        lon?: number | null;
+      };
+      header?: never;
+      path: {
+        /** @description Identificador de l'esdeveniment (el camp `id` del llistat). */
+        event_id: string;
+      };
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description La fitxa de l'esdeveniment. */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json':
+            | components['schemas']['LaunchDetailsResponse']
+            | components['schemas']['LunarDetailsResponse']
+            | components['schemas']['MeteorShowerDetailsResponse']
+            | components['schemas']['SolarDetailsResponse'];
+        };
+      };
+      /** @description L'esdeveniment no existeix (code `EVENT_NOT_FOUND`). */
+      404: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/problem+json': components['schemas']['ProblemDetails'];
+        };
+      };
+      /** @description Paràmetre invàlid (code `VALIDATION_ERROR`). */
+      422: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/problem+json': components['schemas']['ProblemDetails'];
+        };
+      };
+      /** @description Massa peticions (code `RATE_LIMITED`): més de 600 per minut entre tots els clients (comptador compartit), amb una ràfega de 100. La capçalera `Retry-After` indica quants segons cal esperar. */
+      429: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/problem+json': components['schemas']['ProblemDetails'];
+        };
+      };
+      /** @description Error inesperat (code `INTERNAL_ERROR`). */
+      500: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/problem+json': components['schemas']['ProblemDetails'];
+        };
+      };
+    };
+  };
+  push_test_event: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        event_id: string;
+      };
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description Quants dispositius de l'administrador l'han rebut. */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['PushTestResponse'];
+        };
+      };
+      /** @description El cos de la petició no es pot llegir. */
+      400: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/problem+json': components['schemas']['ProblemDetails'];
+        };
+      };
+      /** @description Sessió absent, invàlida o revocada (`INVALID_SESSION`). */
+      401: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/problem+json': components['schemas']['ProblemDetails'];
+        };
+      };
+      /** @description El rol no és administrador (`INSUFFICIENT_ROLE`) o el compte és suspès (`ACCOUNT_SUSPENDED`) o esborrat (`ACCOUNT_DELETED`). */
+      403: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/problem+json': components['schemas']['ProblemDetails'];
+        };
+      };
+      /** @description L'esdeveniment no existeix (`EVENT_NOT_FOUND`). */
+      404: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/problem+json': components['schemas']['ProblemDetails'];
+        };
+      };
+      /** @description L'identificador no és un UUID (`VALIDATION_ERROR`). */
+      422: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/problem+json': components['schemas']['ProblemDetails'];
+        };
+      };
+      /** @description El proveïdor de push no respon (`PUSH_UNAVAILABLE`), no es pot comprovar la sessió (`SESSION_UNAVAILABLE`) o la base de dades no respon (`DATABASE_UNAVAILABLE`). */
+      503: {
         headers: {
           [name: string]: unknown;
         };
@@ -2285,6 +6208,80 @@ export interface operations {
       };
       /** @description El compte és suspès (`ACCOUNT_SUSPENDED`) o esborrat (`ACCOUNT_DELETED`). */
       403: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/problem+json': components['schemas']['ProblemDetails'];
+        };
+      };
+      /** @description No es pot comprovar la sessió (`SESSION_UNAVAILABLE`). */
+      503: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/problem+json': components['schemas']['ProblemDetails'];
+        };
+      };
+    };
+  };
+  record_event_calendar_export: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        event_id: string;
+      };
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description Exportació registrada. */
+      204: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content?: never;
+      };
+      /** @description Sessió absent, invàlida o revocada (`INVALID_SESSION`). */
+      401: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/problem+json': components['schemas']['ProblemDetails'];
+        };
+      };
+      /** @description El compte és suspès (`ACCOUNT_SUSPENDED`) o esborrat (`ACCOUNT_DELETED`). */
+      403: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/problem+json': components['schemas']['ProblemDetails'];
+        };
+      };
+      /** @description L'esdeveniment no existeix (`EVENT_NOT_FOUND`). */
+      404: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/problem+json': components['schemas']['ProblemDetails'];
+        };
+      };
+      /** @description Identificador d'esdeveniment invàlid (code `VALIDATION_ERROR`). */
+      422: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/problem+json': components['schemas']['ProblemDetails'];
+        };
+      };
+      /** @description Massa peticions (code `RATE_LIMITED`): més de 600 per minut entre tots els clients (comptador compartit), amb una ràfega de 100. La capçalera `Retry-After` indica quants segons cal esperar. */
+      429: {
         headers: {
           [name: string]: unknown;
         };
@@ -2584,28 +6581,23 @@ export interface operations {
       };
     };
   };
-  list_outings: {
+  record_achievement_share: {
     parameters: {
-      query?: {
-        /** @description Només les sortides d'aquest esdeveniment. */
-        event_id?: string | null;
-        /** @description Només les sortides de la usuària de la sessió. */
-        mine?: boolean;
-      };
+      query?: never;
       header?: never;
-      path?: never;
+      path: {
+        code: string;
+      };
       cookie?: never;
     };
     requestBody?: never;
     responses: {
-      /** @description Les sortides futures; buit si no n'hi ha cap. */
-      200: {
+      /** @description Compartició registrada. */
+      204: {
         headers: {
           [name: string]: unknown;
         };
-        content: {
-          'application/json': components['schemas']['OutingResponse'][];
-        };
+        content?: never;
       };
       /** @description Sessió absent, invàlida o revocada (`INVALID_SESSION`). */
       401: {
@@ -2626,6 +6618,71 @@ export interface operations {
         };
       };
       /** @description Paràmetre invàlid (`VALIDATION_ERROR`). */
+      422: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/problem+json': components['schemas']['ProblemDetails'];
+        };
+      };
+      /** @description No es pot comprovar la sessió (`SESSION_UNAVAILABLE`). */
+      503: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/problem+json': components['schemas']['ProblemDetails'];
+        };
+      };
+    };
+  };
+  list_outings: {
+    parameters: {
+      query?: {
+        /** @description Només les sortides d'aquest esdeveniment. */
+        event_id?: string | null;
+        /** @description Només les sortides de la usuària de la sessió. */
+        mine?: boolean;
+        /** @description Sortides per pàgina (1-50). */
+        limit?: number;
+        /** @description `next_cursor` de la pàgina anterior; sense ell, la primera. */
+        cursor?: string | null;
+      };
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description Una pàgina de sortides futures i el cursor de la següent; sense sortides si no n'hi ha cap. */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['OutingPageResponse'];
+        };
+      };
+      /** @description Sessió absent, invàlida o revocada (`INVALID_SESSION`). */
+      401: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/problem+json': components['schemas']['ProblemDetails'];
+        };
+      };
+      /** @description El compte és suspès (`ACCOUNT_SUSPENDED`) o esborrat (`ACCOUNT_DELETED`). */
+      403: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/problem+json': components['schemas']['ProblemDetails'];
+        };
+      };
+      /** @description Cursor invàlid (`INVALID_CURSOR`) o paràmetre invàlid, com un `limit` fora de 1-50 (`VALIDATION_ERROR`). */
       422: {
         headers: {
           [name: string]: unknown;
@@ -2784,7 +6841,10 @@ export interface operations {
   };
   delete_outing: {
     parameters: {
-      query?: never;
+      query?: {
+        /** @description Quan la usuària ha fet el canvi (ISO 8601 amb zona horària), per a les escriptures fetes sense connexió (last-write-wins). Si és més antic que l'última escriptura desada, no s'aplica (409 `STALE_WRITE`); si és en el futur, compta l'hora del servidor. Sense aquest camp, el canvi és d'ara. */
+        client_updated_at?: string | null;
+      };
       header?: never;
       path: {
         /** @description Identificador de la sortida */
@@ -2828,7 +6888,16 @@ export interface operations {
           'application/problem+json': components['schemas']['ProblemDetails'];
         };
       };
-      /** @description Identificador mal format (`VALIDATION_ERROR`). */
+      /** @description L'escriptura és més antiga que l'estat desat (`STALE_WRITE`): no s'ha aplicat. `current` porta el recurs tal com és ara, amb el mateix esquema que la resposta del GET. */
+      409: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/problem+json': components['schemas']['OutingStaleWriteProblem'];
+        };
+      };
+      /** @description Identificador mal format o `client_updated_at` invàlid (`VALIDATION_ERROR`). */
       422: {
         headers: {
           [name: string]: unknown;
@@ -2909,8 +6978,813 @@ export interface operations {
           'application/problem+json': components['schemas']['ProblemDetails'];
         };
       };
+      /** @description L'escriptura és més antiga que l'estat desat (`STALE_WRITE`): no s'ha aplicat. `current` porta el recurs tal com és ara, amb el mateix esquema que la resposta del GET. */
+      409: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/problem+json': components['schemas']['OutingStaleWriteProblem'];
+        };
+      };
       /** @description Dades no vàlides: `VALIDATION_ERROR` (format) o `OUTING_TITLE_EMPTY`, `OUTING_TITLE_TOO_LONG`, `OUTING_DESCRIPTION_TOO_LONG`, `OUTING_PLACE_INVALID`, `OUTING_ENDS_BEFORE_START`, `OUTING_STARTS_IN_PAST` o `OUTING_EVENT_NOT_FOUND`. */
       422: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/problem+json': components['schemas']['ProblemDetails'];
+        };
+      };
+      /** @description No es pot comprovar la sessió (`SESSION_UNAVAILABLE`). */
+      503: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/problem+json': components['schemas']['ProblemDetails'];
+        };
+      };
+    };
+  };
+  get_outing_calendar: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        /** @description Identificador de la sortida */
+        outing_id: string;
+      };
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description Fitxer iCalendar (RFC 5545) amb la sortida. */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'text/calendar': string;
+        };
+      };
+      /** @description Sessió absent, invàlida o revocada (`INVALID_SESSION`). */
+      401: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/problem+json': components['schemas']['ProblemDetails'];
+        };
+      };
+      /** @description El compte és suspès (`ACCOUNT_SUSPENDED`) o esborrat (`ACCOUNT_DELETED`). */
+      403: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/problem+json': components['schemas']['ProblemDetails'];
+        };
+      };
+      /** @description La sortida no existeix (`OUTING_NOT_FOUND`). */
+      404: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/problem+json': components['schemas']['ProblemDetails'];
+        };
+      };
+      /** @description Identificador mal format (`VALIDATION_ERROR`). */
+      422: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/problem+json': components['schemas']['ProblemDetails'];
+        };
+      };
+      /** @description No es pot comprovar la sessió (`SESSION_UNAVAILABLE`). */
+      503: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/problem+json': components['schemas']['ProblemDetails'];
+        };
+      };
+    };
+  };
+  join_outing: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        /** @description Identificador de la sortida */
+        outing_id: string;
+      };
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description Ja hi participaves; no canvia res. */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content?: never;
+      };
+      /** @description Participació creada. */
+      201: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content?: never;
+      };
+      /** @description Sessió absent, invàlida o revocada (`INVALID_SESSION`). */
+      401: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/problem+json': components['schemas']['ProblemDetails'];
+        };
+      };
+      /** @description El compte és suspès (`ACCOUNT_SUSPENDED`) o esborrat (`ACCOUNT_DELETED`). */
+      403: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/problem+json': components['schemas']['ProblemDetails'];
+        };
+      };
+      /** @description La sortida no existeix (`OUTING_NOT_FOUND`). */
+      404: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/problem+json': components['schemas']['ProblemDetails'];
+        };
+      };
+      /** @description Identificador mal format (`VALIDATION_ERROR`). */
+      422: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/problem+json': components['schemas']['ProblemDetails'];
+        };
+      };
+      /** @description No es pot comprovar la sessió (`SESSION_UNAVAILABLE`). */
+      503: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/problem+json': components['schemas']['ProblemDetails'];
+        };
+      };
+    };
+  };
+  leave_outing: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        /** @description Identificador de la sortida */
+        outing_id: string;
+      };
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description Ja no hi participes. */
+      204: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content?: never;
+      };
+      /** @description Sessió absent, invàlida o revocada (`INVALID_SESSION`). */
+      401: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/problem+json': components['schemas']['ProblemDetails'];
+        };
+      };
+      /** @description El compte és suspès (`ACCOUNT_SUSPENDED`) o esborrat (`ACCOUNT_DELETED`). */
+      403: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/problem+json': components['schemas']['ProblemDetails'];
+        };
+      };
+      /** @description La sortida no existeix (`OUTING_NOT_FOUND`). */
+      404: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/problem+json': components['schemas']['ProblemDetails'];
+        };
+      };
+      /** @description L'autora no pot deixar la seva sortida (`OUTING_AUTHOR_CANNOT_LEAVE`). */
+      409: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/problem+json': components['schemas']['ProblemDetails'];
+        };
+      };
+      /** @description Identificador mal format (`VALIDATION_ERROR`). */
+      422: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/problem+json': components['schemas']['ProblemDetails'];
+        };
+      };
+      /** @description No es pot comprovar la sessió (`SESSION_UNAVAILABLE`). */
+      503: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/problem+json': components['schemas']['ProblemDetails'];
+        };
+      };
+    };
+  };
+  list_feed_posts: {
+    parameters: {
+      query?: {
+        /** @description `next_cursor` de la pàgina anterior */
+        cursor?: string | null;
+        /** @description Publicacions per pàgina */
+        limit?: number;
+      };
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description Una pàgina de publicacions del feed. */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['PostPageResponse'];
+        };
+      };
+      /** @description Sessió absent, invàlida o revocada (`INVALID_SESSION`). */
+      401: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/problem+json': components['schemas']['ProblemDetails'];
+        };
+      };
+      /** @description El compte és suspès (`ACCOUNT_SUSPENDED`) o esborrat (`ACCOUNT_DELETED`). */
+      403: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/problem+json': components['schemas']['ProblemDetails'];
+        };
+      };
+      /** @description Cursor invàlid (`INVALID_CURSOR`) o `limit` fora de rang (`VALIDATION_ERROR`). */
+      422: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/problem+json': components['schemas']['ProblemDetails'];
+        };
+      };
+      /** @description No es pot comprovar la sessió (`SESSION_UNAVAILABLE`). */
+      503: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/problem+json': components['schemas']['ProblemDetails'];
+        };
+      };
+    };
+  };
+  create_post: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    requestBody: {
+      content: {
+        'multipart/form-data': {
+          /** @description Text pla de la publicació. */
+          text: string;
+          /**
+           * Format: uuid
+           * @description Identificador opcional de l'esdeveniment vinculat.
+           */
+          event_id?: string;
+          /**
+           * Format: uuid
+           * @description Clau d'idempotència, com al cos JSON.
+           */
+          client_id?: string;
+          /**
+           * Format: binary
+           * @description Imatge opcional: JPEG, PNG o WebP de fins a 5 MB.
+           */
+          image?: string;
+        };
+        'application/json': {
+          /**
+           * Text
+           * @description Text pla de la publicació: d'1 a 1000 caràcters un cop retallats els blancs dels extrems. Mai s'interpreta com a HTML.
+           */
+          text: string;
+          /**
+           * Client Id
+           * @description Clau d'idempotència que genera el client. Si l'autora ja ha creat una publicació amb aquesta clau, es retorna aquella tal com es va crear la primera vegada (201), encara que el cos d'aquest reenviament sigui diferent, i no se'n crea cap altra.
+           */
+          client_id?: string | null;
+          /**
+           * Event Id
+           * @description Identificador opcional de l'esdeveniment astronòmic al qual s'associa la publicació; `null` o omès per a una publicació general del feed.
+           */
+          event_id?: string | null;
+        };
+      };
+    };
+    responses: {
+      /** @description La publicació creada. */
+      201: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['PostResponse'];
+        };
+      };
+      /** @description El cos de la petició no es pot llegir (codificació no vàlida). */
+      400: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/problem+json': components['schemas']['ProblemDetails'];
+        };
+      };
+      /** @description Sessió absent, invàlida o revocada (`INVALID_SESSION`). */
+      401: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/problem+json': components['schemas']['ProblemDetails'];
+        };
+      };
+      /** @description El compte és suspès (`ACCOUNT_SUSPENDED`) o esborrat (`ACCOUNT_DELETED`). */
+      403: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/problem+json': components['schemas']['ProblemDetails'];
+        };
+      };
+      /** @description L'esdeveniment no existeix (`EVENT_NOT_FOUND`). */
+      404: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/problem+json': components['schemas']['ProblemDetails'];
+        };
+      };
+      /** @description La imatge passa de 5 MB (`IMAGE_TOO_LARGE`). */
+      413: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/problem+json': components['schemas']['ProblemDetails'];
+        };
+      };
+      /** @description Text buit (`POST_TEXT_EMPTY`), de més de 1000 caràcters (`POST_TEXT_TOO_LONG`) o cos mal format (`VALIDATION_ERROR`). La imatge no és un JPEG, PNG o WebP vàlid (`INVALID_IMAGE`). */
+      422: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/problem+json': components['schemas']['ProblemDetails'];
+        };
+      };
+      /** @description Massa operacions d'escriptura (`RATE_LIMITED`): per defecte, més de 10 per usuària cada 60 s en creació/edició/esborrat de publicacions o en m'agrada/comentaris (quotes separades; configurable amb `POSTS_WRITE_RATE_LIMIT` i `POSTS_WRITE_RATE_LIMIT_WINDOW_SECONDS`). */
+      429: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/problem+json': components['schemas']['ProblemDetails'];
+        };
+      };
+      /** @description No es pot comprovar la sessió (`SESSION_UNAVAILABLE`). No es pot desar la imatge (`MEDIA_UNAVAILABLE`). */
+      503: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/problem+json': components['schemas']['ProblemDetails'];
+        };
+      };
+    };
+  };
+  like_post: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        post_id: string;
+      };
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description Comptador actualitzat de m'agrada. */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['PostLikeResponse'];
+        };
+      };
+      /** @description Sessió absent, invàlida o revocada (`INVALID_SESSION`). */
+      401: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/problem+json': components['schemas']['ProblemDetails'];
+        };
+      };
+      /** @description El compte és suspès (`ACCOUNT_SUSPENDED`) o esborrat (`ACCOUNT_DELETED`). */
+      403: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/problem+json': components['schemas']['ProblemDetails'];
+        };
+      };
+      /** @description La publicació no existeix, és oculta o encara no està aprovada (`POST_NOT_FOUND`). */
+      404: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/problem+json': components['schemas']['ProblemDetails'];
+        };
+      };
+      /** @description Identificador de publicació invàlid (`VALIDATION_ERROR`). */
+      422: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/problem+json': components['schemas']['ProblemDetails'];
+        };
+      };
+      /** @description Massa operacions d'escriptura (`RATE_LIMITED`): per defecte, més de 10 per usuària cada 60 s en creació/edició/esborrat de publicacions o en m'agrada/comentaris (quotes separades; configurable amb `POSTS_WRITE_RATE_LIMIT` i `POSTS_WRITE_RATE_LIMIT_WINDOW_SECONDS`). */
+      429: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/problem+json': components['schemas']['ProblemDetails'];
+        };
+      };
+      /** @description No es pot comprovar la sessió (`SESSION_UNAVAILABLE`). */
+      503: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/problem+json': components['schemas']['ProblemDetails'];
+        };
+      };
+    };
+  };
+  unlike_post: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        post_id: string;
+      };
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description Comptador actualitzat de m'agrada. */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['PostLikeResponse'];
+        };
+      };
+      /** @description Sessió absent, invàlida o revocada (`INVALID_SESSION`). */
+      401: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/problem+json': components['schemas']['ProblemDetails'];
+        };
+      };
+      /** @description El compte és suspès (`ACCOUNT_SUSPENDED`) o esborrat (`ACCOUNT_DELETED`). */
+      403: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/problem+json': components['schemas']['ProblemDetails'];
+        };
+      };
+      /** @description La publicació no existeix, és oculta o encara no està aprovada (`POST_NOT_FOUND`). */
+      404: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/problem+json': components['schemas']['ProblemDetails'];
+        };
+      };
+      /** @description Identificador de publicació invàlid (`VALIDATION_ERROR`). */
+      422: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/problem+json': components['schemas']['ProblemDetails'];
+        };
+      };
+      /** @description Massa operacions d'escriptura (`RATE_LIMITED`): per defecte, més de 10 per usuària cada 60 s en creació/edició/esborrat de publicacions o en m'agrada/comentaris (quotes separades; configurable amb `POSTS_WRITE_RATE_LIMIT` i `POSTS_WRITE_RATE_LIMIT_WINDOW_SECONDS`). */
+      429: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/problem+json': components['schemas']['ProblemDetails'];
+        };
+      };
+      /** @description No es pot comprovar la sessió (`SESSION_UNAVAILABLE`). */
+      503: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/problem+json': components['schemas']['ProblemDetails'];
+        };
+      };
+    };
+  };
+  list_post_comments: {
+    parameters: {
+      query?: {
+        /** @description `next_cursor` de la pàgina anterior */
+        cursor?: string | null;
+        /** @description Comentaris per pàgina */
+        limit?: number;
+      };
+      header?: never;
+      path: {
+        post_id: string;
+      };
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description Una pàgina de comentaris. */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['CommentPageResponse'];
+        };
+      };
+      /** @description Sessió absent, invàlida o revocada (`INVALID_SESSION`). */
+      401: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/problem+json': components['schemas']['ProblemDetails'];
+        };
+      };
+      /** @description El compte és suspès (`ACCOUNT_SUSPENDED`) o esborrat (`ACCOUNT_DELETED`). */
+      403: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/problem+json': components['schemas']['ProblemDetails'];
+        };
+      };
+      /** @description La publicació no existeix, és oculta o encara no està aprovada (`POST_NOT_FOUND`). */
+      404: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/problem+json': components['schemas']['ProblemDetails'];
+        };
+      };
+      /** @description Cursor invàlid (`INVALID_CURSOR`) o `limit` fora de rang (`VALIDATION_ERROR`). */
+      422: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/problem+json': components['schemas']['ProblemDetails'];
+        };
+      };
+      /** @description No es pot comprovar la sessió (`SESSION_UNAVAILABLE`). */
+      503: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/problem+json': components['schemas']['ProblemDetails'];
+        };
+      };
+    };
+  };
+  create_post_comment: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        post_id: string;
+      };
+      cookie?: never;
+    };
+    requestBody: {
+      content: {
+        'application/json': components['schemas']['PostCommentCreateRequest'];
+      };
+    };
+    responses: {
+      /** @description El comentari creat. */
+      201: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['PostCommentResponse'];
+        };
+      };
+      /** @description El cos de la petició no es pot llegir (codificació no vàlida). */
+      400: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/problem+json': components['schemas']['ProblemDetails'];
+        };
+      };
+      /** @description Sessió absent, invàlida o revocada (`INVALID_SESSION`). */
+      401: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/problem+json': components['schemas']['ProblemDetails'];
+        };
+      };
+      /** @description El compte és suspès (`ACCOUNT_SUSPENDED`) o esborrat (`ACCOUNT_DELETED`). */
+      403: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/problem+json': components['schemas']['ProblemDetails'];
+        };
+      };
+      /** @description La publicació no existeix, és oculta o encara no està aprovada (`POST_NOT_FOUND`). */
+      404: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/problem+json': components['schemas']['ProblemDetails'];
+        };
+      };
+      /** @description Text buit (`COMMENT_TEXT_EMPTY`), de més de 500 caràcters (`COMMENT_TEXT_TOO_LONG`) o cos mal format (`VALIDATION_ERROR`). */
+      422: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/problem+json': components['schemas']['ProblemDetails'];
+        };
+      };
+      /** @description Massa operacions d'escriptura (`RATE_LIMITED`): per defecte, més de 10 per usuària cada 60 s en creació/edició/esborrat de publicacions o en m'agrada/comentaris (quotes separades; configurable amb `POSTS_WRITE_RATE_LIMIT` i `POSTS_WRITE_RATE_LIMIT_WINDOW_SECONDS`). */
+      429: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/problem+json': components['schemas']['ProblemDetails'];
+        };
+      };
+      /** @description No es pot comprovar la sessió (`SESSION_UNAVAILABLE`). */
+      503: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/problem+json': components['schemas']['ProblemDetails'];
+        };
+      };
+    };
+  };
+  delete_post_comment: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        post_id: string;
+        comment_id: string;
+      };
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description Comentari esborrat. */
+      204: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content?: never;
+      };
+      /** @description Sessió absent, invàlida o revocada (`INVALID_SESSION`). */
+      401: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/problem+json': components['schemas']['ProblemDetails'];
+        };
+      };
+      /** @description El compte és suspès (`ACCOUNT_SUSPENDED`) o esborrat (`ACCOUNT_DELETED`), o el comentari no és de la usuària de la sessió (`COMMENT_FORBIDDEN`). */
+      403: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/problem+json': components['schemas']['ProblemDetails'];
+        };
+      };
+      /** @description La publicació no existeix, és oculta o no està aprovada (`POST_NOT_FOUND`), o el comentari no existeix (`COMMENT_NOT_FOUND`). */
+      404: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/problem+json': components['schemas']['ProblemDetails'];
+        };
+      };
+      /** @description Identificador invàlid (`VALIDATION_ERROR`). */
+      422: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/problem+json': components['schemas']['ProblemDetails'];
+        };
+      };
+      /** @description Massa operacions d'escriptura (`RATE_LIMITED`): per defecte, més de 10 per usuària cada 60 s en creació/edició/esborrat de publicacions o en m'agrada/comentaris (quotes separades; configurable amb `POSTS_WRITE_RATE_LIMIT` i `POSTS_WRITE_RATE_LIMIT_WINDOW_SECONDS`). */
+      429: {
         headers: {
           [name: string]: unknown;
         };
@@ -3021,7 +7895,32 @@ export interface operations {
     };
     requestBody: {
       content: {
-        'application/json': components['schemas']['PostTextRequest'];
+        'multipart/form-data': {
+          /** @description Text pla de la publicació. */
+          text: string;
+          /**
+           * Format: uuid
+           * @description Clau d'idempotència, com al cos JSON.
+           */
+          client_id?: string;
+          /**
+           * Format: binary
+           * @description Imatge opcional: JPEG, PNG o WebP de fins a 5 MB.
+           */
+          image?: string;
+        };
+        'application/json': {
+          /**
+           * Text
+           * @description Text pla de la publicació: d'1 a 1000 caràcters un cop retallats els blancs dels extrems. Mai s'interpreta com a HTML.
+           */
+          text: string;
+          /**
+           * Client Id
+           * @description Clau d'idempotència que genera el client. Si l'autora ja ha creat una publicació amb aquesta clau, es retorna aquella tal com es va crear la primera vegada (201), encara que el cos d'aquest reenviament sigui diferent, i no se'n crea cap altra.
+           */
+          client_id?: string | null;
+        };
       };
     };
     responses: {
@@ -3070,7 +7969,16 @@ export interface operations {
           'application/problem+json': components['schemas']['ProblemDetails'];
         };
       };
-      /** @description Text buit (`POST_TEXT_EMPTY`), de més de 1000 caràcters (`POST_TEXT_TOO_LONG`) o cos mal format (`VALIDATION_ERROR`). */
+      /** @description La imatge passa de 5 MB (`IMAGE_TOO_LARGE`). */
+      413: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/problem+json': components['schemas']['ProblemDetails'];
+        };
+      };
+      /** @description Text buit (`POST_TEXT_EMPTY`), de més de 1000 caràcters (`POST_TEXT_TOO_LONG`) o cos mal format (`VALIDATION_ERROR`). La imatge no és un JPEG, PNG o WebP vàlid (`INVALID_IMAGE`). */
       422: {
         headers: {
           [name: string]: unknown;
@@ -3079,7 +7987,7 @@ export interface operations {
           'application/problem+json': components['schemas']['ProblemDetails'];
         };
       };
-      /** @description Massa peticions (`RATE_LIMITED`): més de 600 per minut entre tots els clients (comptador compartit), amb una ràfega de 100. La capçalera `Retry-After` indica quants segons cal esperar. */
+      /** @description Massa peticions (`RATE_LIMITED`): més de 600 per minut entre tots els clients (comptador compartit), amb una ràfega de 100. La capçalera `Retry-After` indica quants segons cal esperar. Massa operacions d'escriptura (`RATE_LIMITED`): per defecte, més de 10 per usuària cada 60 s en creació/edició/esborrat de publicacions o en m'agrada/comentaris (quotes separades; configurable amb `POSTS_WRITE_RATE_LIMIT` i `POSTS_WRITE_RATE_LIMIT_WINDOW_SECONDS`). */
       429: {
         headers: {
           [name: string]: unknown;
@@ -3088,7 +7996,7 @@ export interface operations {
           'application/problem+json': components['schemas']['ProblemDetails'];
         };
       };
-      /** @description No es pot comprovar la sessió (`SESSION_UNAVAILABLE`). */
+      /** @description No es pot comprovar la sessió (`SESSION_UNAVAILABLE`). No es pot desar la imatge (`MEDIA_UNAVAILABLE`). */
       503: {
         headers: {
           [name: string]: unknown;
@@ -3101,7 +8009,10 @@ export interface operations {
   };
   delete_post: {
     parameters: {
-      query?: never;
+      query?: {
+        /** @description Quan la usuària ha fet el canvi (ISO 8601 amb zona horària), per a les escriptures fetes sense connexió (last-write-wins). Si és més antic que l'última escriptura desada, no s'aplica (409 `STALE_WRITE`); si és en el futur, compta l'hora del servidor. Sense aquest camp, el canvi és d'ara. */
+        client_updated_at?: string | null;
+      };
       header?: never;
       path: {
         post_id: string;
@@ -3144,7 +8055,16 @@ export interface operations {
           'application/problem+json': components['schemas']['ProblemDetails'];
         };
       };
-      /** @description Identificador de publicació invàlid (`VALIDATION_ERROR`). */
+      /** @description L'escriptura és més antiga que l'estat desat (`STALE_WRITE`): no s'ha aplicat. `current` porta el recurs tal com és ara, amb el mateix esquema que la resposta del GET. */
+      409: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/problem+json': components['schemas']['PostStaleWriteProblem'];
+        };
+      };
+      /** @description Identificador de publicació o `client_updated_at` invàlids (`VALIDATION_ERROR`). */
       422: {
         headers: {
           [name: string]: unknown;
@@ -3153,7 +8073,7 @@ export interface operations {
           'application/problem+json': components['schemas']['ProblemDetails'];
         };
       };
-      /** @description Massa edicions o esborrats (`RATE_LIMITED`): per defecte, més de 10 per usuària cada 60 s (configurable amb `POSTS_WRITE_RATE_LIMIT` i `POSTS_WRITE_RATE_LIMIT_WINDOW_SECONDS`). */
+      /** @description Massa operacions d'escriptura (`RATE_LIMITED`): per defecte, més de 10 per usuària cada 60 s en creació/edició/esborrat de publicacions o en m'agrada/comentaris (quotes separades; configurable amb `POSTS_WRITE_RATE_LIMIT` i `POSTS_WRITE_RATE_LIMIT_WINDOW_SECONDS`). */
       429: {
         headers: {
           [name: string]: unknown;
@@ -3162,7 +8082,7 @@ export interface operations {
           'application/problem+json': components['schemas']['ProblemDetails'];
         };
       };
-      /** @description No es pot comprovar la sessió (`SESSION_UNAVAILABLE`). */
+      /** @description No es pot comprovar la sessió (`SESSION_UNAVAILABLE`). No es pot esborrar la imatge (`MEDIA_UNAVAILABLE`); la publicació es manté. */
       503: {
         headers: {
           [name: string]: unknown;
@@ -3184,7 +8104,7 @@ export interface operations {
     };
     requestBody: {
       content: {
-        'application/json': components['schemas']['PostTextRequest'];
+        'application/json': components['schemas']['PostUpdateRequest'];
       };
     };
     responses: {
@@ -3233,6 +8153,17 @@ export interface operations {
           'application/problem+json': components['schemas']['ProblemDetails'];
         };
       };
+      /** @description L'escriptura és més antiga que l'estat desat (`STALE_WRITE`): no s'ha aplicat. `current` porta el recurs tal com és ara, amb el mateix esquema que la resposta del GET. O bé la publicació és rebutjada i no es pot editar (`POST_REJECTED`). */
+      409: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/problem+json':
+            | components['schemas']['PostStaleWriteProblem']
+            | components['schemas']['ProblemDetails'];
+        };
+      };
       /** @description Text buit (`POST_TEXT_EMPTY`), de més de 1000 caràcters (`POST_TEXT_TOO_LONG`) o cos mal format (`VALIDATION_ERROR`). */
       422: {
         headers: {
@@ -3242,7 +8173,7 @@ export interface operations {
           'application/problem+json': components['schemas']['ProblemDetails'];
         };
       };
-      /** @description Massa edicions o esborrats (`RATE_LIMITED`): per defecte, més de 10 per usuària cada 60 s (configurable amb `POSTS_WRITE_RATE_LIMIT` i `POSTS_WRITE_RATE_LIMIT_WINDOW_SECONDS`). */
+      /** @description Massa operacions d'escriptura (`RATE_LIMITED`): per defecte, més de 10 per usuària cada 60 s en creació/edició/esborrat de publicacions o en m'agrada/comentaris (quotes separades; configurable amb `POSTS_WRITE_RATE_LIMIT` i `POSTS_WRITE_RATE_LIMIT_WINDOW_SECONDS`). */
       429: {
         headers: {
           [name: string]: unknown;
@@ -3252,6 +8183,865 @@ export interface operations {
         };
       };
       /** @description No es pot comprovar la sessió (`SESSION_UNAVAILABLE`). */
+      503: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/problem+json': components['schemas']['ProblemDetails'];
+        };
+      };
+    };
+  };
+  list_event_stories: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        event_id: string;
+      };
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description Les publicacions visibles. */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['StoryListResponse'];
+        };
+      };
+      /** @description Sessió absent, invàlida o revocada (`INVALID_SESSION`). */
+      401: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/problem+json': components['schemas']['ProblemDetails'];
+        };
+      };
+      /** @description El compte és suspès (`ACCOUNT_SUSPENDED`) o esborrat (`ACCOUNT_DELETED`). */
+      403: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/problem+json': components['schemas']['ProblemDetails'];
+        };
+      };
+      /** @description L'esdeveniment no existeix (`EVENT_NOT_FOUND`). */
+      404: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/problem+json': components['schemas']['ProblemDetails'];
+        };
+      };
+      /** @description Identificador d'esdeveniment invàlid (`VALIDATION_ERROR`). */
+      422: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/problem+json': components['schemas']['ProblemDetails'];
+        };
+      };
+      /** @description Massa peticions: més de 600 peticions per minut entre tots els clients (`RATE_LIMITED`, comptador compartit del proxy), amb una ràfega de 100; la capçalera `Retry-After` indica quants segons cal esperar. */
+      429: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/problem+json': components['schemas']['ProblemDetails'];
+        };
+      };
+      /** @description No es pot comprovar la sessió (`SESSION_UNAVAILABLE`). */
+      503: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/problem+json': components['schemas']['ProblemDetails'];
+        };
+      };
+    };
+  };
+  create_event_story: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        event_id: string;
+      };
+      cookie?: never;
+    };
+    requestBody: {
+      content: {
+        'multipart/form-data': {
+          /**
+           * Format: binary
+           * @description Imatge: JPEG, PNG o WebP de fins a 5 MB.
+           */
+          image: string;
+        };
+      };
+    };
+    responses: {
+      /** @description La publicació creada. */
+      201: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['StoryResponse'];
+        };
+      };
+      /** @description El cos no es pot llegir: codificació no vàlida, o un formulari amb més d'un fitxer o amb camps de més. */
+      400: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/problem+json': components['schemas']['ProblemDetails'];
+        };
+      };
+      /** @description Sessió absent, invàlida o revocada (`INVALID_SESSION`). */
+      401: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/problem+json': components['schemas']['ProblemDetails'];
+        };
+      };
+      /** @description El compte és suspès (`ACCOUNT_SUSPENDED`) o esborrat (`ACCOUNT_DELETED`). */
+      403: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/problem+json': components['schemas']['ProblemDetails'];
+        };
+      };
+      /** @description L'esdeveniment no existeix (`EVENT_NOT_FOUND`). */
+      404: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/problem+json': components['schemas']['ProblemDetails'];
+        };
+      };
+      /** @description La imatge passa de 5 MB (`IMAGE_TOO_LARGE`). */
+      413: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/problem+json': components['schemas']['ProblemDetails'];
+        };
+      };
+      /** @description La imatge no és un JPEG, PNG o WebP vàlid (`INVALID_IMAGE`), o el formulari no porta només el fitxer `image` (`VALIDATION_ERROR`). */
+      422: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/problem+json': components['schemas']['ProblemDetails'];
+        };
+      };
+      /** @description Massa publicacions (`RATE_LIMITED`): per defecte, més de 10 per usuària cada 60 s (configurable amb `STORIES_CREATE_RATE_LIMIT` i `STORIES_CREATE_RATE_LIMIT_WINDOW_SECONDS`), o bé més de 600 peticions per minut entre tots els clients (`RATE_LIMITED`, comptador compartit del proxy), amb una ràfega de 100; la capçalera `Retry-After` indica quants segons cal esperar. */
+      429: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/problem+json': components['schemas']['ProblemDetails'];
+        };
+      };
+      /** @description No es pot comprovar la sessió (`SESSION_UNAVAILABLE`). No es pot desar la imatge (`MEDIA_UNAVAILABLE`). */
+      503: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/problem+json': components['schemas']['ProblemDetails'];
+        };
+      };
+    };
+  };
+  delete_story: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        story_id: string;
+      };
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description Publicació esborrada. */
+      204: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content?: never;
+      };
+      /** @description Sessió absent, invàlida o revocada (`INVALID_SESSION`). */
+      401: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/problem+json': components['schemas']['ProblemDetails'];
+        };
+      };
+      /** @description El compte és suspès (`ACCOUNT_SUSPENDED`) o esborrat (`ACCOUNT_DELETED`), o la publicació no és de la usuària de la sessió (`FORBIDDEN`). */
+      403: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/problem+json': components['schemas']['ProblemDetails'];
+        };
+      };
+      /** @description La publicació no existeix o ha caducat (`STORY_NOT_FOUND`). */
+      404: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/problem+json': components['schemas']['ProblemDetails'];
+        };
+      };
+      /** @description Identificador de publicació invàlid (`VALIDATION_ERROR`). */
+      422: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/problem+json': components['schemas']['ProblemDetails'];
+        };
+      };
+      /** @description No es pot comprovar la sessió (`SESSION_UNAVAILABLE`). No es pot esborrar la imatge (`MEDIA_UNAVAILABLE`); la publicació es manté. */
+      503: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/problem+json': components['schemas']['ProblemDetails'];
+        };
+      };
+    };
+  };
+  vote_event_photo: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        event_id: string;
+      };
+      cookie?: never;
+    };
+    requestBody: {
+      content: {
+        'application/json': components['schemas']['PhotoVoteRequest'];
+      };
+    };
+    responses: {
+      /** @description Vot desat. */
+      204: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content?: never;
+      };
+      /** @description El cos de la petició no es pot llegir (codificació no vàlida). */
+      400: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/problem+json': components['schemas']['ProblemDetails'];
+        };
+      };
+      /** @description Sessió absent, invàlida o revocada (`INVALID_SESSION`). */
+      401: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/problem+json': components['schemas']['ProblemDetails'];
+        };
+      };
+      /** @description El compte és suspès (`ACCOUNT_SUSPENDED`) o esborrat (`ACCOUNT_DELETED`). */
+      403: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/problem+json': components['schemas']['ProblemDetails'];
+        };
+      };
+      /** @description L'esdeveniment no existeix (`EVENT_NOT_FOUND`), o la publicació no existeix o està oculta (`POST_NOT_FOUND`). */
+      404: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/problem+json': components['schemas']['ProblemDetails'];
+        };
+      };
+      /** @description La publicació és d'un altre esdeveniment (`PHOTO_VOTE_WRONG_EVENT`), no té foto (`PHOTO_VOTE_NO_IMAGE`) o és de la usuària (`PHOTO_VOTE_OWN_POST`), o el cos és mal format (`VALIDATION_ERROR`). */
+      422: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/problem+json': components['schemas']['ProblemDetails'];
+        };
+      };
+      /** @description No es pot comprovar la sessió (`SESSION_UNAVAILABLE`). */
+      503: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/problem+json': components['schemas']['ProblemDetails'];
+        };
+      };
+    };
+  };
+  withdraw_event_photo_vote: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        event_id: string;
+      };
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description Vot retirat. */
+      204: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content?: never;
+      };
+      /** @description Sessió absent, invàlida o revocada (`INVALID_SESSION`). */
+      401: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/problem+json': components['schemas']['ProblemDetails'];
+        };
+      };
+      /** @description El compte és suspès (`ACCOUNT_SUSPENDED`) o esborrat (`ACCOUNT_DELETED`). */
+      403: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/problem+json': components['schemas']['ProblemDetails'];
+        };
+      };
+      /** @description L'esdeveniment no existeix (`EVENT_NOT_FOUND`). */
+      404: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/problem+json': components['schemas']['ProblemDetails'];
+        };
+      };
+      /** @description Identificador mal format (`VALIDATION_ERROR`). */
+      422: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/problem+json': components['schemas']['ProblemDetails'];
+        };
+      };
+      /** @description No es pot comprovar la sessió (`SESSION_UNAVAILABLE`). */
+      503: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/problem+json': components['schemas']['ProblemDetails'];
+        };
+      };
+    };
+  };
+  get_event_best_photo: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        event_id: string;
+      };
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description La millor foto, o `null`. */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['BestPhotoResponse'];
+        };
+      };
+      /** @description Sessió absent, invàlida o revocada (`INVALID_SESSION`). */
+      401: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/problem+json': components['schemas']['ProblemDetails'];
+        };
+      };
+      /** @description El compte és suspès (`ACCOUNT_SUSPENDED`) o esborrat (`ACCOUNT_DELETED`). */
+      403: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/problem+json': components['schemas']['ProblemDetails'];
+        };
+      };
+      /** @description L'esdeveniment no existeix (`EVENT_NOT_FOUND`). */
+      404: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/problem+json': components['schemas']['ProblemDetails'];
+        };
+      };
+      /** @description Identificador mal format (`VALIDATION_ERROR`). */
+      422: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/problem+json': components['schemas']['ProblemDetails'];
+        };
+      };
+      /** @description No es pot comprovar la sessió (`SESSION_UNAVAILABLE`). */
+      503: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/problem+json': components['schemas']['ProblemDetails'];
+        };
+      };
+    };
+  };
+  create_report: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    requestBody: {
+      content: {
+        'application/json': components['schemas']['CreateReportRequest'];
+      };
+    };
+    responses: {
+      /** @description La denúncia creada, pendent de revisió. */
+      201: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['ReportResponse'];
+        };
+      };
+      /** @description El cos de la petició no es pot llegir (codificació no vàlida). */
+      400: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/problem+json': components['schemas']['ProblemDetails'];
+        };
+      };
+      /** @description Sessió absent, invàlida o revocada (`INVALID_SESSION`). */
+      401: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/problem+json': components['schemas']['ProblemDetails'];
+        };
+      };
+      /** @description El compte és suspès (`ACCOUNT_SUSPENDED`) o esborrat (`ACCOUNT_DELETED`). */
+      403: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/problem+json': components['schemas']['ProblemDetails'];
+        };
+      };
+      /** @description El contingut no existeix o no el pots veure (`REPORTED_CONTENT_NOT_FOUND`). */
+      404: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/problem+json': components['schemas']['ProblemDetails'];
+        };
+      };
+      /** @description Ja has denunciat aquest contingut (`ALREADY_REPORTED`). */
+      409: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/problem+json': components['schemas']['ProblemDetails'];
+        };
+      };
+      /** @description El contingut és propi (`CANNOT_REPORT_OWN_CONTENT`), els detalls passen de 500 caràcters (`REPORT_DETAILS_TOO_LONG`) o el cos és mal format (`VALIDATION_ERROR`). */
+      422: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/problem+json': components['schemas']['ProblemDetails'];
+        };
+      };
+      /** @description Massa denúncies (`RATE_LIMITED`): per defecte, més de 5 per usuària cada 60 s (configurable amb `REPORTS_WRITE_RATE_LIMIT` i `REPORTS_WRITE_RATE_LIMIT_WINDOW_SECONDS`). La capçalera `Retry-After` indica quants segons cal esperar. */
+      429: {
+        headers: {
+          /** @description Segons que cal esperar abans de tornar a denunciar. */
+          'Retry-After'?: number;
+          [name: string]: unknown;
+        };
+        content: {
+          'application/problem+json': components['schemas']['ProblemDetails'];
+        };
+      };
+      /** @description No es pot comprovar la sessió (`SESSION_UNAVAILABLE`) o la base de dades no respon (`DATABASE_UNAVAILABLE`). */
+      503: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/problem+json': components['schemas']['ProblemDetails'];
+        };
+      };
+    };
+  };
+  list_reports: {
+    parameters: {
+      query?: {
+        /** @description Estat de les denúncies */
+        status?: components['schemas']['ReportStatus'];
+        /** @description Només les denúncies d'aquest tipus de contingut */
+        content_type?: components['schemas']['ReportedContentType'] | null;
+        /** @description `next_cursor` de la pàgina anterior */
+        cursor?: string | null;
+        /** @description Denúncies per pàgina */
+        limit?: number;
+      };
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description Una pàgina de denúncies. */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['ReportPageResponse'];
+        };
+      };
+      /** @description Sessió absent, invàlida o revocada (`INVALID_SESSION`). */
+      401: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/problem+json': components['schemas']['ProblemDetails'];
+        };
+      };
+      /** @description El rol no és moderador ni administrador (`INSUFFICIENT_ROLE`) o el compte és suspès (`ACCOUNT_SUSPENDED`) o esborrat (`ACCOUNT_DELETED`). */
+      403: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/problem+json': components['schemas']['ProblemDetails'];
+        };
+      };
+      /** @description Cursor invàlid (`INVALID_CURSOR`) o filtre fora de rang (`VALIDATION_ERROR`). */
+      422: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/problem+json': components['schemas']['ProblemDetails'];
+        };
+      };
+      /** @description No es pot comprovar la sessió (`SESSION_UNAVAILABLE`) o la base de dades no respon (`DATABASE_UNAVAILABLE`). */
+      503: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/problem+json': components['schemas']['ProblemDetails'];
+        };
+      };
+    };
+  };
+  resolve_report: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        report_id: string;
+      };
+      cookie?: never;
+    };
+    requestBody: {
+      content: {
+        'application/json': components['schemas']['ResolveReportRequest'];
+      };
+    };
+    responses: {
+      /** @description La denúncia resolta. */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['ReportResponse'];
+        };
+      };
+      /** @description El cos de la petició no es pot llegir (codificació no vàlida). */
+      400: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/problem+json': components['schemas']['ProblemDetails'];
+        };
+      };
+      /** @description Sessió absent, invàlida o revocada (`INVALID_SESSION`). */
+      401: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/problem+json': components['schemas']['ProblemDetails'];
+        };
+      };
+      /** @description El rol no és moderador ni administrador (`INSUFFICIENT_ROLE`) o el compte és suspès (`ACCOUNT_SUSPENDED`) o esborrat (`ACCOUNT_DELETED`). */
+      403: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/problem+json': components['schemas']['ProblemDetails'];
+        };
+      };
+      /** @description La denúncia no existeix (`REPORT_NOT_FOUND`). */
+      404: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/problem+json': components['schemas']['ProblemDetails'];
+        };
+      };
+      /** @description La denúncia ja està resolta (`REPORT_ALREADY_RESOLVED`). */
+      409: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/problem+json': components['schemas']['ProblemDetails'];
+        };
+      };
+      /** @description La resolució no és `reviewed` ni `dismissed`, o l'identificador o el cos són mal formats (`VALIDATION_ERROR`). */
+      422: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/problem+json': components['schemas']['ProblemDetails'];
+        };
+      };
+      /** @description No es pot comprovar la sessió (`SESSION_UNAVAILABLE`) o la base de dades no respon (`DATABASE_UNAVAILABLE`). */
+      503: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/problem+json': components['schemas']['ProblemDetails'];
+        };
+      };
+    };
+  };
+  list_moderation_reviews: {
+    parameters: {
+      query?: {
+        /** @description Només el contingut d'aquest tipus */
+        content_type?: components['schemas']['ReviewableKind'] | null;
+        /** @description `next_cursor` de la pàgina anterior */
+        cursor?: string | null;
+        /** @description Revisions per pàgina */
+        limit?: number;
+      };
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description Una pàgina de la cua de revisió. */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['ModerationReviewPageResponse'];
+        };
+      };
+      /** @description Sessió absent, invàlida o revocada (`INVALID_SESSION`). */
+      401: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/problem+json': components['schemas']['ProblemDetails'];
+        };
+      };
+      /** @description El rol no és moderador ni administrador (`INSUFFICIENT_ROLE`) o el compte és suspès (`ACCOUNT_SUSPENDED`) o esborrat (`ACCOUNT_DELETED`). */
+      403: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/problem+json': components['schemas']['ProblemDetails'];
+        };
+      };
+      /** @description Cursor invàlid (`INVALID_CURSOR`) o filtre fora de rang (`VALIDATION_ERROR`). */
+      422: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/problem+json': components['schemas']['ProblemDetails'];
+        };
+      };
+      /** @description No es pot comprovar la sessió (`SESSION_UNAVAILABLE`) o la base de dades no respon (`DATABASE_UNAVAILABLE`). */
+      503: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/problem+json': components['schemas']['ProblemDetails'];
+        };
+      };
+    };
+  };
+  resolve_moderation_review: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        review_id: number;
+      };
+      cookie?: never;
+    };
+    requestBody: {
+      content: {
+        'application/json': components['schemas']['ResolveReviewRequest'];
+      };
+    };
+    responses: {
+      /** @description La revisió resolta. */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['ResolvedReviewResponse'];
+        };
+      };
+      /** @description El cos de la petició no es pot llegir (codificació no vàlida). */
+      400: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/problem+json': components['schemas']['ProblemDetails'];
+        };
+      };
+      /** @description Sessió absent, invàlida o revocada (`INVALID_SESSION`). */
+      401: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/problem+json': components['schemas']['ProblemDetails'];
+        };
+      };
+      /** @description El rol no és moderador ni administrador (`INSUFFICIENT_ROLE`) o el compte és suspès (`ACCOUNT_SUSPENDED`) o esborrat (`ACCOUNT_DELETED`). */
+      403: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/problem+json': components['schemas']['ProblemDetails'];
+        };
+      };
+      /** @description La revisió no existeix (`MODERATION_REVIEW_NOT_FOUND`). */
+      404: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/problem+json': components['schemas']['ProblemDetails'];
+        };
+      };
+      /** @description El contingut ja no està pendent d'aquesta revisió: resolt, esborrat o editat (`MODERATION_REVIEW_CONFLICT`). */
+      409: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/problem+json': components['schemas']['ProblemDetails'];
+        };
+      };
+      /** @description La decisió no és `approve` ni `reject`, o l'identificador o el cos són mal formats (`VALIDATION_ERROR`). */
+      422: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/problem+json': components['schemas']['ProblemDetails'];
+        };
+      };
+      /** @description No es pot comprovar la sessió (`SESSION_UNAVAILABLE`) o la base de dades no respon (`DATABASE_UNAVAILABLE`). */
       503: {
         headers: {
           [name: string]: unknown;
@@ -3438,6 +9228,238 @@ export interface operations {
         };
       };
       /** @description No es pot comprovar la sessió (`SESSION_UNAVAILABLE`) o la base de dades no respon (`DATABASE_UNAVAILABLE`). */
+      503: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/problem+json': components['schemas']['ProblemDetails'];
+        };
+      };
+    };
+  };
+  open_outing_chat_room: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        outing_id: string;
+      };
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description La sala de la sortida. */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['ChatRoomResponse'];
+        };
+      };
+      /** @description Sessió absent, invàlida o revocada (`INVALID_SESSION`). */
+      401: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/problem+json': components['schemas']['ProblemDetails'];
+        };
+      };
+      /** @description No participes a la sortida (`FORBIDDEN`), o el compte és suspès (`ACCOUNT_SUSPENDED`) o esborrat (`ACCOUNT_DELETED`). */
+      403: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/problem+json': components['schemas']['ProblemDetails'];
+        };
+      };
+      /** @description La sortida no existeix (`OUTING_NOT_FOUND`). */
+      404: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/problem+json': components['schemas']['ProblemDetails'];
+        };
+      };
+      /** @description Identificador de sortida invàlid. */
+      422: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/problem+json': components['schemas']['ProblemDetails'];
+        };
+      };
+      /** @description No es pot comprovar la sessió (`SESSION_UNAVAILABLE`) o la base de dades no respon (`DATABASE_UNAVAILABLE`). */
+      503: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/problem+json': components['schemas']['ProblemDetails'];
+        };
+      };
+    };
+  };
+  list_outing_chat_messages: {
+    parameters: {
+      query?: {
+        /** @description Cursor de la pàgina anterior (opac). */
+        before?: string | null;
+        /** @description Missatges per pàgina (1 a 50). */
+        limit?: number;
+      };
+      header?: never;
+      path: {
+        outing_id: string;
+      };
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description Una pàgina de missatges. */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['ChatHistoryResponse'];
+        };
+      };
+      /** @description Sessió absent, invàlida o revocada (`INVALID_SESSION`). */
+      401: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/problem+json': components['schemas']['ProblemDetails'];
+        };
+      };
+      /** @description No participes a la sortida (`FORBIDDEN`), o el compte és suspès (`ACCOUNT_SUSPENDED`) o esborrat (`ACCOUNT_DELETED`). */
+      403: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/problem+json': components['schemas']['ProblemDetails'];
+        };
+      };
+      /** @description La sortida no existeix (`OUTING_NOT_FOUND`). */
+      404: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/problem+json': components['schemas']['ProblemDetails'];
+        };
+      };
+      /** @description `limit` fora de rang (`CHAT_INVALID_LIMIT`), cursor invàlid (`CHAT_INVALID_CURSOR`) o identificador de sortida invàlid. */
+      422: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/problem+json': components['schemas']['ProblemDetails'];
+        };
+      };
+      /** @description No es pot comprovar la sessió (`SESSION_UNAVAILABLE`) o la base de dades no respon (`DATABASE_UNAVAILABLE`). */
+      503: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/problem+json': components['schemas']['ProblemDetails'];
+        };
+      };
+    };
+  };
+  upload_chat_image: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    requestBody: {
+      content: {
+        'multipart/form-data': {
+          /**
+           * Format: binary
+           * @description Foto: JPEG, PNG o WebP de fins a 5 MB.
+           */
+          image: string;
+        };
+      };
+    };
+    responses: {
+      /** @description La referència i l'adreça de la foto. */
+      201: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['ChatImageResponse'];
+        };
+      };
+      /** @description El cos no es pot llegir: codificació no vàlida, o un formulari amb més d'un fitxer o amb camps de més. */
+      400: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/problem+json': components['schemas']['ProblemDetails'];
+        };
+      };
+      /** @description Sessió absent, invàlida o revocada (`INVALID_SESSION`). */
+      401: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/problem+json': components['schemas']['ProblemDetails'];
+        };
+      };
+      /** @description El compte és suspès (`ACCOUNT_SUSPENDED`) o esborrat (`ACCOUNT_DELETED`). */
+      403: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/problem+json': components['schemas']['ProblemDetails'];
+        };
+      };
+      /** @description La foto passa de 5 MB (`IMAGE_TOO_LARGE`). */
+      413: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/problem+json': components['schemas']['ProblemDetails'];
+        };
+      };
+      /** @description La foto no és un JPEG, PNG o WebP vàlid (`INVALID_IMAGE`), o el formulari no porta només el fitxer `image` (`VALIDATION_ERROR`). */
+      422: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/problem+json': components['schemas']['ProblemDetails'];
+        };
+      };
+      /** @description Massa fotos (`RATE_LIMITED`): per defecte, més de 10 per usuària cada 60 s (`CHAT_IMAGE_RATE_LIMIT`, `CHAT_IMAGE_RATE_LIMIT_WINDOW_SECONDS`). */
+      429: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/problem+json': components['schemas']['ProblemDetails'];
+        };
+      };
+      /** @description No es pot desar la foto (`MEDIA_UNAVAILABLE`). */
       503: {
         headers: {
           [name: string]: unknown;
@@ -3694,6 +9716,15 @@ export interface operations {
         };
         content?: never;
       };
+      /** @description Invalid request body encoding (HTTP_400). */
+      400: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/problem+json': components['schemas']['ProblemDetails'];
+        };
+      };
       /** @description Sessió absent, invàlida o revocada (INVALID_SESSION). */
       401: {
         headers: {
@@ -3924,6 +9955,737 @@ export interface operations {
         };
       };
       /** @description Spotwise no respon o falla (`MEETING_POINTS_UNAVAILABLE`), o no es pot comprovar la sessió (`SESSION_UNAVAILABLE`). */
+      503: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/problem+json': components['schemas']['ProblemDetails'];
+        };
+      };
+    };
+  };
+  get_usage_metrics: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description Les mètriques del moment. */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['UsageMetricsResponse'];
+        };
+      };
+      /** @description Sessió absent, invàlida o revocada (`INVALID_SESSION`). */
+      401: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/problem+json': components['schemas']['ProblemDetails'];
+        };
+      };
+      /** @description El rol no és administrador ni moderador (`INSUFFICIENT_ROLE`) o el compte és suspès (`ACCOUNT_SUSPENDED`) o esborrat (`ACCOUNT_DELETED`). */
+      403: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/problem+json': components['schemas']['ProblemDetails'];
+        };
+      };
+      /** @description No es pot comprovar la sessió (`SESSION_UNAVAILABLE`) o la base de dades no respon (`DATABASE_UNAVAILABLE`). */
+      503: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/problem+json': components['schemas']['ProblemDetails'];
+        };
+      };
+    };
+  };
+  list_supervised_events: {
+    parameters: {
+      query?: {
+        /** @description Categoria de l'esdeveniment */
+        category?: ('lunar' | 'solar' | 'meteor_shower' | 'launch') | null;
+        /** @description Primer dia d'inici (YYYY-MM-DD, UTC) */
+        starts_from?: string | null;
+        /** @description Últim dia d'inici (YYYY-MM-DD, UTC) */
+        starts_to?: string | null;
+        /** @description `next_cursor` de la pàgina anterior */
+        cursor?: string | null;
+        /** @description Esdeveniments per pàgina */
+        limit?: number;
+      };
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description Una pàgina d'esdeveniments. */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['SupervisedEventPageResponse'];
+        };
+      };
+      /** @description Sessió absent, invàlida o revocada (`INVALID_SESSION`). */
+      401: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/problem+json': components['schemas']['ProblemDetails'];
+        };
+      };
+      /** @description El rol no és administrador ni moderador (`INSUFFICIENT_ROLE`) o el compte és suspès (`ACCOUNT_SUSPENDED`) o esborrat (`ACCOUNT_DELETED`). */
+      403: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/problem+json': components['schemas']['ProblemDetails'];
+        };
+      };
+      /** @description Cursor invàlid (`SUPERVISION_INVALID_CURSOR`), rang de dates invertit (`SUPERVISION_INVALID_RANGE`) o paràmetres mal formats (`VALIDATION_ERROR`). */
+      422: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/problem+json': components['schemas']['ProblemDetails'];
+        };
+      };
+      /** @description No es pot comprovar la sessió (`SESSION_UNAVAILABLE`) o la base de dades no respon (`DATABASE_UNAVAILABLE`). */
+      503: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/problem+json': components['schemas']['ProblemDetails'];
+        };
+      };
+    };
+  };
+  create_minigame_challenge: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    requestBody: {
+      content: {
+        'application/json': components['schemas']['ChallengeRequest'];
+      };
+    };
+    responses: {
+      /** @description El repte creat. */
+      201: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['ChallengeResponse'];
+        };
+      };
+      /** @description El cos de la petició no es pot llegir (codificació no vàlida). */
+      400: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/problem+json': components['schemas']['ProblemDetails'];
+        };
+      };
+      /** @description Sessió absent, invàlida o revocada (`INVALID_SESSION`). */
+      401: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/problem+json': components['schemas']['ProblemDetails'];
+        };
+      };
+      /** @description El compte és suspès (`ACCOUNT_SUSPENDED`) o esborrat (`ACCOUNT_DELETED`). */
+      403: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/problem+json': components['schemas']['ProblemDetails'];
+        };
+      };
+      /** @description Un mateix (`MINIGAME_CANNOT_CHALLENGE_SELF`), sense conversa o amb un bloqueig (`MINIGAME_NO_CONVERSATION`), o dades mal formades (`VALIDATION_ERROR`). */
+      422: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/problem+json': components['schemas']['ProblemDetails'];
+        };
+      };
+      /** @description Massa reptes seguits (`RATE_LIMITED`): més de 5 cada 10 minuts per usuari. */
+      429: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/problem+json': components['schemas']['ProblemDetails'];
+        };
+      };
+      /** @description No es pot comprovar la sessió (`SESSION_UNAVAILABLE`). */
+      503: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/problem+json': components['schemas']['ProblemDetails'];
+        };
+      };
+    };
+  };
+  get_minigame_challenge: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        challenge_id: string;
+      };
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description El repte. */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['ChallengeResponse'];
+        };
+      };
+      /** @description Sessió absent, invàlida o revocada (`INVALID_SESSION`). */
+      401: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/problem+json': components['schemas']['ProblemDetails'];
+        };
+      };
+      /** @description El compte és suspès (`ACCOUNT_SUSPENDED`) o esborrat (`ACCOUNT_DELETED`). */
+      403: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/problem+json': components['schemas']['ProblemDetails'];
+        };
+      };
+      /** @description El repte no existeix o la sessió no hi juga (`MINIGAME_CHALLENGE_NOT_FOUND`). */
+      404: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/problem+json': components['schemas']['ProblemDetails'];
+        };
+      };
+      /** @description Identificador mal format (`VALIDATION_ERROR`). */
+      422: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/problem+json': components['schemas']['ProblemDetails'];
+        };
+      };
+      /** @description No es pot comprovar la sessió (`SESSION_UNAVAILABLE`). */
+      503: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/problem+json': components['schemas']['ProblemDetails'];
+        };
+      };
+    };
+  };
+  start_minigame_round: {
+    parameters: {
+      query?: {
+        /** @description Idioma de les preguntes (ca, es o en). Per defecte, l'idioma preferit de l'usuari. */
+        lang?: components['schemas']['Language'] | null;
+      };
+      header?: never;
+      path: {
+        challenge_id: string;
+      };
+      cookie?: never;
+    };
+    requestBody?: {
+      content: {
+        'application/json': components['schemas']['RoundRequest'] | null;
+      };
+    };
+    responses: {
+      /** @description La ronda. */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['RoundResponse'];
+        };
+      };
+      /** @description El cos de la petició no es pot llegir (codificació no vàlida). */
+      400: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/problem+json': components['schemas']['ProblemDetails'];
+        };
+      };
+      /** @description Sessió absent, invàlida o revocada (`INVALID_SESSION`). */
+      401: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/problem+json': components['schemas']['ProblemDetails'];
+        };
+      };
+      /** @description El compte és suspès (`ACCOUNT_SUSPENDED`) o esborrat (`ACCOUNT_DELETED`). */
+      403: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/problem+json': components['schemas']['ProblemDetails'];
+        };
+      };
+      /** @description El repte no existeix o la sessió no hi juga (`MINIGAME_CHALLENGE_NOT_FOUND`). */
+      404: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/problem+json': components['schemas']['ProblemDetails'];
+        };
+      };
+      /** @description Ja hi ha jugat (`MINIGAME_ALREADY_PLAYED`) o el repte ha caducat (`MINIGAME_CHALLENGE_EXPIRED`). */
+      409: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/problem+json': components['schemas']['ProblemDetails'];
+        };
+      };
+      /** @description `lang` no suportat o dades mal formades (`VALIDATION_ERROR`). */
+      422: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/problem+json': components['schemas']['ProblemDetails'];
+        };
+      };
+      /** @description No es pot comprovar la sessió (`SESSION_UNAVAILABLE`). */
+      503: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/problem+json': components['schemas']['ProblemDetails'];
+        };
+      };
+    };
+  };
+  answer_minigame_round: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        challenge_id: string;
+      };
+      cookie?: never;
+    };
+    requestBody: {
+      content: {
+        'application/json': components['schemas']['AnswersRequest'];
+      };
+    };
+    responses: {
+      /** @description La puntuació, les respostes correctes i el rècord. */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['AnswersResponse'];
+        };
+      };
+      /** @description El cos de la petició no es pot llegir (codificació no vàlida). */
+      400: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/problem+json': components['schemas']['ProblemDetails'];
+        };
+      };
+      /** @description Sessió absent, invàlida o revocada (`INVALID_SESSION`). */
+      401: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/problem+json': components['schemas']['ProblemDetails'];
+        };
+      };
+      /** @description El compte és suspès (`ACCOUNT_SUSPENDED`) o esborrat (`ACCOUNT_DELETED`). */
+      403: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/problem+json': components['schemas']['ProblemDetails'];
+        };
+      };
+      /** @description El repte no existeix o la sessió no hi juga (`MINIGAME_CHALLENGE_NOT_FOUND`). */
+      404: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/problem+json': components['schemas']['ProblemDetails'];
+        };
+      };
+      /** @description La ronda no s'ha demanat (`MINIGAME_NOT_STARTED`) o ja hi ha jugat (`MINIGAME_ALREADY_PLAYED`). */
+      409: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/problem+json': components['schemas']['ProblemDetails'];
+        };
+      };
+      /** @description No hi ha una resposta per pregunta o alguna no és una opció (`MINIGAME_ANSWERS_INVALID`), o dades mal formades (`VALIDATION_ERROR`). */
+      422: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/problem+json': components['schemas']['ProblemDetails'];
+        };
+      };
+      /** @description No es pot comprovar la sessió (`SESSION_UNAVAILABLE`). */
+      503: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/problem+json': components['schemas']['ProblemDetails'];
+        };
+      };
+    };
+  };
+  get_minigame_record: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description La millor puntuació de la sessió. */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['RecordResponse'];
+        };
+      };
+      /** @description Sessió absent, invàlida o revocada (`INVALID_SESSION`). */
+      401: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/problem+json': components['schemas']['ProblemDetails'];
+        };
+      };
+      /** @description El compte és suspès (`ACCOUNT_SUSPENDED`) o esborrat (`ACCOUNT_DELETED`). */
+      403: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/problem+json': components['schemas']['ProblemDetails'];
+        };
+      };
+      /** @description No es pot comprovar la sessió (`SESSION_UNAVAILABLE`). */
+      503: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/problem+json': components['schemas']['ProblemDetails'];
+        };
+      };
+    };
+  };
+  list_recommended_observation_zones: {
+    parameters: {
+      query: {
+        /** @description Latitud de la usuària (WGS 84). */
+        lat: number;
+        /** @description Longitud de la usuària (WGS 84). */
+        lon: number;
+        /** @description Radi de cerca en km. */
+        radius_km?: number;
+        /** @description Hora de l'observació (ISO 8601 amb zona), d'ara a ara + 15 dies; per defecte, ara. */
+        at?: string | null;
+      };
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description Les zones recomanades; buit si no n'hi ha cap al radi. */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['RecommendedZoneResponse'][];
+        };
+      };
+      /** @description Sessió absent, invàlida o revocada (`INVALID_SESSION`). */
+      401: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/problem+json': components['schemas']['ProblemDetails'];
+        };
+      };
+      /** @description El compte és suspès (`ACCOUNT_SUSPENDED`) o esborrat (`ACCOUNT_DELETED`). */
+      403: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/problem+json': components['schemas']['ProblemDetails'];
+        };
+      };
+      /** @description Paràmetre absent o fora de rang (`VALIDATION_ERROR`), o `at` anterior a l'hora actual o posterior a 15 dies (`OBSERVATION_TIME_OUT_OF_RANGE`). */
+      422: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/problem+json': components['schemas']['ProblemDetails'];
+        };
+      };
+      /** @description Open-Meteo no respon i no hi ha previsió desada (`WEATHER_UNAVAILABLE`), o no es pot comprovar la sessió (`SESSION_UNAVAILABLE`). */
+      503: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/problem+json': components['schemas']['ProblemDetails'];
+        };
+      };
+    };
+  };
+  list_close_approaches: {
+    parameters: {
+      query?: {
+        /** @description Dies a partir d'ara. */
+        days?: number;
+        /** @description Distància màxima en unitats astronòmiques. */
+        max_dist_au?: number;
+      };
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description Les aproximacions; buit si no n'hi ha cap. */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          /**
+           * @example [
+           *       {
+           *         "designation": "99942",
+           *         "approach_at": "2029-04-13T21:46:00Z",
+           *         "distance_km": 38011.6,
+           *         "distance_min_km": 38008.3,
+           *         "distance_max_km": 38014.9,
+           *         "distance_lunar": 0.0989,
+           *         "velocity_km_s": 7.4225,
+           *         "absolute_magnitude": 19.09,
+           *         "impact_risk": {
+           *           "impact_probability": 0.000002952,
+           *           "palermo_cumulative": -6.15,
+           *           "palermo_max": -6.15,
+           *           "torino_max": 0,
+           *           "potential_impacts": 1,
+           *           "years": "2064-2064",
+           *           "diameter_km": 0.018
+           *         }
+           *       }
+           *     ]
+           */
+          'application/json': components['schemas']['AsteroidApproachResponse'][];
+        };
+      };
+      /** @description Paràmetre fora de rang (`VALIDATION_ERROR`). */
+      422: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/problem+json': components['schemas']['ProblemDetails'];
+        };
+      };
+      /** @description Massa peticions (`RATE_LIMITED`); `Retry-After` diu quants segons esperar. */
+      429: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/problem+json': components['schemas']['ProblemDetails'];
+        };
+      };
+      /** @description Error inesperat (`INTERNAL_ERROR`). */
+      500: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/problem+json': components['schemas']['ProblemDetails'];
+        };
+      };
+      /** @description JPL no respon i no hi ha cap resposta desada (`ASTEROID_DATA_UNAVAILABLE`). */
+      503: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/problem+json': components['schemas']['ProblemDetails'];
+        };
+      };
+    };
+  };
+  get_asteroid: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        /** @description Designació de JPL, p. ex. 99942 o 2026 WZ4. */
+        designation: string;
+      };
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description Successful Response */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          /**
+           * @example {
+           *       "designation": "99942",
+           *       "absolute_magnitude": 19.09,
+           *       "impact_risk": {
+           *         "impact_probability": 0.000002952,
+           *         "palermo_cumulative": -6.15,
+           *         "palermo_max": -6.15,
+           *         "torino_max": 0,
+           *         "potential_impacts": 1,
+           *         "years": "2064-2064",
+           *         "diameter_km": 0.018
+           *       },
+           *       "approaches": [
+           *         {
+           *           "designation": "99942",
+           *           "approach_at": "2029-04-13T21:46:00Z",
+           *           "distance_km": 38011.6,
+           *           "distance_min_km": 38008.3,
+           *           "distance_max_km": 38014.9,
+           *           "distance_lunar": 0.0989,
+           *           "velocity_km_s": 7.4225,
+           *           "absolute_magnitude": 19.09
+           *         }
+           *       ]
+           *     }
+           */
+          'application/json': components['schemas']['AsteroidDetailResponse'];
+        };
+      };
+      /** @description JPL no coneix la designació (`ASTEROID_NOT_FOUND`). */
+      404: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/problem+json': components['schemas']['ProblemDetails'];
+        };
+      };
+      /** @description Paràmetre fora de rang (`VALIDATION_ERROR`). */
+      422: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/problem+json': components['schemas']['ProblemDetails'];
+        };
+      };
+      /** @description Massa peticions (`RATE_LIMITED`); `Retry-After` diu quants segons esperar. */
+      429: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/problem+json': components['schemas']['ProblemDetails'];
+        };
+      };
+      /** @description Error inesperat (`INTERNAL_ERROR`). */
+      500: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/problem+json': components['schemas']['ProblemDetails'];
+        };
+      };
+      /** @description JPL no respon i no hi ha cap resposta desada (`ASTEROID_DATA_UNAVAILABLE`). */
       503: {
         headers: {
           [name: string]: unknown;

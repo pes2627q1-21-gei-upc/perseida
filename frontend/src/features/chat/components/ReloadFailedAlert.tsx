@@ -31,7 +31,7 @@ export function ReloadFailedAlert({ code, onRetry }: Props) {
       <View style={styles.content}>
         <View style={styles.message}>
           <View accessibilityElementsHidden importantForAccessibility="no-hide-descendants">
-            <WarningCircle size={iconSizes.md} color={colors.text.primary} weight="fill" />
+            <WarningCircle size={iconSizes.md} color={colors.text.primary} />
           </View>
           <Text accessibilityRole="alert" accessibilityLiveRegion="polite" style={styles.text}>
             {message}

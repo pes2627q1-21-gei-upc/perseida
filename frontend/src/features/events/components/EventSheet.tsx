@@ -1,10 +1,9 @@
 import { X } from 'phosphor-react-native';
-import { type ComponentRef, type Ref, useEffect, useRef } from 'react';
+import { type ComponentRef, type Ref, useEffect, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import {
   AccessibilityInfo,
   BackHandler,
-  Linking,
   Modal,
   Platform,
   Pressable,
@@ -23,26 +22,19 @@ import Animated, {
 } from 'react-native-reanimated';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
-import { safeHttpsUrl } from '../../../shared/security/safeUrl';
-import { readingMaxWidth, useTheme } from '../../../shared/theme';
+import { focusRingShadow, readingMaxWidth, useTheme } from '../../../shared/theme';
 import { GlassPanel, QuietButton } from '../../../shared/ui';
+import { useCurrentUser } from '../../auth/hooks/useCurrentUser';
 import type { Outing } from '../../outings/api/outings';
 import { useEventTitle } from '../../outings/hooks/useEventTitle';
-import { EventPosts } from '../../posts/components/EventPosts';
-import type { ClassifiedEvent } from '../classifyEvents';
-import { formatEventDateTime, formatEventWhere } from '../formatEvent';
-import { EventOrb } from './EventOrb';
+import { UserName } from '../../profile/components/UserName';
+import { formatEventDateTime } from '../formatEvent';
 
 /** The content scrolls inside the sheet past this share of the screen. */
 const MAX_CONTENT_SHARE = 0.6;
 /** The sheet rises this far as it fades in. */
 const ENTER_OFFSET = 24;
-/** Width of the summary beside the map on wide screens. */
-const SIDE_WIDTH = 380;
-
 interface Props {
-  /** The event to show; `null` hides the sheet (unless there is an outing). */
-  event: ClassifiedEvent | null;
   /** An outing to show instead of an event (TG-646). */
   outing?: Outing | null;
   onClose: () => void;
@@ -50,35 +42,54 @@ interface Props {
   onOpenOuting?: (outingId: string) => void;
   /** Opens the outings of the event. Without it the sheet has no button for them. */
   onShowOutings?: (eventId: string) => void;
-  /** Opens the meeting points of the event (TG-352). Without it the sheet has no button for them. */
-  onShowMeetingPoints?: (eventId: string) => void;
+  /** Opens the chat of the event. Without it the sheet has no button for it. */
+  onShowChat?: (eventId: string) => void;
+  /** Opens the zones recommended to observe the event (TG-72). Without it the sheet has no button for them. */
+  onShowZones?: (eventId: string) => void;
+  /** Opens the technical sheet of the event (TG-55). Without it the sheet has no button for it. */
+  onShowDetails?: (eventId: string) => void;
   /** Wide screens: a panel beside the map instead of a sheet over it. */
   side?: boolean;
+  /** Extra space for floating controls over the bottom of the screen. */
+  bottomInset?: number;
 }
 
 interface BodyProps {
-  event: ClassifiedEvent | null;
   outing: Outing | null;
   onOpenOuting?: (outingId: string) => void;
   onClose: () => void;
   onShowOutings?: (eventId: string) => void;
-  onShowMeetingPoints?: (eventId: string) => void;
+  onShowChat?: (eventId: string) => void;
+  onShowZones?: (eventId: string) => void;
+  onShowDetails?: (eventId: string) => void;
   /** Side panel only: the title, which takes the focus when the panel opens. */
   titleRef?: Ref<ComponentRef<typeof Text>>;
   /** Side panel: fills the height and the content scrolls inside it. */
   side?: boolean;
+  bottomInset?: number;
 }
 
-function DateRow({ label, value }: { label: string; value: string }) {
+function DateRow({ label, value, userId }: { label: string; value: string; userId?: string }) {
   const { colors, spacing, typography } = useTheme();
   return (
     <View style={[styles.dateRow, { gap: spacing.md }]}>
       <Text style={[typography.caption, { minWidth: spacing.xxl, color: colors.text.secondary }]}>
         {label}
       </Text>
-      <Text style={[typography.bodyStrong, styles.dateValue, { color: colors.text.primary }]}>
-        {value}
-      </Text>
+      {userId === undefined ? (
+        <Text style={[typography.bodyStrong, styles.dateValue, { color: colors.text.primary }]}>
+          {value}
+        </Text>
+      ) : (
+        // The value is the name of a user: a link to their profile (TG-669).
+        <View style={[styles.dateValue, styles.linkValue]}>
+          <UserName
+            userId={userId}
+            name={value}
+            textStyle={[typography.bodyStrong, { color: colors.text.primary }]}
+          />
+        </View>
+      )}
     </View>
   );
 }
@@ -86,118 +97,36 @@ function DateRow({ label, value }: { label: string; value: string }) {
 function CloseButton({ onClose }: { onClose: () => void }) {
   const { t } = useTranslation();
   const theme = useTheme();
+  const [focused, setFocused] = useState(false);
   return (
     <Pressable
       accessibilityRole="button"
       accessibilityLabel={t('events.sheet.close')}
       onPress={onClose}
-      style={({ pressed }) => ({
+      onFocus={() => setFocused(true)}
+      onBlur={() => setFocused(false)}
+      style={{
         width: theme.touch.min,
         height: theme.touch.min,
-        borderRadius: theme.radii.pill,
-        alignItems: 'center',
-        justifyContent: 'center',
-        backgroundColor: pressed ? theme.colors.surface.onGlass : 'transparent',
-      })}
+      }}
     >
-      <X size={theme.iconSizes.md} color={theme.colors.text.primary} />
-    </Pressable>
-  );
-}
-
-type EventBodyProps = Omit<BodyProps, 'event' | 'outing' | 'onOpenOuting'> & {
-  event: ClassifiedEvent;
-};
-
-/** What the summary says: the same in the bottom sheet and in the side panel. */
-function SheetBody({
-  event,
-  onClose,
-  onShowOutings,
-  onShowMeetingPoints,
-  titleRef,
-  side = false,
-}: EventBodyProps) {
-  const { t, i18n } = useTranslation();
-  const theme = useTheme();
-  const { height } = useWindowDimensions();
-  const { colors, spacing, typography } = theme;
-  const source = safeHttpsUrl(event.source_url);
-  const active = event.status === 'active';
-
-  return (
-    <GlassPanel fill={side}>
-      <View style={[{ gap: spacing.md }, side && styles.fill]}>
-        <View style={[styles.header, { gap: spacing.md }]}>
-          <EventOrb category={event.category} active={active} />
-          <View style={[styles.headerText, { gap: spacing.xs }]}>
-            <Text
-              ref={titleRef}
-              accessibilityRole="header"
-              style={[typography.title, { color: colors.text.primary }]}
-            >
-              {event.title}
-            </Text>
-            <Text style={[typography.caption, { color: colors.text.secondary }]}>
-              {t(`events.category.${event.category}`)}
-            </Text>
-            {active && (
-              <Text style={[typography.caption, { color: colors.text.primary }]}>
-                {t('events.status.active')}
-              </Text>
-            )}
-          </View>
-          <CloseButton onClose={onClose} />
-        </View>
-
-        <ScrollView
-          style={side ? styles.fill : { maxHeight: height * MAX_CONTENT_SHARE }}
-          contentContainerStyle={{ gap: spacing.md }}
+      {({ pressed }) => (
+        <View
+          pointerEvents="none"
+          style={{
+            width: theme.touch.min,
+            height: theme.touch.min,
+            borderRadius: theme.radii.pill,
+            alignItems: 'center',
+            justifyContent: 'center',
+            backgroundColor: pressed ? theme.colors.surface.onGlass : 'transparent',
+            boxShadow: focused ? focusRingShadow(theme.colors.focusRing) : undefined,
+          }}
         >
-          <View style={{ gap: spacing.xs }}>
-            <DateRow
-              label={t('events.sheet.start')}
-              value={formatEventDateTime(event.starts_at, i18n.language)}
-            />
-            <DateRow
-              label={t('events.sheet.end')}
-              value={formatEventDateTime(event.ends_at, i18n.language)}
-            />
-          </View>
-          <Text style={[typography.body, { color: colors.text.primary }]}>{event.summary}</Text>
-          <Text style={[typography.caption, { color: colors.text.secondary }]}>
-            {formatEventWhere(event.location, t, i18n.language)}
-          </Text>
-          {source && (
-            <Pressable
-              accessibilityRole="link"
-              accessibilityLabel={t('events.sheet.moreInfo')}
-              onPress={() => {
-                Linking.openURL(source).catch(() => undefined);
-              }}
-              style={[styles.link, { minHeight: theme.touch.min }]}
-            >
-              <Text style={[typography.bodyStrong, styles.linkText, { color: colors.brand }]}>
-                {t('events.sheet.moreInfo')}
-              </Text>
-            </Pressable>
-          )}
-          {onShowOutings && (
-            <QuietButton
-              label={t('events.sheet.outings')}
-              onPress={() => onShowOutings(event.id)}
-            />
-          )}
-          {onShowMeetingPoints && (
-            <QuietButton
-              label={t('events.sheet.meetingPoints')}
-              onPress={() => onShowMeetingPoints(event.id)}
-            />
-          )}
-          <EventPosts eventId={event.id} />
-        </ScrollView>
-      </View>
-    </GlassPanel>
+          <X size={theme.iconSizes.md} color={theme.colors.text.primary} />
+        </View>
+      )}
+    </Pressable>
   );
 }
 
@@ -208,16 +137,22 @@ function OutingSheetBody({
   onOpenOuting,
   titleRef,
   side = false,
-}: Omit<BodyProps, 'event' | 'outing' | 'onShowOutings' | 'onShowMeetingPoints'> & {
+}: Omit<
+  BodyProps,
+  'event' | 'outing' | 'onShowOutings' | 'onShowChat' | 'onShowZones' | 'onShowDetails'
+> & {
   outing: Outing;
 }) {
   const { t, i18n } = useTranslation();
   const { height } = useWindowDimensions();
   const { colors, spacing, typography } = useTheme();
   const eventTitle = useEventTitle(outing.event_id);
+  const me = useCurrentUser();
+  // Mine is not a link; while it is not known who I am, it is (as in the lists).
+  const isMine = me.data?.id === outing.author.id;
 
   return (
-    <GlassPanel fill={side}>
+    <GlassPanel fill={side} solid>
       <View style={[{ gap: spacing.md }, side && styles.fill]}>
         <View style={[styles.header, { gap: spacing.md }]}>
           <View style={[styles.headerText, { gap: spacing.xs }]}>
@@ -251,6 +186,7 @@ function OutingSheetBody({
             <DateRow
               label={t('outings.detail.author')}
               value={outing.author.display_name ?? t('outings.detail.unknownAuthor')}
+              userId={isMine ? undefined : outing.author.id}
             />
             {outing.event_id ? (
               <DateRow
@@ -265,7 +201,11 @@ function OutingSheetBody({
             </Text>
           ) : null}
           {onOpenOuting && (
-            <QuietButton label={t('events.outings.open')} onPress={() => onOpenOuting(outing.id)} />
+            <QuietButton
+              emphasized
+              label={t('events.outings.open')}
+              onPress={() => onOpenOuting(outing.id)}
+            />
           )}
         </ScrollView>
       </View>
@@ -273,21 +213,18 @@ function OutingSheetBody({
   );
 }
 
-/** An event or an outing, in the same shell. */
-function Body({ event, outing, onOpenOuting, onShowMeetingPoints, ...rest }: BodyProps) {
-  if (outing) return <OutingSheetBody outing={outing} onOpenOuting={onOpenOuting} {...rest} />;
-  return event ? (
-    <SheetBody event={event} onShowMeetingPoints={onShowMeetingPoints} {...rest} />
-  ) : null;
+function Body({ outing, onOpenOuting, ...rest }: BodyProps) {
+  return outing ? <OutingSheetBody outing={outing} onOpenOuting={onOpenOuting} {...rest} /> : null;
 }
 
 /** Phones: a sheet from the bottom, over the screen. */
 function BottomSheet({
-  event,
   outing,
   onClose,
   onShowOutings,
-  onShowMeetingPoints,
+  onShowChat,
+  onShowZones,
+  onShowDetails,
   onOpenOuting,
 }: BodyProps) {
   const theme = useTheme();
@@ -332,11 +269,12 @@ function BottomSheet({
         ]}
       >
         <Body
-          event={event}
           outing={outing}
           onClose={onClose}
           onShowOutings={onShowOutings}
-          onShowMeetingPoints={onShowMeetingPoints}
+          onShowChat={onShowChat}
+          onShowZones={onShowZones}
+          onShowDetails={onShowDetails}
           onOpenOuting={onOpenOuting}
         />
       </Animated.View>
@@ -351,13 +289,15 @@ function BottomSheet({
  * where it was, usually the marker (WCAG 2.2: 2.4.3 focus order).
  */
 function SidePanel({
-  event,
   outing,
   onClose,
   onShowOutings,
-  onShowMeetingPoints,
+  onShowChat,
+  onShowZones,
+  onShowDetails,
   onOpenOuting,
-}: BodyProps) {
+  bottomInset,
+}: BodyProps & { bottomInset: number }) {
   const { spacing } = useTheme();
   const insets = useSafeAreaInsets();
   const titleRef = useRef<ComponentRef<typeof Text>>(null);
@@ -378,7 +318,7 @@ function SidePanel({
       heading.tabIndex = -1;
       heading.focus();
     }
-  }, [event?.id, outing?.id]);
+  }, [outing?.id]);
 
   // Only on close: choosing another marker keeps the panel open and must not move the focus back.
   useEffect(
@@ -391,7 +331,9 @@ function SidePanel({
   useEffect(() => {
     if (Platform.OS === 'web') {
       const onKey = (keyEvent: KeyboardEvent) => {
-        if (keyEvent.key === 'Escape') onClose();
+        // A modal over the panel (a photo, a confirmation) takes its own Escape, on keyup, after
+        // this keydown: without this check the whole panel would close under it (TG-68).
+        if (keyEvent.key === 'Escape' && !document.querySelector('[aria-modal="true"]')) onClose();
       };
       document.addEventListener('keydown', onKey);
       return () => document.removeEventListener('keydown', onKey);
@@ -407,18 +349,20 @@ function SidePanel({
     <View
       testID="event-sheet-side"
       style={{
-        width: SIDE_WIDTH,
+        width: '50%',
+        maxWidth: readingMaxWidth,
         paddingTop: insets.top + spacing.md,
-        paddingBottom: insets.bottom + spacing.md,
+        paddingBottom: insets.bottom + spacing.md + bottomInset,
         paddingRight: insets.right + spacing.md,
       }}
     >
       <Body
-        event={event}
         outing={outing}
         onClose={onClose}
         onShowOutings={onShowOutings}
-        onShowMeetingPoints={onShowMeetingPoints}
+        onShowChat={onShowChat}
+        onShowZones={onShowZones}
+        onShowDetails={onShowDetails}
         onOpenOuting={onOpenOuting}
         titleRef={titleRef}
         side
@@ -437,16 +381,27 @@ function SidePanel({
  * also by tapping outside it. No sounds.
  */
 export function EventSheet({
-  event,
   outing = null,
   onClose,
   onShowOutings,
-  onShowMeetingPoints,
+  onShowChat,
+  onShowZones,
+  onShowDetails,
   onOpenOuting,
   side = false,
+  bottomInset = 0,
 }: Props) {
-  const shown = event !== null || outing !== null;
-  const body = { event, outing, onClose, onShowOutings, onShowMeetingPoints, onOpenOuting };
+  const shown = outing !== null;
+  const body = {
+    outing,
+    onClose,
+    onShowOutings,
+    onShowChat,
+    onShowZones,
+    onShowDetails,
+    onOpenOuting,
+    bottomInset,
+  };
   if (side) return shown ? <SidePanel {...body} /> : null;
   return (
     <Modal
@@ -469,6 +424,7 @@ const styles = StyleSheet.create({
   headerText: { flex: 1 },
   dateRow: { flexDirection: 'row', alignItems: 'baseline' },
   dateValue: { flex: 1 },
+  linkValue: { alignItems: 'flex-start' },
   link: { justifyContent: 'center', alignSelf: 'flex-start' },
   linkText: { textDecorationLine: 'underline' },
 });

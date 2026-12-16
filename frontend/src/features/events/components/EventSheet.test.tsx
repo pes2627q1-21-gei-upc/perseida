@@ -1,26 +1,43 @@
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
-import { act, fireEvent, render, screen, userEvent } from '@testing-library/react-native';
+import { cleanup, fireEvent, render, screen, userEvent } from '@testing-library/react-native';
 import * as ReactNative from 'react-native';
-import { AccessibilityInfo, BackHandler, Linking, Platform, StyleSheet } from 'react-native';
+import { AccessibilityInfo, BackHandler, Platform, StyleSheet } from 'react-native';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 
-import {
-  launchEvent,
-  lunarEvent,
-  meteorShowerEvent,
-  solarEvent,
-} from '../../../../__mocks__/events';
+import { launchEvent, meteorShowerEvent } from '../../../../__mocks__/events';
 import { myOuting, otherOuting } from '../../../../__mocks__/outings';
 import i18n from '../../../shared/i18n';
+import {
+  focusRingShadow,
+  readingMaxWidth,
+  spacing,
+  touch,
+  typography,
+} from '../../../shared/theme';
 import { colors } from '../../../shared/theme/colors';
-import { type ClassifiedEvent, classifyEvents } from '../classifyEvents';
+import { classifyEvents } from '../classifyEvents';
 import { formatEventDateTime } from '../formatEvent';
 import { EventSheet } from './EventSheet';
 
-// SecureStore is native: an empty in-memory store, so the posts of the sheet have no session.
+// TG-964 (US TG-950): the summary of an event is a page (EventSummaryScreen), no longer this
+// sheet. What is left here is the shell of an outing (TG-646): a bottom sheet on phones, a side
+// panel on wide screens. The tests of the content of an event are in EventSummaryContent.test.tsx
+// and EventSummaryContent.subscription.test.tsx.
+
 // The title of the event of an outing comes from the events of the map: here it is a given.
 let mockEventTitle: string | undefined;
 jest.mock('../../outings/hooks/useEventTitle', () => ({ useEventTitle: () => mockEventTitle }));
+
+let mockCurrentUserId: string | undefined;
+jest.mock('../../auth/hooks/useCurrentUser', () => ({
+  useCurrentUser: () => ({ data: mockCurrentUserId ? { id: mockCurrentUserId } : undefined }),
+}));
+const mockPush = jest.fn();
+const mockOpenUserCard = jest.fn();
+jest.mock('../../follows/components/UserQuickCardProvider', () => ({
+  useUserQuickCard: () => ({ openUserCard: mockOpenUserCard }),
+}));
+jest.mock('expo-router', () => ({ useRouter: () => ({ push: mockPush }) }));
 
 jest.mock('expo-secure-store', () => ({
   setItemAsync: jest.fn(async () => undefined),
@@ -32,138 +49,177 @@ const SAFE_AREA = {
   frame: { x: 0, y: 0, width: 390, height: 844 },
   insets: { top: 47, left: 0, right: 0, bottom: 34 },
 };
+const PRESSED_FEEDBACK_HOLD_MS = 400;
+const PRESSED_FEEDBACK_CHECKPOINT_MS = 150;
 
-const { active, upcoming } = classifyEvents([meteorShowerEvent], [launchEvent, solarEvent]);
-const [leonids] = active;
-const [launch, eclipse] = upcoming;
+const [launch] = classifyEvents([], [launchEvent]).all;
 
-async function renderSheet(
-  event: ClassifiedEvent | null,
-  onClose = jest.fn(),
-  side = false,
-  onShowOutings?: (eventId: string) => void,
-) {
+type SheetProps = Parameters<typeof EventSheet>[0];
+
+/**
+ * The sheet of an outing. The props are cast as a whole: TG-964 takes `event` out of them, and
+ * the test that still gives one (the sheet must ignore it) has to compile before and after.
+ */
+function sheetProps(props: Partial<SheetProps> & { event?: unknown } = {}) {
+  return { outing: null, onClose: jest.fn(), ...props } as SheetProps;
+}
+
+async function renderWith(props: Partial<SheetProps> & { event?: unknown } = {}) {
   const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
   return render(
     <QueryClientProvider client={client}>
       <SafeAreaProvider initialMetrics={SAFE_AREA}>
-        <EventSheet event={event} onClose={onClose} side={side} onShowOutings={onShowOutings} />
+        <EventSheet {...sheetProps(props)} />
       </SafeAreaProvider>
     </QueryClientProvider>,
   );
 }
 
+function directButtonSurface(button: ReturnType<typeof screen.getByRole>) {
+  return screen
+    .root!.queryAll(
+      (node) =>
+        node.parent === button &&
+        (node.type === 'View' || node.type === 'RCTView') &&
+        typeof node.props.style !== 'function',
+    )
+    .at(0);
+}
+
 afterEach(() => {
-  // Linking.openURL is already a mock in jest-expo: clear its calls between tests.
   jest.clearAllMocks();
   jest.restoreAllMocks();
+  jest.useRealTimers();
 });
 
-describe('EventSheet', () => {
-  it('shows nothing while no event is selected', async () => {
-    await renderSheet(null);
+function pausedLongPressUser(onHoldStarted: () => void) {
+  return userEvent.setup({
+    // Let userEvent advance the press to the check point, then let the test finish the hold.
+    advanceTimers: (ms) => {
+      jest.advanceTimersByTime(
+        ms === PRESSED_FEEDBACK_HOLD_MS ? PRESSED_FEEDBACK_CHECKPOINT_MS : ms,
+      );
+      if (ms === PRESSED_FEEDBACK_HOLD_MS) onHoldStarted();
+    },
+  });
+}
+
+describe('EventSheet no longer serves events (TG-964)', () => {
+  it.each([
+    ['sheet', false],
+    ['side panel', true],
+  ])('shows nothing for an event on the %s: the summary of an event is a page', async (_, side) => {
+    await renderWith({ event: launch, side });
+
+    expect(screen.queryByRole('header')).toBeNull();
+    expect(screen.queryByTestId('event-sheet-side')).toBeNull();
+    expect(screen.queryByTestId('event-action-bar')).toBeNull();
+    expect(screen.queryByRole('button', { name: i18n.t('events.sheet.close') })).toBeNull();
+  });
+
+  it('shows an outing even if an event is given with it', async () => {
+    await renderWith({ event: launch, outing: myOuting });
+
+    expect(screen.getByRole('header', { name: myOuting.title })).toBeTruthy();
+    expect(screen.queryByRole('header', { name: launchEvent.title })).toBeNull();
+  });
+
+  it('shows nothing while no outing is selected', async () => {
+    await renderWith();
 
     expect(screen.queryByRole('header')).toBeNull();
   });
 
-  it('shows the title, the category and the start and end dates (criterion 3)', async () => {
-    await renderSheet(launch);
+  it('has no carousel of photos nor action bar for an outing (TG-957)', async () => {
+    await renderWith({ outing: myOuting });
 
-    expect(screen.getByRole('header', { name: launchEvent.title })).toBeTruthy();
-    expect(screen.getByText('Llançament')).toBeTruthy();
-    expect(screen.getByText('Inici')).toBeTruthy();
-    expect(
-      screen.getByText(formatEventDateTime(launchEvent.starts_at, i18n.language)),
-    ).toBeTruthy();
-    expect(screen.getByText('Fi')).toBeTruthy();
-    expect(screen.getByText(formatEventDateTime(launchEvent.ends_at, i18n.language))).toBeTruthy();
+    expect(screen.queryByTestId('event-photo-carousel')).toBeNull();
+    expect(screen.queryByTestId('event-action-bar')).toBeNull();
   });
+});
 
-  it('ends with the community posts of the event (TG-628 criterion 7)', async () => {
-    await renderSheet(launch);
-
-    expect(screen.getByRole('header', { name: 'Publicacions' })).toBeTruthy();
-    expect(screen.getByLabelText('La teva publicació')).toBeTruthy();
-  });
-
-  it('has a button to the outings of the event that opens them (TG-629)', async () => {
-    const onShowOutings = jest.fn();
-    await renderSheet(launch, jest.fn(), false, onShowOutings);
-
-    await fireEvent.press(screen.getByRole('button', { name: "Sortides d'aquest esdeveniment" }));
-
-    expect(onShowOutings).toHaveBeenCalledWith(launch.id);
-  });
-
-  it('has no button to the outings when the screen gives no way to open them', async () => {
-    await renderSheet(launch);
-
-    expect(screen.queryByRole('button', { name: "Sortides d'aquest esdeveniment" })).toBeNull();
-  });
-
-  it('adds the summary and where the event can be seen', async () => {
-    await renderSheet(launch);
-
-    expect(screen.getByText(launchEvent.summary)).toBeTruthy();
-    expect(screen.getByText('28,56° N · 80,58° O')).toBeTruthy();
-  });
-
-  it('says when the event is happening now', async () => {
-    await renderSheet(leonids);
-
-    expect(screen.getByText('Actiu ara')).toBeTruthy();
-    expect(screen.getByText('Visible des de qualsevol lloc')).toBeTruthy();
-  });
-
-  it('opens the source in the browser', async () => {
-    const openURL = jest.spyOn(Linking, 'openURL').mockResolvedValue(undefined);
-    await renderSheet(eclipse);
-
-    await fireEvent.press(screen.getByRole('link', { name: 'Més informació' }));
-
-    expect(openURL).toHaveBeenCalledWith(solarEvent.source_url);
-  });
-
-  it('has no source link when the event has no source', async () => {
-    await renderSheet(classifyEvents([], [lunarEvent]).all[0]);
-
-    expect(screen.queryByRole('link', { name: 'Més informació' })).toBeNull();
-  });
-
-  it('never opens a source that is not plain https', async () => {
-    const openURL = jest.spyOn(Linking, 'openURL').mockResolvedValue(undefined);
-    await renderSheet({ ...launch, source_url: 'javascript:alert(1)' });
-
-    expect(screen.queryByRole('link', { name: 'Més informació' })).toBeNull();
-    expect(openURL).not.toHaveBeenCalled();
-  });
-
+// The shell of the sheet (close button, backdrop, Escape, focus), now only with an outing.
+describe('EventSheet shell (outing)', () => {
   it('closes with its button', async () => {
     const onClose = jest.fn();
-    await renderSheet(launch, onClose);
+    await renderWith({ outing: myOuting, onClose });
 
     await fireEvent.press(screen.getByRole('button', { name: 'Tanca la fitxa' }));
 
     expect(onClose).toHaveBeenCalledTimes(1);
   });
 
+  it('is the opaque glass on Android, so the list behind never shows through the text (TG-833)', async () => {
+    jest.replaceProperty(Platform, 'OS', 'android');
+    await renderWith({ outing: myOuting });
+
+    for (const panel of screen.getAllByTestId('glass-panel')) {
+      expect(panel).toHaveStyle({ backgroundColor: colors.dia.surface.glassSolid });
+    }
+  });
+
+  it('shows a visible keyboard focus ring on the close button (TG-866)', async () => {
+    jest.spyOn(ReactNative, 'useColorScheme').mockReturnValue('light');
+    await renderWith({ outing: myOuting });
+    const close = screen.getByRole('button', { name: 'Tanca la fitxa' });
+    const surface = directButtonSurface(close);
+    expect(surface).toBeDefined();
+    expect(typeof surface!.props.style).not.toBe('function');
+    expect(StyleSheet.flatten(close.props.style).width).toBeGreaterThanOrEqual(touch.min);
+    expect(StyleSheet.flatten(close.props.style).height).toBeGreaterThanOrEqual(touch.min);
+    expect(StyleSheet.flatten(surface!.props.style)).toMatchObject({
+      width: touch.min,
+      height: touch.min,
+      borderRadius: expect.any(Number),
+    });
+    const focusStyle = () => StyleSheet.flatten(surface!.props.style).boxShadow;
+
+    expect(focusStyle()).toBeUndefined();
+
+    await fireEvent(close, 'focus');
+
+    expect(focusStyle()).toBe(focusRingShadow(colors.dia.focusRing));
+
+    await fireEvent(close, 'blur');
+
+    expect(focusStyle()).toBeUndefined();
+  });
+
   it('at night lights up the close button while it is held, with the layer over the glass (TG-650)', async () => {
     jest.spyOn(ReactNative, 'useColorScheme').mockReturnValue('dark');
-    await renderSheet(launch);
+    await renderWith({ outing: myOuting });
     const close = screen.getByRole('button', { name: 'Tanca la fitxa' });
-    expect(close).toHaveStyle({ backgroundColor: 'transparent' });
+    const surface = directButtonSurface(close);
+    expect(surface).toBeDefined();
+    expect(typeof surface!.props.style).not.toBe('function');
+    expect(StyleSheet.flatten(surface!.props.style)).toMatchObject({
+      width: touch.min,
+      height: touch.min,
+      backgroundColor: 'transparent',
+    });
+    jest.useFakeTimers();
 
     // While the finger is down (a long press holds it), the button shows the pressed layer.
-    const holding = userEvent.setup().longPress(close, { duration: 400 });
-    await act(() => new Promise((resolve) => setTimeout(resolve, 150)));
+    let holdStarted!: () => void;
+    const started = new Promise<void>((resolve) => (holdStarted = resolve));
+    const holding = pausedLongPressUser(holdStarted).longPress(close, {
+      duration: PRESSED_FEEDBACK_HOLD_MS,
+    });
+    await started;
 
-    expect(close).toHaveStyle({ backgroundColor: colors.nit.surface.onGlass });
+    expect(StyleSheet.flatten(directButtonSurface(close)!.props.style)).toMatchObject({
+      backgroundColor: colors.nit.surface.onGlass,
+    });
+    jest.advanceTimersByTime(PRESSED_FEEDBACK_HOLD_MS - PRESSED_FEEDBACK_CHECKPOINT_MS);
     await holding;
+    expect(StyleSheet.flatten(directButtonSurface(close)!.props.style)).toMatchObject({
+      backgroundColor: 'transparent',
+    });
   });
 
   it('closes when the user taps outside it', async () => {
     const onClose = jest.fn();
-    await renderSheet(launch, onClose);
+    await renderWith({ outing: myOuting, onClose });
 
     // The backdrop is hidden from screen readers on purpose: they get the close button.
     await fireEvent.press(
@@ -175,7 +231,7 @@ describe('EventSheet', () => {
 
   it('closes with Escape on the web and the back button on Android', async () => {
     const onClose = jest.fn();
-    await renderSheet(launch, onClose);
+    await renderWith({ outing: myOuting, onClose });
 
     screen.getByTestId('event-sheet').props.onRequestClose();
 
@@ -184,17 +240,45 @@ describe('EventSheet', () => {
 
   it('on wide screens is a panel beside the map, not a modal sheet', async () => {
     const onClose = jest.fn();
-    await renderSheet(launch, onClose, true);
+    await renderWith({ outing: myOuting, onClose, side: true });
 
     expect(screen.getByTestId('event-sheet-side')).toBeTruthy();
     expect(screen.queryByTestId('event-sheet')).toBeNull();
-    expect(screen.getByRole('header', { name: launchEvent.title })).toBeTruthy();
+    expect(screen.getByRole('header', { name: myOuting.title })).toBeTruthy();
     await fireEvent.press(screen.getByRole('button', { name: 'Tanca la fitxa' }));
     expect(onClose).toHaveBeenCalledTimes(1);
   });
 
+  it('on wide web screens leaves Escape to a dialog open over the panel (TG-68)', async () => {
+    jest.replaceProperty(Platform, 'OS', 'web');
+    let onKey: (event: { key: string }) => void = () => undefined;
+    let dialog: object | null = null;
+    Object.defineProperty(globalThis, 'document', {
+      configurable: true,
+      value: {
+        activeElement: null,
+        addEventListener: (_type: string, listener: typeof onKey) => (onKey = listener),
+        removeEventListener: jest.fn(),
+        querySelector: (selector: string) => (selector === '[aria-modal="true"]' ? dialog : null),
+      },
+    });
+    const onClose = jest.fn();
+    await renderWith({ outing: myOuting, onClose, side: true });
+
+    dialog = {};
+    onKey({ key: 'Escape' });
+    expect(onClose).not.toHaveBeenCalled();
+
+    dialog = null;
+    onKey({ key: 'Escape' });
+    expect(onClose).toHaveBeenCalledTimes(1);
+
+    await cleanup();
+    Reflect.deleteProperty(globalThis, 'document');
+  });
+
   it('on wide screens the content fills the panel and scrolls, without a fixed maxHeight (TG-647)', async () => {
-    await renderSheet(launch, jest.fn(), true);
+    await renderWith({ outing: myOuting, side: true });
 
     const [scroll] = screen.root!.queryAll((node) => node.type === 'RCTScrollView');
     const style = StyleSheet.flatten(scroll.props.style);
@@ -202,8 +286,16 @@ describe('EventSheet', () => {
     expect(style.maxHeight).toBeUndefined();
   });
 
+  it('on wide screens uses a bounded share of the available width beside the map (TG-866)', async () => {
+    await renderWith({ outing: myOuting, side: true });
+
+    const panel = StyleSheet.flatten(screen.getByTestId('event-sheet-side').props.style);
+    expect(panel.width).toBe('50%');
+    expect(panel.maxWidth).toBe(readingMaxWidth);
+  });
+
   it('on phones caps the content of the sheet at a share of the screen, without filling it', async () => {
-    await renderSheet(launch);
+    await renderWith({ outing: myOuting });
 
     const [scroll] = screen.root!.queryAll((node) => node.type === 'RCTScrollView');
     const style = StyleSheet.flatten(scroll.props.style);
@@ -212,23 +304,15 @@ describe('EventSheet', () => {
   });
 
   it('on wide screens keeps the top and bottom safe areas plus the spacing of the panel (TG-647)', async () => {
-    const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
-    const legacy = { topInset: 80 };
-    await render(
-      <QueryClientProvider client={client}>
-        <SafeAreaProvider initialMetrics={SAFE_AREA}>
-          <EventSheet event={launch} onClose={jest.fn()} side {...legacy} />
-        </SafeAreaProvider>
-      </QueryClientProvider>,
-    );
+    await renderWith({ outing: myOuting, side: true });
 
     const panel = StyleSheet.flatten(screen.getByTestId('event-sheet-side').props.style);
     expect(panel.paddingTop).toBe(47 + 16);
     expect(panel.paddingBottom).toBe(34 + 16);
   });
 
-  it('on wide screens shows nothing while no event is selected', async () => {
-    await renderSheet(null, jest.fn(), true);
+  it('on wide screens shows nothing while no outing is selected', async () => {
+    await renderWith({ side: true });
 
     expect(screen.queryByTestId('event-sheet-side')).toBeNull();
   });
@@ -236,7 +320,7 @@ describe('EventSheet', () => {
   it('on wide screens takes the screen reader to the title when it opens', async () => {
     const send = jest.spyOn(AccessibilityInfo, 'sendAccessibilityEvent').mockImplementation();
 
-    await renderSheet(launch, jest.fn(), true);
+    await renderWith({ outing: myOuting, side: true });
 
     expect(send).toHaveBeenCalledWith(expect.anything(), 'focus');
   });
@@ -250,7 +334,7 @@ describe('EventSheet', () => {
       value: { activeElement: marker, addEventListener: jest.fn(), removeEventListener: jest.fn() },
     });
     try {
-      const { unmount } = await renderSheet(launch, jest.fn(), true);
+      const { unmount } = await renderWith({ outing: myOuting, side: true });
       expect(marker.focus).not.toHaveBeenCalled();
 
       await unmount();
@@ -274,18 +358,18 @@ describe('EventSheet', () => {
     const realDocument = Object.getOwnPropertyDescriptor(globalThis, 'document');
     Object.defineProperty(globalThis, 'document', { configurable: true, value: fakeDocument });
     const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
-    const sheet = (event: ClassifiedEvent) => (
+    const sheet = (outing: SheetProps['outing']) => (
       <QueryClientProvider client={client}>
         <SafeAreaProvider initialMetrics={SAFE_AREA}>
-          <EventSheet event={event} onClose={jest.fn()} side />
+          <EventSheet {...sheetProps({ outing, side: true })} />
         </SafeAreaProvider>
       </QueryClientProvider>
     );
     try {
-      const { rerender, unmount } = await render(sheet(launch));
+      const { rerender, unmount } = await render(sheet(myOuting));
       // The panel stays open while another marker is chosen on the map.
       fakeDocument.activeElement = second;
-      await rerender(sheet(eclipse));
+      await rerender(sheet(otherOuting));
       expect(first.focus).not.toHaveBeenCalled();
 
       await unmount();
@@ -306,103 +390,73 @@ describe('EventSheet', () => {
       return { remove };
     });
     const onClose = jest.fn();
-    const { unmount } = await renderSheet(launch, onClose, true);
+    const { unmount } = await renderWith({ outing: myOuting, onClose, side: true });
 
     expect(onBack?.()).toBe(true);
     expect(onClose).toHaveBeenCalledTimes(1);
     await unmount();
     expect(remove).toHaveBeenCalled();
   });
-});
 
-// TG-352 criterion 4: from the summary of an event to the places recommended for it.
-describe('EventSheet meeting points (TG-352)', () => {
-  const label = () => i18n.t('events.sheet.meetingPoints');
+  it('keeps the outing heading layout and title styled (TG-866)', async () => {
+    jest.spyOn(ReactNative, 'useColorScheme').mockReturnValue('light');
+    await renderWith({ outing: myOuting });
 
-  async function renderWith(props: {
-    event?: ClassifiedEvent | null;
-    outing?: typeof myOuting | null;
-    onShowMeetingPoints?: (eventId: string) => void;
-    side?: boolean;
-  }) {
-    const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
-    return render(
-      <QueryClientProvider client={client}>
-        <SafeAreaProvider initialMetrics={SAFE_AREA}>
-          <EventSheet
-            event={props.event ?? null}
-            outing={props.outing ?? null}
-            onClose={jest.fn()}
-            side={props.side}
-            onShowMeetingPoints={props.onShowMeetingPoints}
-          />
-        </SafeAreaProvider>
-      </QueryClientProvider>,
-    );
-  }
+    const heading = screen.getByRole('header', { name: myOuting.title });
+    const headerStyle = StyleSheet.flatten(heading.parent?.parent?.props.style);
+    const titleBlockStyle = StyleSheet.flatten(heading.parent?.props.style);
+    const headingStyle = StyleSheet.flatten(heading.props.style);
 
-  it('has its own text for the button', () => {
-    expect(label()).not.toBe('events.sheet.meetingPoints');
-    expect(label()).not.toBe(i18n.t('events.sheet.outings'));
-  });
-
-  it('has a button to the meeting points of the event that gives its id', async () => {
-    const onShowMeetingPoints = jest.fn();
-    await renderWith({ event: launch, onShowMeetingPoints });
-
-    await fireEvent.press(screen.getByRole('button', { name: label() }));
-
-    expect(onShowMeetingPoints).toHaveBeenCalledTimes(1);
-    expect(onShowMeetingPoints).toHaveBeenCalledWith(launch.id);
-  });
-
-  it('has the button on wide screens too', async () => {
-    const onShowMeetingPoints = jest.fn();
-    await renderWith({ event: eclipse, onShowMeetingPoints, side: true });
-
-    await fireEvent.press(screen.getByRole('button', { name: label() }));
-
-    expect(onShowMeetingPoints).toHaveBeenCalledWith(eclipse.id);
-  });
-
-  it('has no button when the screen gives no way to open them', async () => {
-    await renderWith({ event: launch });
-
-    expect(screen.queryByRole('button', { name: label() })).toBeNull();
-  });
-
-  it('has no button for an outing', async () => {
-    await renderWith({ outing: myOuting, onShowMeetingPoints: jest.fn() });
-
-    expect(screen.queryByRole('button', { name: label() })).toBeNull();
+    expect(headerStyle).toMatchObject({ flexDirection: 'row', gap: spacing.md });
+    expect(titleBlockStyle).toMatchObject({ flex: 1, gap: spacing.xs });
+    expect(headingStyle).toMatchObject({
+      ...typography.title,
+      color: colors.dia.text.primary,
+    });
   });
 });
 
-// TG-646 criterion 3: the shell of the sheet (bottom sheet or side panel, Escape, focus, close
-// button) shows an outing instead of an event.
+// TG-646 criterion 3: the shell of the sheet shows an outing: its dates, its author, its event.
 describe('EventSheet with an outing (TG-646)', () => {
   async function renderOuting(
     outing: typeof myOuting | typeof otherOuting | null,
     { onClose = jest.fn(), side = false, onOpenOuting = jest.fn() } = {},
   ) {
-    const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
-    return render(
-      <QueryClientProvider client={client}>
-        <SafeAreaProvider initialMetrics={SAFE_AREA}>
-          <EventSheet
-            event={null}
-            outing={outing}
-            onClose={onClose}
-            side={side}
-            onOpenOuting={onOpenOuting}
-          />
-        </SafeAreaProvider>
-      </QueryClientProvider>,
-    );
+    return renderWith({ outing, onClose, side, onOpenOuting });
   }
 
   beforeEach(() => {
     mockEventTitle = undefined;
+    mockCurrentUserId = undefined;
+    mockPush.mockClear();
+    mockOpenUserCard.mockClear();
+  });
+
+  it('opens the quick card of the organiser from their name (TG-62)', async () => {
+    mockCurrentUserId = 'someone-else';
+    await renderOuting(myOuting);
+
+    await fireEvent.press(screen.getByRole('button', { name: myOuting.author.display_name }));
+
+    expect(mockOpenUserCard).toHaveBeenCalledWith(
+      { id: myOuting.author.id, name: myOuting.author.display_name },
+      expect.anything(),
+    );
+    expect(mockPush).not.toHaveBeenCalled();
+  });
+
+  it('does not link the name when the organiser is me (TG-669)', async () => {
+    mockCurrentUserId = myOuting.author.id;
+    await renderOuting(myOuting);
+
+    expect(screen.getByText(myOuting.author.display_name)).toBeTruthy();
+    expect(screen.queryByRole('button', { name: myOuting.author.display_name })).toBeNull();
+  });
+
+  it('links an unknown organiser while it is not known who I am (TG-669)', async () => {
+    await renderOuting(otherOuting);
+
+    expect(screen.getByRole('button', { name: 'Una usuària de Perseida' })).toBeTruthy();
   });
 
   it('shows nothing without event nor outing', async () => {
@@ -460,11 +514,12 @@ describe('EventSheet with an outing (TG-646)', () => {
     expect(onOpenOuting).toHaveBeenCalledWith(myOuting.id);
   });
 
-  it('has no event buttons nor community posts', async () => {
+  it('has no event buttons nor photos', async () => {
     await renderOuting(myOuting);
 
     expect(screen.queryByRole('button', { name: "Sortides d'aquest esdeveniment" })).toBeNull();
     expect(screen.queryByRole('header', { name: 'Publicacions' })).toBeNull();
+    expect(screen.queryByRole('header', { name: 'Fotos de les últimes 24 h' })).toBeNull();
   });
 
   it('closes with its button and with the back gesture of the modal', async () => {

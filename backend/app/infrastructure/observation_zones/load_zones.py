@@ -30,19 +30,22 @@ def read_zones(path: Path = ZONES_FILE) -> list[ObservationZone]:
             id=entry["id"],
             name=entry["name"],
             location=Location(latitude=entry["latitude"], longitude=entry["longitude"]),
+            bortle_class=entry["bortle_class"],
         )
         for entry in entries
     ]
 
 
 async def load_zones(connection: AsyncConnection, zones: list[ObservationZone]) -> None:
-    """Insert the zones, or update the name and place of the ones that exist."""
+    """Insert the zones, or update the name, place and Bortle class of the ones
+    that exist."""
     for zone in zones:
         values = {
             "id": zone.id,
             "name": zone.name,
             "latitude": zone.location.latitude,
             "longitude": zone.location.longitude,
+            "bortle_class": zone.bortle_class,
         }
         statement = insert(ObservationZoneRow).values(**values)
         await connection.execute(
@@ -52,6 +55,7 @@ async def load_zones(connection: AsyncConnection, zones: list[ObservationZone]) 
                     "name": statement.excluded.name,
                     "latitude": statement.excluded.latitude,
                     "longitude": statement.excluded.longitude,
+                    "bortle_class": statement.excluded.bortle_class,
                     "updated_at": func.now(),
                 },
             )

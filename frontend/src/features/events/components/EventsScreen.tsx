@@ -1,4 +1,4 @@
-import { useRouter } from 'expo-router';
+import { useIsFocused, useRouter } from 'expo-router';
 import { MapTrifold } from 'phosphor-react-native';
 import { type ReactElement, useEffect, useState } from 'react';
 import { useTranslation } from 'react-i18next';
@@ -13,7 +13,7 @@ import {
 } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
-import { AppError, errorMessage } from '../../../shared/errors';
+import { UpdatedAt } from '../../../shared/offline/UpdatedAt';
 import { readingMaxWidth, useTheme } from '../../../shared/theme';
 import {
   GelChip,
@@ -28,22 +28,27 @@ import { useTabBarInset } from '../../navigation/useTabBarInset';
 import type { EventCategory, EventSearchFilters, SearchRange } from '../api/getEvents';
 import { type ClassifiedEvent, statusOn } from '../classifyEvents';
 import { distanceKm } from '../distance';
-import { useDeviceLocation } from '../hooks/useDeviceLocation';
+import { useEventSearchFilters } from '../EventSearchFiltersContext';
 import { useEventSearch } from '../hooks/useEventSearch';
-import { useMySubscriptions, useToggleSubscription } from '../hooks/useSubscriptions';
+import { useOpenEvent } from '../hooks/useOpenEvent';
+import {
+  useMySubscriptions,
+  useSubscriptionErrors,
+  useToggleSubscription,
+} from '../hooks/useSubscriptions';
 import { EventRow } from './EventRow';
 import { useMyEvents } from './MyEvents';
 
 /** Order of the category chips; the chosen ones are sent in this order. */
 const CATEGORIES: readonly EventCategory[] = ['lunar', 'solar', 'meteor_shower', 'launch'];
 const RANGES: readonly SearchRange[] = [7, 30, 90];
-const DEFAULT_RANGE: SearchRange = 30;
 /** Height of the native iOS switch (51×31 pt); its hitSlop makes up the rest up to touch.min. */
 const SWITCH_HEIGHT = 31;
 
 /**
  * Events tab (TG-51): the events of the chosen categories and date range, and near the device
- * when «Near me» is on, with the distance to the ones that have a place. Rows open nothing yet.
+ * when «Near me» is on, with the distance to the ones that have a place. A row opens the summary
+ * of its event (TG-671): the full event page opens while the tab keeps its filters and scroll.
  * The star of each row follows the event, and «Mine» lists the ones followed (TG-53).
  */
 export function EventsScreen() {
@@ -53,14 +58,14 @@ export function EventsScreen() {
   const router = useRouter();
   const insets = useSafeAreaInsets();
   const tabBarInset = useTabBarInset();
-  const location = useDeviceLocation();
+  const focused = useIsFocused();
+  const { categories, toggleCategory, range, setRange, nearOn, setNearOn, location } =
+    useEventSearchFilters();
+  const openEvent = useOpenEvent();
 
-  const [categories, setCategories] = useState<EventCategory[]>([]);
-  const [range, setRange] = useState<SearchRange>(DEFAULT_RANGE);
-  const [nearOn, setNearOn] = useState(false);
   const [tab, setTab] = useState<'all' | 'mine'>('all');
-  // Message of the last failed subscription of each event, by its id.
-  const [rowErrors, setRowErrors] = useState<Record<string, string>>({});
+  // Shared with the summary: the last failed follow of each event, by its id.
+  const subscriptionErrors = useSubscriptionErrors();
   const subscriptions = useMySubscriptions();
   const toggleSubscription = useToggleSubscription();
   const mine = useMyEvents(tab === 'mine');
@@ -68,8 +73,8 @@ export function EventsScreen() {
 
   const denied = location.status === 'denied';
   // Off again when the location fails, but it can be turned on to try again unless denied.
-  const nearShown = nearOn && (location.status === 'locating' || location.status === 'granted');
-  const near = nearShown ? location.position : null;
+  const nearShown = nearOn && location.status !== 'denied';
+  const near = nearOn && location.status === 'granted' ? location.position : null;
   const locationMessage = {
     idle: undefined,
     granted: undefined,
@@ -78,7 +83,8 @@ export function EventsScreen() {
     unavailable: t('events.search.near.unavailable'),
   }[location.status];
   const filters: EventSearchFilters = { categories, range, near };
-  const { data, isLoading, isError, error, refetch, isPlaceholderData } = useEventSearch(filters);
+  const { data, dataUpdatedAt, isLoading, isError, error, refetch, isPlaceholderData } =
+    useEventSearch(filters);
 
   // What the live regions say; only once the results of the current filters are here.
   let resultsMessage: string | undefined;
@@ -96,45 +102,23 @@ export function EventsScreen() {
     }
   }, [resultsMessage]);
   useEffect(() => {
-    if (locationMessage && Platform.OS === 'ios') {
+    if (focused && locationMessage && Platform.OS === 'ios') {
       AccessibilityInfo.announceForAccessibility(locationMessage);
     }
-  }, [locationMessage]);
+  }, [focused, locationMessage]);
 
   const now = new Date();
   const events = isError
     ? []
     : (data ?? []).map((event) => ({ ...event, status: statusOn(event, now) }));
 
-  function toggleCategory(category: EventCategory) {
-    setCategories((chosen) =>
-      CATEGORIES.filter((item) =>
-        item === category ? !chosen.includes(item) : chosen.includes(item),
-      ),
-    );
-  }
-
   function toggleFollow(event: ClassifiedEvent) {
-    // A new try clears the error of the last one.
-    setRowErrors((errors) => {
-      const others = { ...errors };
-      delete others[event.id];
-      return others;
-    });
-    toggleSubscription
-      .mutateAsync({ event, subscribed: !followed.has(event.id) })
-      .catch((failure: unknown) => {
-        const message =
-          failure instanceof AppError
-            ? errorMessage(t, failure.code, failure.retryable)
-            : t('errors.INTERNAL_ERROR');
-        setRowErrors((others) => ({ ...others, [event.id]: message }));
-      });
+    // A new try clears the error of the last one, here and in the summary.
+    toggleSubscription.mutate({ event, subscribed: !followed.has(event.id) });
   }
 
   function toggleNear(on: boolean) {
     setNearOn(on);
-    if (on) void location.request();
   }
 
   const secondary = [typography.caption, { color: colors.text.secondary }];
@@ -160,6 +144,7 @@ export function EventsScreen() {
         />
       </View>
       <GelSegmented
+        testID="events-tabs"
         kind="tabs"
         accessibilityLabel={t('events.tabs.label')}
         value={tab}
@@ -189,6 +174,7 @@ export function EventsScreen() {
   const searchControls = (
     <>
       {subscriptionsNotice}
+      {data && <UpdatedAt at={dataUpdatedAt} />}
       <GlassPanel>
         <View style={{ gap: spacing.md }}>
           <View style={{ gap: spacing.sm }}>
@@ -198,15 +184,20 @@ export function EventsScreen() {
             <View
               role="group"
               accessibilityLabel={t('events.search.categories')}
-              style={[styles.chips, { gap: spacing.sm }]}
+              style={{ gap: spacing.sm }}
             >
-              {CATEGORIES.map((category) => (
-                <GelChip
-                  key={category}
-                  label={t(`events.category.${category}`)}
-                  selected={categories.includes(category)}
-                  onPress={() => toggleCategory(category)}
-                />
+              {[CATEGORIES.slice(0, 2), CATEGORIES.slice(2)].map((row) => (
+                <View key={row[0]} style={[styles.chips, { gap: spacing.sm }]}>
+                  {row.map((category) => (
+                    <View key={category} style={styles.chip}>
+                      <GelChip
+                        label={t(`events.category.${category}`)}
+                        selected={categories.includes(category)}
+                        onPress={() => toggleCategory(category)}
+                      />
+                    </View>
+                  ))}
+                </View>
               ))}
             </View>
           </View>
@@ -253,6 +244,12 @@ export function EventsScreen() {
                 {locationMessage}
               </Text>
             )}
+            {nearOn && (location.status === 'idle' || location.status === 'unavailable') && (
+              <QuietButton
+                label={t('events.search.near.useLocation')}
+                onPress={() => void location.request()}
+              />
+            )}
           </View>
         </View>
       </GlassPanel>
@@ -274,7 +271,7 @@ export function EventsScreen() {
   const header = (
     <View style={{ gap: spacing.md }}>
       {top}
-      {tab === 'all' ? searchControls : null}
+      {tab === 'all' ? searchControls : <UpdatedAt at={mine.updatedAt} />}
     </View>
   );
 
@@ -320,9 +317,10 @@ export function EventsScreen() {
         <EventRow
           event={item}
           distanceKm={distance}
+          onPress={() => openEvent(item)}
           subscribed={followed.has(item.id)}
           onToggleSubscription={() => toggleFollow(item)}
-          subscriptionError={rowErrors[item.id]}
+          subscriptionError={subscriptionErrors.get(item.id)}
           // Until the subscriptions arrive, the star would show a state that may be wrong.
           subscriptionDisabled={subscriptions.data === undefined}
         />
@@ -348,35 +346,42 @@ export function EventsScreen() {
 
   return (
     <SkyBackground>
-      <FlatList
-        data={onAll ? events : mine.events}
-        keyExtractor={(event) => event.id}
-        ListHeaderComponent={header}
-        ListEmptyComponent={onAll ? renderEmpty() : mine.empty}
-        renderItem={({ item }) =>
-          renderRow(
-            item,
-            // «Mine» has no distance; the results of the previous filters may not be the ones
-            // near the device.
-            onAll && near && item.location && !isPlaceholderData
-              ? distanceKm(near, item.location)
-              : undefined,
-          )
-        }
-        contentContainerStyle={contentStyle}
-        accessibilityState={{ busy }}
-        aria-busy={busy}
-        showsVerticalScrollIndicator={false}
-      />
+      {/* The tab remains under the event page so its filters and scroll are kept on return. */}
+      <View style={styles.fill}>
+        <FlatList
+          testID="events-list"
+          style={styles.fill}
+          data={onAll ? events : mine.events}
+          keyExtractor={(event) => event.id}
+          ListHeaderComponent={header}
+          ListEmptyComponent={onAll ? renderEmpty() : mine.empty}
+          renderItem={({ item }) =>
+            renderRow(
+              item,
+              // «Mine» has no distance; the results of the previous filters may not be the ones
+              // near the device.
+              onAll && near && item.location && !isPlaceholderData
+                ? distanceKm(near, item.location)
+                : undefined,
+            )
+          }
+          contentContainerStyle={contentStyle}
+          accessibilityState={{ busy }}
+          aria-busy={busy}
+          showsVerticalScrollIndicator={false}
+        />
+      </View>
     </SkyBackground>
   );
 }
 
 const styles = StyleSheet.create({
   content: { width: '100%', alignSelf: 'center' },
+  fill: { flex: 1 },
   row: { borderWidth: 1 },
   titleRow: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center' },
   title: { flex: 1 },
-  chips: { flexDirection: 'row', flexWrap: 'wrap' },
+  chips: { flexDirection: 'row' },
+  chip: { flex: 1 },
   nearRow: { flexDirection: 'row', alignItems: 'center' },
 });

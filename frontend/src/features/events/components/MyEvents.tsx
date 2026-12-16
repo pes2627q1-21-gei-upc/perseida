@@ -13,6 +13,8 @@ interface MyEventsView {
   events: ClassifiedEvent[];
   /** What the list shows when it has no rows: loading, error with retry, or empty. */
   empty: ReactElement;
+  /** When the followed events were read; 0 without data. */
+  updatedAt: number;
 }
 
 /**
@@ -25,7 +27,7 @@ interface MyEventsView {
 export function useMyEvents(active: boolean): MyEventsView {
   const { t } = useTranslation();
   const { colors, typography } = useTheme();
-  const { data, isLoading, isError, error, refetch } = useMySubscriptions();
+  const { data, dataUpdatedAt, isLoading, isError, error, refetch } = useMySubscriptions();
   const empty = data !== undefined && data.length === 0 ? t('events.mine.empty') : undefined;
 
   useEffect(() => {
@@ -68,5 +70,5 @@ export function useMyEvents(active: boolean): MyEventsView {
     );
   }
 
-  return { events, empty: emptyState };
+  return { events, empty: emptyState, updatedAt: data ? dataUpdatedAt : 0 };
 }

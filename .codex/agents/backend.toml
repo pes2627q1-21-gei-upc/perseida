@@ -1,5 +1,6 @@
 # GENERAT per .agents/scripts/sync-agents.mjs. No l'editis.
-sandbox_mode = "workspace-write"
+name = "backend"
+description = "Delega-hi tot el codi del backend de Perseida (Python, FastAPI, SQLModel, PostgreSQL/PostGIS, Redis, domini, services, ports i adaptadors, errors i migracions)."
 developer_instructions = """
 # Subagent backend
 

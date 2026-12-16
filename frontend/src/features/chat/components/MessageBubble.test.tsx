@@ -92,7 +92,8 @@ describe('MessageBubble, message of the history (TG-469)', () => {
 
     await render(<MessageBubble item={item} onRetry={jest.fn()} />);
 
-    expect(screen.queryByRole('button')).not.toBeOnTheScreen();
+    // The only button of a message of someone else is «Denunciar» (TG-80, TG-929), not a retry.
+    expect(screen.queryByRole('button', { name: 'Reintenta' })).not.toBeOnTheScreen();
     expect(bubble(item.key).props.accessibilityState?.busy).toBeFalsy();
   });
 
@@ -158,14 +159,14 @@ describe('MessageBubble, message that did not go (TG-469)', () => {
     expect(bubble('client-1').props.accessibilityState?.busy).toBeFalsy();
   });
 
-  it('uncertain: explains that it may have been sent already', async () => {
-    await render(<MessageBubble item={pendingItem('uncertain')} onRetry={jest.fn()} />);
+  // TG-792: a message that may have been stored is sending, not uncertain: its text does not say so.
+  it('a sending message that may have arrived says nothing about having been sent already', async () => {
+    await render(<MessageBubble item={pendingItem('sending')} onRetry={jest.fn()} />);
 
-    expect(screen.getByText(/ja s'hagi enviat/i)).toBeOnTheScreen();
-    expect(screen.getByRole('button', { name: 'Reintenta' })).toBeOnTheScreen();
+    expect(screen.queryByText(/ja s'hagi enviat/i)).toBeNull();
   });
 
-  it.each(['failed', 'uncertain'] as const)(
+  it.each(['failed'] as const)(
     '%s: retrying gives back the same clientMessageId, so the server can tell it is the same message',
     async (status) => {
       const onRetry = jest.fn();
@@ -194,7 +195,7 @@ describe('MessageBubble, what it holds (TG-469)', () => {
       .map((child) => (typeof child === 'string' ? child : child.props.children));
   }
 
-  it('a message of the history holds its text and its time, and the name only when shown', async () => {
+  it('a message of the history holds its text and its time; the name, when shown, is next to it', async () => {
     const item = messageItem({ showAuthor: false });
     const { rerender } = await render(<MessageBubble item={item} />);
 
@@ -202,7 +203,8 @@ describe('MessageBubble, what it holds (TG-469)', () => {
 
     await rerender(<MessageBubble item={{ ...item, showAuthor: true }} />);
 
-    expect(textsOf(item.key)).toStrictEqual(['Laia', 'Missatge 1', TIME]);
+    // The name is a link (TG-669), so it is outside the bubble, which is read as one element.
+    expect(textsOf(item.key)).toStrictEqual(['Missatge 1', TIME]);
   });
 
   it('a message that did not go holds only its text: it has no time yet', async () => {
@@ -211,7 +213,7 @@ describe('MessageBubble, what it holds (TG-469)', () => {
     expect(textsOf('client-1')).toStrictEqual(['Hola a tothom']);
   });
 
-  it.each(['failed', 'uncertain'] as const)(
+  it.each(['failed'] as const)(
     '%s: is read as «Tu: text», without saying it is being sent',
     async (status) => {
       await render(<MessageBubble item={pendingItem(status)} onRetry={jest.fn()} />);
@@ -229,18 +231,18 @@ describe('MessageBubble, what it holds (TG-469)', () => {
     expect(screen.queryByTestId('chat-message-problem-icon')).not.toBeOnTheScreen();
   });
 
-  it.each([
-    ['failed', "No s'ha pogut enviar el missatge."],
-    ['uncertain', /ja s'hagi enviat/i],
-  ] as const)('%s: reads out on iOS why it did not go', async (status, said) => {
-    // jest-expo already mocks it: spying on it keeps the calls of earlier tests.
-    const announce = jest.spyOn(AccessibilityInfo, 'announceForAccessibility');
-    announce.mockClear();
+  it.each([['failed', "No s'ha pogut enviar el missatge."]] as const)(
+    '%s: reads out on iOS why it did not go',
+    async (status, said) => {
+      // jest-expo already mocks it: spying on it keeps the calls of earlier tests.
+      const announce = jest.spyOn(AccessibilityInfo, 'announceForAccessibility');
+      announce.mockClear();
 
-    await render(<MessageBubble item={pendingItem(status)} onRetry={jest.fn()} />);
+      await render(<MessageBubble item={pendingItem(status)} onRetry={jest.fn()} />);
 
-    expect(announce).toHaveBeenCalledWith(expect.stringMatching(said));
-  });
+      expect(announce).toHaveBeenCalledWith(expect.stringMatching(said));
+    },
+  );
 
   it('reads nothing out for a message on its way or one of the history', async () => {
     // jest-expo already mocks it: spying on it keeps the calls of earlier tests.

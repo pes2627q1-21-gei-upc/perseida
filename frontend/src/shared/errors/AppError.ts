@@ -14,6 +14,8 @@ export interface AppErrorInit {
   correlationId?: string;
   fieldErrors?: FieldError[];
   retryable: boolean;
+  /** The resource as it is now on the server, from a 409 STALE_WRITE (TG-66). */
+  current?: unknown;
 }
 
 /**
@@ -27,6 +29,7 @@ export class AppError extends Error {
   readonly correlationId?: string;
   readonly fieldErrors?: FieldError[];
   readonly retryable: boolean;
+  readonly current?: unknown;
 
   constructor(init: AppErrorInit) {
     super(init.code);
@@ -37,6 +40,7 @@ export class AppError extends Error {
     this.correlationId = init.correlationId;
     this.fieldErrors = init.fieldErrors;
     this.retryable = init.retryable;
+    this.current = init.current;
   }
 }
 

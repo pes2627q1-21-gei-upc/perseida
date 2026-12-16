@@ -154,3 +154,7 @@ Thumbs.db
 .impeccable/
 /plans/
 /animation-plans/
+
+# Firebase (TG-73): fitxers de claus de l'app Android; mai al repositori
+google-services.json
+GoogleService-Info.plist

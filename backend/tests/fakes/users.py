@@ -1,3 +1,5 @@
+import uuid
+
 from app.application.users.errors import EMAIL_ALREADY_REGISTERED
 from app.domain.shared.errors import ConflictError
 from app.domain.users.models import User
@@ -13,6 +15,9 @@ class InMemoryUserRepository:
 
     async def get_by_google_sub(self, google_sub: str) -> User | None:
         return self.users.get(google_sub)
+
+    async def get_by_id(self, user_id: uuid.UUID) -> User | None:
+        return next((u for u in self.users.values() if u.id == user_id), None)
 
     async def add(self, user: User) -> User:
         if user.google_sub in self.users:

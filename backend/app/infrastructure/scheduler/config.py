@@ -1,6 +1,6 @@
 from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
 
-from pydantic import field_validator
+from pydantic import Field, field_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
 
@@ -13,6 +13,10 @@ class SchedulerSettings(BaseSettings):
 
     scheduler_enabled: bool = True
     scheduler_timezone: str = "UTC"
+    # Period of the event reminders job (TG-75).
+    event_notifications_interval_seconds: int = Field(default=300, gt=0)
+    # Period of the purge of the expired 24-hour stories (TG-68).
+    stories_purge_interval_seconds: int = Field(default=900, gt=0)
 
     @field_validator("scheduler_timezone")
     @classmethod

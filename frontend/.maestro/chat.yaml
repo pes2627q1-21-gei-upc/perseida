@@ -1,0 +1,89 @@
+appId: app.perseida
+---
+- setAirplaneMode: disabled
+- launchApp:
+    clearState: true
+- extendedWaitUntil:
+    visible:
+      id: e2e-login
+    timeout: 30000
+- tapOn:
+    id: e2e-login
+- extendedWaitUntil:
+    visible:
+      id: home-screen
+    timeout: 30000
+- tapOn:
+    id: tab-events
+- swipe:
+    start: 50%, 70%
+    end: 50%, 20%
+    duration: 400
+- swipe:
+    start: 50%, 70%
+    end: 50%, 20%
+    duration: 400
+- tapOn:
+    id: event-subscription
+- extendedWaitUntil:
+    visible:
+      id: event-subscription
+      selected: true
+    timeout: 30000
+- tapOn:
+    id: tab-chat
+- extendedWaitUntil:
+    visible:
+      id: chat-room-00000000-0000-7000-8000-000000000361
+    timeout: 30000
+- tapOn:
+    id: chat-room-00000000-0000-7000-8000-000000000361
+- extendedWaitUntil:
+    notVisible:
+      id: chat-disabled-reason
+    timeout: 30000
+- tapOn:
+    id: chat-message-input
+- inputText: TG361 online
+- extendedWaitUntil:
+    visible:
+      id: chat-send
+      enabled: true
+    timeout: 30000
+- tapOn:
+    id: chat-send
+- extendedWaitUntil:
+    visible: TG361 online
+    timeout: 30000
+- setAirplaneMode: enabled
+- extendedWaitUntil:
+    visible:
+      id: chat-disabled-reason
+    timeout: 30000
+- tapOn:
+    id: chat-message-input
+- inputText: TG361 offline
+- assertVisible:
+    id: chat-message-input
+    text: TG361 offline
+- assertVisible:
+    id: chat-send
+    enabled: false
+- setAirplaneMode: disabled
+- assertVisible:
+    id: chat-message-input
+    text: TG361 offline
+- extendedWaitUntil:
+    visible:
+      id: chat-send
+      enabled: true
+    timeout: 60000
+- tapOn:
+    id: chat-send
+- extendedWaitUntil:
+    visible: TG361 offline
+    timeout: 30000
+- extendedWaitUntil:
+    notVisible:
+      id: chat-sending-dot
+    timeout: 30000

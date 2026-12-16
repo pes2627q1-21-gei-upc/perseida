@@ -19,7 +19,21 @@ class ForbiddenError(ApplicationError):
 
 
 class RateLimitedError(ApplicationError):
-    """A caller exceeded the configured rate."""
+    """A caller exceeded the configured rate.
+
+    ``retry_after`` is how many seconds to wait, sent as ``Retry-After``; None
+    sends no header.
+    """
+
+    def __init__(
+        self, code: str, message: str | None = None, *, retry_after: int | None = None
+    ) -> None:
+        super().__init__(code, message)
+        self.retry_after = retry_after
+
+
+class PayloadTooLargeError(ApplicationError):
+    """What the caller sent is larger than allowed (an uploaded file, TG-96)."""
 
 
 class ExternalServiceError(ApplicationError):

@@ -2,7 +2,7 @@ from typing import Annotated, Any, Literal, Self
 
 from fastapi import APIRouter, Depends, status
 from fastapi.security import HTTPAuthorizationCredentials
-from pydantic import BaseModel, Field
+from pydantic import BaseModel, Field, field_validator
 
 from app.application.auth.errors import (
     ACCOUNT_DELETED,
@@ -16,6 +16,7 @@ from app.application.users.errors import EMAIL_ALREADY_REGISTERED
 from app.domain.auth.models import SessionTokens
 from app.infrastructure.api.schemas import PROBLEM_CONTENT, ProblemDetails
 from app.infrastructure.auth.dependencies import BEARER, AuthServiceDep
+from app.infrastructure.devices.dependencies import DeviceServiceDep
 
 # Generous for a JWT (about 1 KB), small enough to refuse payloads that exhaust memory.
 MAX_TOKEN_LENGTH = 4096
@@ -55,6 +56,24 @@ class RefreshRequest(BaseModel):
         max_length=MAX_TOKEN_LENGTH,
         description="Refresh token vigent de la sessió",
     )
+
+
+class LogoutRequest(BaseModel):
+    device_token: str | None = Field(
+        default=None,
+        description=(
+            "Token FCM d'aquest dispositiu. Si és de l'usuari de la sessió, també "
+            "se'n dona de baixa. Un valor inutilitzable s'ignora: el logout no "
+            "falla per això."
+        ),
+    )
+
+    @field_validator("device_token", mode="before")
+    @classmethod
+    def _ignore_non_text(cls, value: object) -> str | None:
+        # The logout never fails for the token: anything that is not text is as
+        # if it were not sent (the session is revoked either way).
+        return value if isinstance(value, str) else None
 
 
 class TokenResponse(BaseModel):
@@ -148,19 +167,28 @@ async def refresh_session(
     description=(
         "Revoca la sessió sencera (access i refresh token) a la qual pertany el "
         "token `Bearer`. És idempotent: amb un token caducat, ja revocat, invàlid "
-        "o sense token també respon 204."
+        "o sense token també respon 204. Opcionalment, `device_token` dona també de "
+        "baixa aquest dispositiu de les notificacions push (si és de l'usuari de la "
+        "sessió); si la baixa falla, el logout igualment respon 204."
     ),
     response_description="Sessió tancada.",
     # The Bearer token is optional here: `{}` lets the schema accept no credentials.
     openapi_extra={"security": [{}]},
     responses={
+        400: _problem("El cos de la petició no es pot llegir (codificació no vàlida)."),
+        422: _problem("Cos de la petició incorrecte (`VALIDATION_ERROR`)."),
         503: _problem(f"No es pot revocar la sessió (`{SESSION_UNAVAILABLE}`)."),
     },
 )
 async def logout(
     service: AuthServiceDep,
+    devices: DeviceServiceDep,
     credentials: Annotated[HTTPAuthorizationCredentials | None, Depends(BEARER)],
+    body: LogoutRequest | None = None,
 ) -> None:
-    """Tanca la sessió del token que s'envia."""
-    if credentials is not None:
-        await service.logout(credentials.credentials)
+    """Tanca la sessió del token que s'envia i, si cal, dona de baixa el push."""
+    if credentials is None:
+        return
+    sub = await service.logout(credentials.credentials)
+    if sub is not None and body is not None and body.device_token is not None:
+        await devices.unregister_quietly_by_google_sub(sub, body.device_token)

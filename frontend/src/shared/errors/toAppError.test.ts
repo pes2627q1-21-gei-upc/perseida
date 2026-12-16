@@ -1,6 +1,6 @@
 import { jsonResponse, problemResponse } from '../../../__mocks__/apod';
 import { AppError, isAppError } from './AppError';
-import { NETWORK_ERROR_CODE, networkError, toAppError } from './toAppError';
+import { NETWORK_ERROR_CODE, networkError, problemToAppError, toAppError } from './toAppError';
 
 describe('toAppError', () => {
   it('keeps code, status and correlation id from a problem+json response', async () => {
@@ -89,5 +89,47 @@ describe('networkError', () => {
   it('isAppError rejects other values', () => {
     expect(isAppError(new Error('x'))).toBe(false);
     expect(isAppError(undefined)).toBe(false);
+  });
+});
+
+describe('the current version of a STALE_WRITE (TG-66 #790)', () => {
+  const current = {
+    id: '7d3f8c1e-2b4a-4e6f-9a1b-3c5d7e9f1a2b',
+    title: 'Perseides des del Montsec',
+    updated_at: '2026-12-04T10:00:00Z',
+  };
+
+  it('keeps the current extension of the problem, with the rest of the information', async () => {
+    const error = await toAppError(problemResponse(409, 'STALE_WRITE', { current }));
+
+    expect(error.current).toEqual(current);
+    expect(error.code).toBe('STALE_WRITE');
+    expect(error.status).toBe(409);
+    expect(error.correlationId).toBe('5c0e0b8e-6d57-4f7b-9d0e-0d6a1f6f4c11');
+    expect(error.retryable).toBe(false);
+  });
+
+  it('keeps it also from an already parsed problem (a WebSocket error frame)', () => {
+    const error = problemToAppError({ code: 'STALE_WRITE', current }, 409);
+
+    expect(error.current).toEqual(current);
+  });
+
+  it('has no current when the problem brings none', async () => {
+    const error = await toAppError(problemResponse(409, 'STALE_WRITE'));
+
+    expect(error.current).toBeUndefined();
+  });
+
+  it('still never exposes the technical detail of the server', async () => {
+    const error = await toAppError(problemResponse(409, 'STALE_WRITE', { current }));
+
+    expect(JSON.stringify(error)).not.toContain('technical detail');
+  });
+
+  it('can be built with a current', () => {
+    const error = new AppError({ kind: 'http', code: 'STALE_WRITE', retryable: false, current });
+
+    expect(error.current).toBe(current);
   });
 });

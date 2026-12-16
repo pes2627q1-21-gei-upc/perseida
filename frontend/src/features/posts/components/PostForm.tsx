@@ -1,13 +1,17 @@
 import { zodResolver } from '@hookform/resolvers/zod';
-import { useState } from 'react';
+import { Plus, X } from 'phosphor-react-native';
+import { type ReactNode, useState } from 'react';
 import { Controller, useForm, useWatch } from 'react-hook-form';
 import { useTranslation } from 'react-i18next';
-import { StyleSheet, Text, TextInput, View } from 'react-native';
+import { Image, StyleSheet, Text, TextInput, View } from 'react-native';
 import { z } from 'zod';
 
+import { useAnnounceOnIos } from '../../../shared/a11y/useAnnounceOnIos';
 import { errorMessage, isAppError } from '../../../shared/errors';
-import { useTheme } from '../../../shared/theme';
+import { iconSizes, useTheme } from '../../../shared/theme';
 import { GelButton, QuietButton } from '../../../shared/ui';
+import type { PostImage } from '../api/posts';
+import { pickPostImage } from '../postImage';
 
 /** Same limit as the API (TG-628 criterion 1); the server stays the real check. */
 export const POST_MAX_LENGTH = 1000;
@@ -40,17 +44,23 @@ interface Props {
   /** `create` empties the field after publishing; `edit` starts with the current text. */
   mode: 'create' | 'edit';
   initialText?: string;
-  /** Sends the text as typed; the server trims it. A rejection keeps the text in the field. */
-  onSubmit: (text: string) => Promise<unknown>;
+  /**
+   * Sends the text as typed (the server trims it) and, when creating, the photo picked, if
+   * any (TG-96). A rejection keeps the text and the photo in the form.
+   */
+  onSubmit: (text: string, image?: PostImage) => Promise<unknown>;
   /** Edit only: leaves the form without saving. */
   onCancel?: () => void;
+  /** Drawn between the photo block and the action row (TG-943), e.g. an event selector. */
+  children?: ReactNode;
 }
 
-export function PostForm({ mode, initialText = '', onSubmit, onCancel }: Props) {
+export function PostForm({ mode, initialText = '', onSubmit, onCancel, children }: Props) {
   const { t } = useTranslation();
   const { colors, radii, spacing, touch, typography } = useTheme();
   const [focused, setFocused] = useState(false);
   const [failure, setFailure] = useState<FormFailure | null>(null);
+  const [image, setImage] = useState<PostImage | undefined>(undefined);
   const { control, handleSubmit, reset, setError, formState } = useForm<FormValues>({
     resolver: zodResolver(schema),
     defaultValues: { text: initialText },
@@ -60,12 +70,18 @@ export function PostForm({ mode, initialText = '', onSubmit, onCancel }: Props) 
   const tooLong = length > POST_MAX_LENGTH;
   const fieldCode = tooLong ? 'POST_TEXT_TOO_LONG' : formState.errors.text?.message;
   const fieldError = fieldCode ? errorMessage(t, fieldCode, false) : '';
+  const failureText = failure ? errorMessage(t, failure.code, failure.retryable) : undefined;
+  useAnnounceOnIos(failureText);
+  useAnnounceOnIos(fieldError || undefined);
 
   const submit = handleSubmit(async ({ text }) => {
     setFailure(null);
     try {
-      await onSubmit(text);
-      if (mode === 'create') reset({ text: '' });
+      await (image ? onSubmit(text, image) : onSubmit(text));
+      if (mode === 'create') {
+        reset({ text: '' });
+        setImage(undefined);
+      }
     } catch (error) {
       if (isAppError(error) && TEXT_CODES.includes(error.code)) {
         setError('text', { message: error.code });
@@ -76,6 +92,13 @@ export function PostForm({ mode, initialText = '', onSubmit, onCancel }: Props) 
       }
     }
   });
+
+  const addPhoto = async () => {
+    setFailure(null);
+    const picked = await pickPostImage();
+    if (picked.kind === 'picked') setImage(picked.image);
+    else if (picked.kind === 'tooLarge') setFailure({ code: 'IMAGE_TOO_LARGE', retryable: false });
+  };
 
   return (
     <View style={{ gap: spacing.sm }}>
@@ -131,10 +154,34 @@ export function PostForm({ mode, initialText = '', onSubmit, onCancel }: Props) 
           {`${length}/${POST_MAX_LENGTH}`}
         </Text>
       </View>
+      {mode === 'create' && !image && (
+        // A wide button of its own: the parent stretches it to the full width of the form.
+        <QuietButton
+          label={t('posts.form.addPhoto')}
+          icon={<Plus size={iconSizes.md} color={colors.text.primary} />}
+          onPress={() => void addPhoto()}
+        />
+      )}
+      {image && (
+        <View style={[styles.row, { gap: spacing.md }]}>
+          <Image
+            source={{ uri: image.uri }}
+            accessibilityLabel={t('posts.form.photoPreview')}
+            style={[
+              styles.thumbnail,
+              { borderRadius: radii.md, borderColor: colors.surface.glassBorder },
+            ]}
+          />
+          <QuietButton
+            label={t('posts.form.removePhoto')}
+            icon={<X size={iconSizes.md} color={colors.text.primary} />}
+            onPress={() => setImage(undefined)}
+          />
+        </View>
+      )}
+      {children}
       <View style={[styles.row, styles.actions, { gap: spacing.md }]}>
-        {mode === 'edit' && onCancel && (
-          <QuietButton label={t('posts.form.cancel')} onPress={onCancel} />
-        )}
+        {onCancel && <QuietButton label={t('posts.form.cancel')} onPress={onCancel} />}
         <GelButton
           label={t(mode === 'create' ? 'posts.form.publish' : 'posts.form.save')}
           onPress={() => void submit()}
@@ -142,9 +189,14 @@ export function PostForm({ mode, initialText = '', onSubmit, onCancel }: Props) 
           disabled={length === 0 || tooLong}
         />
       </View>
-      {failure && (
-        <Text accessibilityRole="alert" style={[typography.body, { color: colors.state.danger }]}>
-          {errorMessage(t, failure.code, failure.retryable)}
+      {failureText && (
+        <Text
+          accessibilityRole="alert"
+          accessibilityLiveRegion="polite"
+          // Stryker disable next-line ArrayDeclaration,ObjectLiteral: purely visual
+          style={[typography.body, { color: colors.state.danger }]}
+        >
+          {failureText}
         </Text>
       )}
     </View>
@@ -155,5 +207,6 @@ const styles = StyleSheet.create({
   input: { width: '100%' },
   row: { flexDirection: 'row', alignItems: 'center' },
   grow: { flex: 1 },
-  actions: { justifyContent: 'flex-end' },
+  actions: { justifyContent: 'flex-end', flexWrap: 'wrap' },
+  thumbnail: { width: 96, height: 96, borderWidth: 1 },
 });

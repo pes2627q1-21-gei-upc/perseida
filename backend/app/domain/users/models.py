@@ -5,13 +5,19 @@ from enum import StrEnum
 from pydantic import BaseModel, ConfigDict, field_validator
 
 from app.domain.shared.account import AccountStatus as AccessStatus
-from app.domain.shared.errors import ValidationError
+from app.domain.shared.errors import ConflictError, ValidationError
 from app.domain.shared.language import Language
-from app.domain.shared.text import clean_text, safe_https_url
+from app.domain.shared.text import (
+    clean_text,
+    clean_user_text,
+    has_visible_text,
+    safe_https_url,
+)
 
 # Same limits as the columns of ``users`` (infrastructure/users/tables.py).
 EMAIL_MAX_LENGTH = 320
 DISPLAY_NAME_MAX_LENGTH = 255
+SUSPENSION_REASON_MAX_LENGTH = 500
 
 
 class Role(StrEnum):
@@ -47,6 +53,9 @@ class User(BaseModel):
     created_at: datetime
     last_login_at: datetime
     deleted_at: datetime | None = None
+    suspension_reason: str | None = None
+    suspended_at: datetime | None = None
+    suspended_by: uuid.UUID | None = None
 
     @field_validator("email")
     @classmethod
@@ -99,6 +108,63 @@ class User(BaseModel):
         """Return the account with ``preferred_language`` set to ``language``."""
         return self.model_copy(update={"preferred_language": language})
 
+    def suspend(self, reason: str, by: uuid.UUID, at: datetime) -> User:
+        """Return the account suspended by ``by`` at ``at`` for ``reason``.
+
+        Rules are checked in this order: deleted or banned, already suspended,
+        suspending oneself, suspending an admin, and finally the reason (1-500
+        characters once trimmed).
+
+        Raises:
+            ConflictError: ACCOUNT_NOT_SUSPENDABLE, ACCOUNT_ALREADY_SUSPENDED,
+                CANNOT_SUSPEND_SELF or CANNOT_SUSPEND_ADMIN.
+            ValidationError: the reason is empty or too long.
+        """
+        self._require_suspendable()
+        if self.status is AccountStatus.SUSPENDED:
+            raise ConflictError(
+                "ACCOUNT_ALREADY_SUSPENDED", "The account is already suspended"
+            )
+        if by == self.id:
+            raise ConflictError(
+                "CANNOT_SUSPEND_SELF", "An account cannot suspend itself"
+            )
+        if self.role is Role.ADMIN:
+            raise ConflictError("CANNOT_SUSPEND_ADMIN", "An admin cannot be suspended")
+        return self.model_copy(
+            update={
+                "status": AccountStatus.SUSPENDED,
+                "suspension_reason": _clean_suspension_reason(reason),
+                "suspended_at": at,
+                "suspended_by": by,
+            }
+        )
+
+    def reactivate(self) -> User:
+        """Return the account active again, with the suspension data cleared.
+
+        Idempotent on an active account.
+
+        Raises:
+            ConflictError: ACCOUNT_NOT_SUSPENDABLE if it is deleted or banned.
+        """
+        self._require_suspendable()
+        return self.model_copy(
+            update={
+                "status": AccountStatus.ACTIVE,
+                "suspension_reason": None,
+                "suspended_at": None,
+                "suspended_by": None,
+            }
+        )
+
+    def _require_suspendable(self) -> None:
+        if self.is_deleted or self.status is AccountStatus.BANNED:
+            raise ConflictError(
+                "ACCOUNT_NOT_SUSPENDABLE",
+                "A deleted or banned account cannot be suspended or reactivated",
+            )
+
     @classmethod
     def create(
         cls,
@@ -121,3 +187,19 @@ class User(BaseModel):
             created_at=now,
             last_login_at=now,
         )
+
+
+def _clean_suspension_reason(reason: str) -> str:
+    # Text written by a person (ADR-0024): line breaks are kept, dangerous invisible
+    # characters are dropped, and it is never cut, so too long is an error.
+    cleaned = clean_user_text(reason)
+    if not has_visible_text(cleaned):
+        raise ValidationError(
+            "SUSPENSION_REASON_EMPTY", "The suspension reason must not be empty"
+        )
+    if len(cleaned) > SUSPENSION_REASON_MAX_LENGTH:
+        raise ValidationError(
+            "SUSPENSION_REASON_TOO_LONG",
+            f"The suspension reason is over {SUSPENSION_REASON_MAX_LENGTH} characters",
+        )
+    return cleaned

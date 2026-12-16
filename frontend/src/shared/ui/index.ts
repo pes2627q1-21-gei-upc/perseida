@@ -1,3 +1,5 @@
+export { ActionIconButton } from './ActionIconButton';
+export { Avatar } from './Avatar';
 export { GelButton } from './GelButton';
 export { GelChip } from './GelChip';
 export { GelIconButton } from './GelIconButton';
@@ -7,5 +9,8 @@ export { QuietButton } from './QuietButton';
 export { SkyBackground } from './SkyBackground';
 export { StatusPanel, type StatusPanelProps, type StatusTexts } from './StatusPanel';
 export { TopBar } from './TopBar';
+export { useKeyboardInset } from './useKeyboardInset';
+export { useCalmMotion } from './useCalmMotion';
 export { useReduceTransparency } from './useReduceTransparency';
 export { ConfirmDialog } from './ConfirmDialog';
+export { StatefulGlassList, type StatefulGlassListTexts } from './StatefulGlassList';

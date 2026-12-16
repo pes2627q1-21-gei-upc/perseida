@@ -47,6 +47,7 @@ from app.infrastructure.auth.google_verifier import (
 from app.infrastructure.auth.jwt_codec import JwtTokenCodec
 from app.infrastructure.auth.redis_session_store import RedisSessionStore
 from app.infrastructure.cache.redis_pubsub import RedisPubSub
+from app.infrastructure.cache.redis_subscriptions import RedisSubscriptions
 from app.infrastructure.persistence.config import DatabaseSettings
 from app.infrastructure.users.account_gateway import UserAccountGateway
 from app.infrastructure.users.dependencies import build_user_service
@@ -123,6 +124,7 @@ async def client(
         # The events endpoints (criterion 5) read the cache; no source is called.
         app.state.event_sources = []
         app.state.redis = redis
+        app.state.redis_subscriptions = RedisSubscriptions(redis, queue_size=100)
         app.state.cache_default_ttl_seconds = 60
         app.state.auth_service = AuthService(
             GoogleJwksVerifier(google, [CLIENT_ID]),
@@ -208,9 +210,11 @@ ANY_ID = str(uuid.uuid7())
         ("GET", f"{OUTINGS}/{ANY_ID}"),
         ("PATCH", f"{OUTINGS}/{ANY_ID}"),
         ("DELETE", f"{OUTINGS}/{ANY_ID}"),
+        ("PUT", f"{OUTINGS}/{ANY_ID}/participation"),
+        ("DELETE", f"{OUTINGS}/{ANY_ID}/participation"),
     ],
     # ANY_ID changes on every import: the ids must not depend on it (xdist).
-    ids=["create", "list", "get", "patch", "delete"],
+    ids=["create", "list", "get", "patch", "delete", "join", "leave"],
 )
 async def test_every_endpoint_requires_a_session(
     client: AsyncClient, method: str, path: str
@@ -348,14 +352,65 @@ async def test_list_filters_by_event_and_by_mine(
         client, biel, starts_at=_iso(soon), ends_at=_iso(soon + timedelta(hours=1))
     )
 
-    everything = await client.get(OUTINGS, headers=anna)
+    everything = await client.get(OUTINGS, params={"limit": 50}, headers=anna)
     by_event = await client.get(OUTINGS, params={"event_id": event_id}, headers=anna)
     mine = await client.get(OUTINGS, params={"mine": "true"}, headers=biel)
 
-    ids = [outing["id"] for outing in everything.json()]
+    ids = [outing["id"] for outing in everything.json()["outings"]]
     assert ids.index(of_biel["id"]) < ids.index(linked["id"])
-    assert [outing["id"] for outing in by_event.json()] == [linked["id"]]
-    assert [outing["id"] for outing in mine.json()] == [of_biel["id"]]
+    assert [outing["id"] for outing in by_event.json()["outings"]] == [linked["id"]]
+    assert [outing["id"] for outing in mine.json()["outings"]] == [of_biel["id"]]
+
+
+async def test_list_is_paginated_by_a_keyset_cursor(client: AsyncClient) -> None:
+    # TG-644: limit + cursor, next_cursor null a l'ultima pagina
+    headers = await login_headers(client)
+    start = datetime.now(UTC) + timedelta(days=500)
+    created = [
+        await _create(
+            client,
+            headers,
+            starts_at=_iso(start + timedelta(hours=hour)),
+            ends_at=_iso(start + timedelta(hours=hour + 1)),
+        )
+        for hour in range(3)
+    ]
+
+    first = await client.get(
+        OUTINGS, params={"mine": "true", "limit": 2}, headers=headers
+    )
+    second = await client.get(
+        OUTINGS,
+        params={"mine": "true", "limit": 2, "cursor": first.json()["next_cursor"]},
+        headers=headers,
+    )
+
+    assert first.status_code == 200
+    assert [o["id"] for o in first.json()["outings"]] == [c["id"] for c in created[:2]]
+    assert isinstance(first.json()["next_cursor"], str)
+    assert [o["id"] for o in second.json()["outings"]] == [created[2]["id"]]
+    assert second.json()["next_cursor"] is None
+
+
+@pytest.mark.parametrize("limit", [0, 51])
+async def test_list_with_a_limit_out_of_range_is_422(
+    client: AsyncClient, limit: int
+) -> None:
+    # TG-644: limit acotat (1-50)
+    headers = await login_headers(client)
+
+    response = await client.get(OUTINGS, params={"limit": limit}, headers=headers)
+
+    assert_problem(response, 422, "VALIDATION_ERROR")
+
+
+async def test_list_with_an_invalid_cursor_is_422(client: AsyncClient) -> None:
+    # TG-644: cursor que l'API no ha emes
+    headers = await login_headers(client)
+
+    response = await client.get(OUTINGS, params={"cursor": "nope"}, headers=headers)
+
+    assert_problem(response, 422, "INVALID_CURSOR")
 
 
 async def test_get_returns_the_detail_with_the_author(client: AsyncClient) -> None:
@@ -367,7 +422,8 @@ async def test_get_returns_the_detail_with_the_author(client: AsyncClient) -> No
     response = await client.get(f"{OUTINGS}/{created['id']}", headers=biel)
 
     assert response.status_code == 200
-    assert response.json() == created
+    # TG-668: is_participant is relative to who asks (Biel has not joined)
+    assert response.json() == {**created, "is_participant": False}
 
 
 async def test_get_of_an_unknown_outing_is_404(client: AsyncClient) -> None:
@@ -521,7 +577,7 @@ async def test_the_list_shows_the_place(client: AsyncClient) -> None:
 
     response = await client.get(OUTINGS, params={"mine": "true"}, headers=headers)
 
-    shown = [item for item in response.json() if item["id"] == created["id"]]
+    shown = [item for item in response.json()["outings"] if item["id"] == created["id"]]
     assert [item["place"] for item in shown] == [LIBRARY]
 
 
@@ -606,3 +662,312 @@ async def test_patch_of_the_location_alone_clears_the_place(
 
     assert response.json()["place"] is None
     assert fetched.json()["place"] is None
+
+
+# --- TG-668 (PR 3): participants ------------------------------------------------
+
+OUTING_AUTHOR_CANNOT_LEAVE = "OUTING_AUTHOR_CANNOT_LEAVE"
+
+
+def _participation(outing: dict[str, Any]) -> str:
+    return f"{OUTINGS}/{outing['id']}/participation"
+
+
+async def test_create_makes_the_author_a_participant(client: AsyncClient) -> None:
+    anna = await login_headers(client, "Anna")
+
+    created = await _create(client, anna)
+
+    assert created["is_participant"] is True
+    assert (await client.get(f"{OUTINGS}/{created['id']}", headers=anna)).json()[
+        "is_participant"
+    ] is True
+
+
+async def test_join_is_201_then_200_and_the_outing_shows_it(
+    client: AsyncClient,
+) -> None:
+    anna = await login_headers(client, "Anna")
+    biel = await login_headers(client, "Biel")
+    created = await _create(client, anna)
+
+    first = await client.put(_participation(created), headers=biel)
+    again = await client.put(_participation(created), headers=biel)
+
+    assert first.status_code == 201
+    assert again.status_code == 200
+    assert first.content == b"" and again.content == b""
+    seen = await client.get(f"{OUTINGS}/{created['id']}", headers=biel)
+    assert seen.json()["is_participant"] is True
+
+
+async def test_is_participant_depends_on_who_asks_in_the_list(
+    client: AsyncClient,
+) -> None:
+    anna = await login_headers(client, "Anna")
+    biel = await login_headers(client, "Biel")
+    created = await _create(client, anna)
+    await client.put(_participation(created), headers=biel)
+    other = await login_headers(client, "Cesc")
+
+    def flag(listed: Response) -> bool:
+        listing: list[dict[str, Any]] = listed.json()["outings"]
+        mine = next(o for o in listing if o["id"] == created["id"])
+        return bool(mine["is_participant"])
+
+    assert flag(await client.get(OUTINGS, headers=biel)) is True
+    assert flag(await client.get(OUTINGS, headers=anna)) is True
+    assert flag(await client.get(OUTINGS, headers=other)) is False
+
+
+async def test_patch_response_carries_is_participant(client: AsyncClient) -> None:
+    anna = await login_headers(client, "Anna")
+    created = await _create(client, anna)
+
+    response = await client.patch(
+        f"{OUTINGS}/{created['id']}", json={"title": "Nou títol"}, headers=anna
+    )
+
+    assert response.status_code == 200
+    assert response.json()["is_participant"] is True
+
+
+async def test_leave_is_204_and_idempotent(client: AsyncClient) -> None:
+    anna = await login_headers(client, "Anna")
+    biel = await login_headers(client, "Biel")
+    created = await _create(client, anna)
+    await client.put(_participation(created), headers=biel)
+
+    first = await client.delete(_participation(created), headers=biel)
+    again = await client.delete(_participation(created), headers=biel)
+
+    assert first.status_code == 204
+    assert again.status_code == 204
+    seen = await client.get(f"{OUTINGS}/{created['id']}", headers=biel)
+    assert seen.json()["is_participant"] is False
+
+
+async def test_the_author_cannot_leave_her_own_outing(client: AsyncClient) -> None:
+    anna = await login_headers(client, "Anna")
+    created = await _create(client, anna)
+
+    response = await client.delete(_participation(created), headers=anna)
+
+    assert_problem(response, 409, OUTING_AUTHOR_CANNOT_LEAVE)
+    seen = await client.get(f"{OUTINGS}/{created['id']}", headers=anna)
+    assert seen.json()["is_participant"] is True
+
+
+async def test_the_author_joining_again_is_200(client: AsyncClient) -> None:
+    anna = await login_headers(client, "Anna")
+    created = await _create(client, anna)
+
+    response = await client.put(_participation(created), headers=anna)
+
+    assert response.status_code == 200
+
+
+@pytest.mark.parametrize("method", ["PUT", "DELETE"])
+async def test_participation_of_an_unknown_outing_is_404(
+    client: AsyncClient, method: str
+) -> None:
+    headers = await login_headers(client)
+
+    response = await client.request(
+        method, f"{OUTINGS}/{uuid.uuid7()}/participation", headers=headers
+    )
+
+    assert_problem(response, 404, OUTING_NOT_FOUND)
+
+
+@pytest.mark.parametrize("method", ["PUT", "DELETE"])
+async def test_participation_with_a_malformed_id_is_422(
+    client: AsyncClient, method: str
+) -> None:
+    headers = await login_headers(client)
+
+    response = await client.request(
+        method, f"{OUTINGS}/not-a-uuid/participation", headers=headers
+    )
+
+    assert response.status_code == 422
+
+
+async def test_deleting_the_outing_removes_its_participants(
+    client: AsyncClient, connection: AsyncConnection
+) -> None:
+    anna = await login_headers(client, "Anna")
+    biel = await login_headers(client, "Biel")
+    created = await _create(client, anna)
+    await client.put(_participation(created), headers=biel)
+
+    deleted = await client.delete(f"{OUTINGS}/{created['id']}", headers=anna)
+
+    assert deleted.status_code == 204
+    left = await connection.execute(
+        text("SELECT count(*) FROM outing_participants WHERE outing_id = :id"),
+        {"id": uuid.UUID(created["id"])},
+    )
+    assert left.scalar_one() == 0
+
+
+# --- last-write-wins and client_id (TG-66, tasca 787) ---------------------------
+
+
+def _assert_stale(response: Response) -> Any:
+    assert_problem(response, 409, "STALE_WRITE")
+    problem = response.json()
+    assert {"type", "title", "status", "detail", "code"} <= set(problem)
+    assert problem["status"] == 409
+    return problem["current"]
+
+
+def _before(stamp: str, minutes: int = 1) -> str:
+    return _iso(datetime.fromisoformat(stamp) - timedelta(minutes=minutes))
+
+
+async def test_tg66_patch_with_a_newer_client_time_keeps_it(
+    client: AsyncClient,
+) -> None:
+    anna = await login_headers(client)
+    created = await _create(client, anna)
+    client_time = datetime.now(UTC)
+
+    response = await client.patch(
+        f"{OUTINGS}/{created['id']}",
+        json={"title": "Editat sense connexió", "client_updated_at": _iso(client_time)},
+        headers=anna,
+    )
+
+    assert response.status_code == 200, response.text
+    assert response.json()["title"] == "Editat sense connexió"
+    assert datetime.fromisoformat(response.json()["updated_at"]) == client_time
+
+
+async def test_tg66_patch_with_an_older_client_time_is_409_with_the_current_outing(
+    client: AsyncClient,
+) -> None:
+    anna = await login_headers(client)
+    created = await _create(client, anna)
+
+    stale = await client.patch(
+        f"{OUTINGS}/{created['id']}",
+        json={"title": "Antic", "client_updated_at": _before(created["updated_at"])},
+        headers=anna,
+    )
+
+    current = _assert_stale(stale)
+    shown = await client.get(f"{OUTINGS}/{created['id']}", headers=anna)
+    assert current == shown.json()
+    assert shown.json()["title"] == created["title"]
+
+
+async def test_tg66_delete_with_an_older_client_time_is_409_with_the_current_outing(
+    client: AsyncClient,
+) -> None:
+    anna = await login_headers(client)
+    created = await _create(client, anna)
+
+    stale = await client.delete(
+        f"{OUTINGS}/{created['id']}",
+        params={"client_updated_at": _before(created["updated_at"])},
+        headers=anna,
+    )
+
+    current = _assert_stale(stale)
+    shown = await client.get(f"{OUTINGS}/{created['id']}", headers=anna)
+    assert shown.status_code == 200
+    assert current == shown.json()
+
+
+async def test_tg66_delete_with_a_newer_client_time_is_204(
+    client: AsyncClient,
+) -> None:
+    anna = await login_headers(client)
+    created = await _create(client, anna)
+
+    response = await client.delete(
+        f"{OUTINGS}/{created['id']}",
+        params={"client_updated_at": _iso(datetime.now(UTC))},
+        headers=anna,
+    )
+
+    assert response.status_code == 204
+    gone = await client.get(f"{OUTINGS}/{created['id']}", headers=anna)
+    assert_problem(gone, 404, OUTING_NOT_FOUND)
+
+
+async def test_tg66_delete_with_a_client_time_without_zone_is_422(
+    client: AsyncClient,
+) -> None:
+    anna = await login_headers(client)
+    created = await _create(client, anna)
+
+    response = await client.delete(
+        f"{OUTINGS}/{created['id']}",
+        params={"client_updated_at": "2026-12-04T12:00:00"},
+        headers=anna,
+    )
+
+    assert_problem(response, 422, "VALIDATION_ERROR")
+    still = await client.get(f"{OUTINGS}/{created['id']}", headers=anna)
+    assert still.status_code == 200
+
+
+@pytest.mark.parametrize("method", ["PATCH", "DELETE"])
+async def test_tg66_someone_else_gets_403_before_last_write_wins(
+    client: AsyncClient, method: str
+) -> None:
+    anna = await login_headers(client, "Anna")
+    biel = await login_headers(client, "Biel")
+    created = await _create(client, anna)
+    old = _before(created["updated_at"], minutes=60)
+
+    response = await client.request(
+        method,
+        f"{OUTINGS}/{created['id']}",
+        json={"title": "Meva", "client_updated_at": old} if method == "PATCH" else None,
+        params={"client_updated_at": old} if method == "DELETE" else None,
+        headers=biel,
+    )
+
+    assert_problem(response, 403, OUTING_FORBIDDEN)
+
+
+async def test_tg66_a_repeated_post_with_the_same_client_id_is_201_with_one_outing(
+    client: AsyncClient, connection: AsyncConnection
+) -> None:
+    anna = await login_headers(client)
+    client_id = str(uuid.uuid4())
+
+    first = await client.post(OUTINGS, json=body(client_id=client_id), headers=anna)
+    second = await client.post(OUTINGS, json=body(client_id=client_id), headers=anna)
+
+    assert first.status_code == 201, first.text
+    assert second.status_code == 201, second.text
+    assert second.json()["id"] == first.json()["id"]
+    assert "client_id" not in second.json()
+    stored = await connection.execute(
+        text("SELECT count(*) FROM outings WHERE client_id = :client_id"),
+        {"client_id": uuid.UUID(client_id)},
+    )
+    assert stored.scalar_one() == 1
+    participants = await connection.execute(
+        text("SELECT count(*) FROM outing_participants WHERE outing_id = :id"),
+        {"id": uuid.UUID(first.json()["id"])},
+    )
+    assert participants.scalar_one() == 1
+
+
+async def test_tg66_the_same_client_id_of_two_authors_makes_two_outings(
+    client: AsyncClient,
+) -> None:
+    anna = await login_headers(client, "Anna")
+    biel = await login_headers(client, "Biel")
+    client_id = str(uuid.uuid4())
+
+    mine = await client.post(OUTINGS, json=body(client_id=client_id), headers=anna)
+    theirs = await client.post(OUTINGS, json=body(client_id=client_id), headers=biel)
+
+    assert mine.status_code == theirs.status_code == 201
+    assert mine.json()["id"] != theirs.json()["id"]

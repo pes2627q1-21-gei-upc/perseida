@@ -1,5 +1,7 @@
+import logging
 from unittest.mock import AsyncMock
 
+import pytest
 from pydantic import BaseModel, TypeAdapter
 
 from app.application.shared.cache import get_or_load
@@ -63,13 +65,19 @@ async def test_tg146_empty_cache_is_not_an_error() -> None:
     assert await get_or_load(cache, "apod:today", load, ADAPTER) == Item(name="apod")
 
 
-async def test_tg146_invalid_cached_value_is_a_miss_and_is_overwritten() -> None:
+async def test_tg146_invalid_cached_value_warning_redacts_the_cache_key(
+    caplog: pytest.LogCaptureFixture,
+) -> None:
     cache = FakeCache()
-    await cache.set("apod:today", '{"title":"old model"}')
+    key = "eclipse:local:2026-08-12:41.4:2.2"
+    await cache.set(key, '{"title":"old model"}')
     load = AsyncMock(return_value=Item(name="apod"))
 
-    result = await get_or_load(cache, "apod:today", load, ADAPTER)
+    with caplog.at_level(logging.WARNING):
+        result = await get_or_load(cache, key, load, ADAPTER)
 
     assert result == Item(name="apod")
     load.assert_awaited_once()
-    assert cache.values == {"apod:today": '{"name":"apod"}'}
+    assert cache.values == {key: '{"name":"apod"}'}
+    assert "Invalid cached value" in caplog.text
+    assert key not in caplog.text

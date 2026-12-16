@@ -2,8 +2,10 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useEffect } from 'react';
 import { AppState } from 'react-native';
 
+import { offlineAware } from '../../../shared/api/offlineAware';
 import type { AppError } from '../../../shared/errors';
 import type { Language } from '../../../shared/i18n';
+import { sendOrQueue } from '../../offline/sendOrQueue';
 import {
   answerQuizToday,
   getQuizToday,
@@ -11,6 +13,7 @@ import {
   type QuizResult,
   type QuizToday,
 } from '../api/quiz';
+import { achievementKeys } from '../../achievements/hooks/useMyAchievements';
 
 export const quizKeys = {
   all: ['quiz'] as const,
@@ -24,7 +27,7 @@ export const QUESTION_CHANGED_CODES: ReadonlySet<string> = new Set([
 ]);
 
 /** After these errors the cached question is out of date and is loaded again. */
-const RELOAD_CODES: ReadonlySet<string> = new Set([
+export const RELOAD_CODES: ReadonlySet<string> = new Set([
   ...QUESTION_CHANGED_CODES,
   'QUIZ_ALREADY_ANSWERED',
 ]);
@@ -50,14 +53,16 @@ function utcToday(): string {
  * foreground on another day (timers do not run in the background).
  */
 export function useQuizToday(lang: Language) {
-  const query = useQuery<QuizToday, AppError>({
-    queryKey: quizKeys.today(lang),
-    queryFn: () => getQuizToday(lang),
-    staleTime: FIVE_MINUTES_MS,
-    // One retry, and only when the error is transient (network, 408, 429, 5xx).
-    retry: (failureCount, error) => failureCount < 1 && error.retryable,
-    refetchInterval: () => msUntilNextUtcDay() + NEW_DAY_MARGIN_MS,
-  });
+  const query = offlineAware(
+    useQuery<QuizToday, AppError>({
+      queryKey: quizKeys.today(lang),
+      queryFn: () => getQuizToday(lang),
+      staleTime: FIVE_MINUTES_MS,
+      // One retry, and only when the error is transient (network, 408, 429, 5xx).
+      retry: (failureCount, error) => failureCount < 1 && error.retryable,
+      refetchInterval: () => msUntilNextUtcDay() + NEW_DAY_MARGIN_MS,
+    }),
+  );
   const { data, refetch } = query;
 
   useEffect(() => {
@@ -74,12 +79,23 @@ export function useQuizToday(lang: Language) {
  * Sends the answer. On success the result goes into the cached question, so the screen
  * shows it without a new request; the other languages are marked stale. After
  * QUIZ_EXPIRED, QUIZ_QUESTION_MISMATCH or QUIZ_ALREADY_ANSWERED the question is reloaded.
+ * Without connection, or when the call fails for the network, the answer goes to the outbox and
+ * resolves null (TG-66): the result comes when the outbox sends it, and the screen says so.
  */
 export function useAnswerQuiz(lang: Language) {
   const client = useQueryClient();
-  return useMutation<QuizResult, AppError, QuizAnswer>({
-    mutationFn: (answer) => answerQuizToday(lang, answer),
+  return useMutation<QuizResult | null, AppError, QuizAnswer>({
+    // Also offline: then it goes to the outbox instead of waiting paused.
+    networkMode: 'always',
+    mutationFn: (answer) =>
+      sendOrQueue(
+        client,
+        { kind: 'quiz.answer', resourceKey: answer.questionId, payload: { lang, ...answer } },
+        () => answerQuizToday(lang, answer),
+        false,
+      ),
     onSuccess: (result) => {
+      if (result === null) return;
       client.setQueryData<QuizToday>(quizKeys.today(lang), (today) =>
         today ? { ...today, result } : today,
       );
@@ -87,6 +103,8 @@ export function useAnswerQuiz(lang: Language) {
         queryKey: quizKeys.all,
         predicate: (query) => query.queryKey[2] !== lang,
       });
+      // The quiz fites count it now: the profile, still mounted, reads them again (TG-862).
+      void client.invalidateQueries({ queryKey: achievementKeys.mine() });
     },
     onError: (error) => {
       if (RELOAD_CODES.has(error.code)) void client.invalidateQueries({ queryKey: quizKeys.all });

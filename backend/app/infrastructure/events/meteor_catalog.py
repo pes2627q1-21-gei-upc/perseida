@@ -4,6 +4,13 @@
 from Table 5 (Working List of Visual Meteor Showers) of the IMO Meteor Shower
 Calendar of that year. A ZHR given as "80+" is stored as 80. Add a year by
 copying its calendar; the dates of a shower change from year to year.
+
+The IMO table gives the radiant as RA/Dec only (degrees, J2000-like reference
+position at the maximum), so ``radiant_constellation`` was derived from it with
+Skyfield's constellation map (IAU boundaries), once, and stored. One exception,
+decided by the team: the Perseid radiant (RA 48, Dec +58) falls on the
+Perseus/Cassiopeia border and the map returns Cassiopeia, but the shower is
+named for and attributed to Perseus, so it is stored as ``Per``.
 """
 
 import asyncio
@@ -17,6 +24,7 @@ from pydantic import BaseModel
 from pydantic import ValidationError as PydanticValidationError
 
 from app.domain.events.models import EventCategory, EventDraft, EventSourceName
+from app.domain.events.technical_data import ActivityPeriod, MeteorShowerTechnicalData
 from app.domain.shared.errors import DomainError
 from app.domain.shared.text import safe_https_url
 
@@ -34,6 +42,11 @@ class _Shower(BaseModel):
     end: date
     peak: date
     zhr: int
+    radiant_constellation: str
+    radiant_ra_deg: float
+    radiant_dec_deg: float
+    entry_velocity_km_s: float
+    population_index: float
     source_url: str
 
 
@@ -50,6 +63,19 @@ def _summary(shower: _Shower) -> str:
     )
 
 
+def _technical_data(shower: _Shower) -> dict[str, Any]:
+    return MeteorShowerTechnicalData(
+        zhr=shower.zhr,
+        peak=shower.peak,
+        period=ActivityPeriod(start=shower.start, end=shower.end),
+        radiant_constellation=shower.radiant_constellation,
+        radiant_ra=shower.radiant_ra_deg,
+        radiant_dec=shower.radiant_dec_deg,
+        entry_velocity_km_s=shower.entry_velocity_km_s,
+        population_index=shower.population_index,
+    ).model_dump(mode="json")
+
+
 def _to_draft(entry: dict[str, Any]) -> EventDraft | None:
     """Return the draft of ``entry``, or None (logged) if it is incomplete."""
     try:
@@ -63,6 +89,7 @@ def _to_draft(entry: dict[str, Any]) -> EventDraft | None:
             starts_at=datetime.combine(shower.start, time.min, tzinfo=UTC),
             ends_at=datetime.combine(shower.end, _LAST_SECOND, tzinfo=UTC),
             source_url=safe_https_url(shower.source_url),
+            technical_data=_technical_data(shower),
         )
     except PydanticValidationError, DomainError:
         logger.warning("Discarded incomplete meteor shower %s", entry.get("code"))

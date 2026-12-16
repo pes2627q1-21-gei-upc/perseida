@@ -6,24 +6,25 @@ from app.domain.chat.models import (
     ChatCursor,
     ChatMessage,
     ChatRepositoryPage,
+    ChatRoom,
     ChatRoomSummary,
-    EventChatRoom,
+    RoomTarget,
 )
-from app.domain.shared.moderation import ModerationResult
+from app.domain.shared.moderation import ModerationStatus
 
 
 class InMemoryChatRepository:
     def __init__(self) -> None:
-        self.rooms: dict[uuid.UUID, EventChatRoom] = {}
+        self.rooms: dict[RoomTarget, ChatRoom] = {}
         self.messages: list[ChatMessage] = []
 
-    async def require_event(self, event_id: uuid.UUID) -> None:
-        """This fake treats every event as existing."""
+    async def require_target(self, target: RoomTarget) -> None:
+        """This fake treats every event and outing as existing."""
 
-    async def get_or_create_room(self, event_id: uuid.UUID) -> EventChatRoom:
-        if event_id not in self.rooms:
-            self.rooms[event_id] = EventChatRoom.create(event_id=event_id)
-        return self.rooms[event_id]
+    async def get_or_create_room(self, target: RoomTarget) -> ChatRoom:
+        if target not in self.rooms:
+            self.rooms[target] = ChatRoom.create(target=target)
+        return self.rooms[target]
 
     async def find_by_client_id(
         self, author_id: uuid.UUID, client_message_id: uuid.UUID
@@ -46,11 +47,45 @@ class InMemoryChatRepository:
         self.messages.append(message)
         return message
 
+    async def find_approved(
+        self, message_id: uuid.UUID
+    ) -> tuple[ChatMessage, RoomTarget] | None:
+        """TG-81 (#711): the approved, visible message and the target of its room."""
+        for message in self.messages:
+            if (
+                message.id == message_id
+                and message.moderation_status is ModerationStatus.APPROVED
+                and not message.hidden
+            ):
+                return next(
+                    (
+                        (message, target)
+                        for target, room in self.rooms.items()
+                        if room.id == message.room_id
+                    ),
+                    None,
+                )
+        return None
+
     async def page(
-        self, room_id: uuid.UUID, before: ChatCursor | None, limit: int
+        self,
+        room_id: uuid.UUID,
+        before: ChatCursor | None,
+        limit: int,
+        reader_id: uuid.UUID | None = None,
     ) -> ChatRepositoryPage:
+        # TG-81 (#711): the reader sees the approved messages and her own ones.
         newest_first = sorted(
-            (m for m in self.messages if m.room_id == room_id),
+            (
+                m
+                for m in self.messages
+                if m.room_id == room_id
+                and (
+                    reader_id is None
+                    or m.moderation_status is ModerationStatus.APPROVED
+                    or m.author.id == reader_id
+                )
+            ),
             key=lambda m: (m.sent_at, m.id),
             reverse=True,
         )
@@ -69,6 +104,10 @@ class InMemoryChatRepository:
             else None,
         )
 
+    async def member_ids(self, target: RoomTarget) -> list[uuid.UUID]:
+        # Subscriptions and participations live in other ports: nobody here.
+        return []
+
     async def list_rooms_of(self, user_id: uuid.UUID) -> list[ChatRoomSummary]:
         # Subscriptions live in another port: this fake lists every room.
         return [
@@ -82,11 +121,6 @@ class InMemoryChatRepository:
             )
             for room in self.rooms.values()
         ]
-
-
-class ApprovingModerator:
-    async def moderate(self, text: str) -> ModerationResult:
-        return ModerationResult(approved=True)
 
 
 class CountingRateLimiter:

@@ -42,3 +42,28 @@ describe('logout', () => {
     expect((error as AppError).kind).toBe('network');
   });
 });
+
+describe('logout with the device token (TG-73 criterion 15)', () => {
+  it('sends the device token in the body so the server drops that device', async () => {
+    const fetchSpy = jest
+      .spyOn(globalThis, 'fetch')
+      .mockImplementation(async () => new Response(null, { status: 204 }));
+
+    await logout('access-1', 'fcm-token-1');
+
+    const request = fetchSpy.mock.calls[0][0] as Request;
+    expect(request.headers.get('Authorization')).toBe('Bearer access-1');
+    expect(await request.json()).toEqual({ device_token: 'fcm-token-1' });
+  });
+
+  it('sends no body when there is no device token', async () => {
+    const fetchSpy = jest
+      .spyOn(globalThis, 'fetch')
+      .mockImplementation(async () => new Response(null, { status: 204 }));
+
+    await logout('access-1');
+
+    const request = fetchSpy.mock.calls[0][0] as Request;
+    expect(await request.text()).toBe('');
+  });
+});

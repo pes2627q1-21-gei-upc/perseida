@@ -4,6 +4,7 @@ import { Pressable, Text } from 'react-native';
 import { useTheme } from '../../../shared/theme';
 
 interface Props {
+  testID?: string;
   label: string;
   selected: boolean;
   disabled: boolean;
@@ -14,12 +15,13 @@ interface Props {
  * One option of the question, announced as a radio button (TG-61, criterion 9). The
  * selection shows with a filled icon and a thicker rim, not only with colour.
  */
-export function QuizOption({ label, selected, disabled, onPress }: Props) {
+export function QuizOption({ label, selected, disabled, onPress, testID }: Props) {
   const { colors, iconSizes, radii, spacing, touch, typography } = useTheme();
   const Icon = selected ? RadioButton : CircleIcon;
 
   return (
     <Pressable
+      testID={testID}
       accessibilityRole="radio"
       accessibilityLabel={label}
       accessibilityState={{ checked: selected, disabled }}

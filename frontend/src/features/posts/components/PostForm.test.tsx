@@ -1,4 +1,5 @@
 import { fireEvent, render, screen, waitFor } from '@testing-library/react-native';
+import { AccessibilityInfo, Text } from 'react-native';
 
 import { AppError } from '../../../shared/errors';
 import { POST_MAX_LENGTH, PostForm } from './PostForm';
@@ -126,6 +127,43 @@ describe('PostForm (create)', () => {
     expect(field().props.value).toBe('Hola');
   });
 
+  it('reads a failure out on Android and iOS too (TG-858)', async () => {
+    const onSubmit = jest.fn().mockRejectedValue(serverError('EVENT_NOT_FOUND', 404));
+    const announce = jest.spyOn(AccessibilityInfo, 'announceForAccessibility');
+    announce.mockClear();
+    await render(<PostForm mode="create" onSubmit={onSubmit} />);
+    await type('Hola');
+
+    await fireEvent.press(screen.getByRole('button', { name: 'Publica' }));
+
+    const error = await screen.findByText('Aquest esdeveniment ja no existeix.');
+    expect(error.props.accessibilityLiveRegion).toBe('polite');
+    expect(announce).toHaveBeenCalledWith('Aquest esdeveniment ja no existeix.');
+  });
+
+  it('reads a text error out on iOS as soon as the text is too long (TG-858)', async () => {
+    const announce = jest.spyOn(AccessibilityInfo, 'announceForAccessibility');
+    announce.mockClear();
+    await render(<PostForm mode="create" onSubmit={jest.fn()} />);
+
+    await type('a'.repeat(POST_MAX_LENGTH + 1));
+
+    expect(announce).toHaveBeenCalledWith('El text pot tenir com a màxim 1.000 caràcters.');
+  });
+
+  it('reads a text error from the server out on iOS (TG-858)', async () => {
+    const onSubmit = jest.fn().mockRejectedValue(serverError('POST_TEXT_EMPTY', 422));
+    const announce = jest.spyOn(AccessibilityInfo, 'announceForAccessibility');
+    announce.mockClear();
+    await render(<PostForm mode="create" onSubmit={onSubmit} />);
+    await type('​');
+
+    await fireEvent.press(screen.getByRole('button', { name: 'Publica' }));
+
+    await screen.findByText('Escriu alguna cosa abans de publicar.');
+    expect(announce).toHaveBeenCalledWith('Escriu alguna cosa abans de publicar.');
+  });
+
   it('shows a too long text from the server next to the field, not as an alert', async () => {
     const onSubmit = jest.fn().mockRejectedValue(serverError('POST_TEXT_TOO_LONG', 422));
     await render(<PostForm mode="create" onSubmit={onSubmit} />);
@@ -155,10 +193,14 @@ describe('PostForm (create)', () => {
     await waitFor(() => expect(screen.queryByRole('alert')).toBeNull());
   });
 
-  it('offers no cancel when creating, even if it is given one', async () => {
-    await render(<PostForm mode="create" onSubmit={jest.fn()} onCancel={jest.fn()} />);
+  it('offers one cancel control when creating if the caller provides one', async () => {
+    const onCancel = jest.fn();
+    await render(<PostForm mode="create" onSubmit={jest.fn()} onCancel={onCancel} />);
 
-    expect(screen.queryByRole('button', { name: 'Cancel·la' })).toBeNull();
+    const cancel = screen.getByRole('button', { name: 'Cancel·la' });
+    expect(screen.getAllByRole('button', { name: 'Cancel·la' })).toHaveLength(1);
+    await fireEvent.press(cancel);
+    expect(onCancel).toHaveBeenCalledTimes(1);
   });
 
   it('shows a generic message for an unexpected failure', async () => {
@@ -219,5 +261,70 @@ describe('PostForm (edit)', () => {
     expect(await screen.findByRole('alert')).toHaveTextContent(
       'Només qui ha escrit aquesta publicació la pot editar o esborrar.',
     );
+  });
+});
+
+describe('PostForm, photo button and children (TG-943)', () => {
+  const ADD = 'Afegeix una foto';
+
+  // Document-order index of the first host node whose accessibility label or text matches.
+  function order(label: string): number {
+    const labels: string[] = [];
+    const walk = (n: unknown) => {
+      if (!n || typeof n === 'string') return;
+      if (Array.isArray(n)) return n.forEach(walk);
+      const node = n as { props?: Record<string, unknown>; children?: unknown[] };
+      const props = node.props ?? {};
+      labels.push(String(props.accessibilityLabel ?? ''));
+      (node.children ?? []).forEach(walk);
+    };
+    walk(screen.toJSON());
+    return labels.indexOf(label);
+  }
+
+  it('TG-943 create: «Afegeix una foto» is a wide button of its own below the counter', async () => {
+    await render(<PostForm mode="create" onSubmit={jest.fn()} />);
+
+    const add = screen.getByRole('button', { name: ADD });
+    expect(add).toBeOnTheScreen();
+    expect(order('0 de 1000 caràcters')).toBeGreaterThanOrEqual(0);
+    expect(order('0 de 1000 caràcters')).toBeLessThan(order(ADD));
+    expect(order(ADD)).toBeLessThan(order('Publica'));
+  });
+
+  it('TG-943 create: «Publica» is alone in the action row, without the photo button', async () => {
+    await render(<PostForm mode="create" onSubmit={jest.fn()} />);
+
+    const publish = screen.getByRole('button', { name: 'Publica' });
+    const add = screen.getByRole('button', { name: ADD });
+    expect(publish.parent).not.toBe(add.parent);
+    expect(screen.getAllByRole('button')).toHaveLength(2);
+  });
+
+  it('TG-943 edit: has no photo button', async () => {
+    await render(
+      <PostForm mode="edit" initialText="Hola" onSubmit={jest.fn()} onCancel={jest.fn()} />,
+    );
+
+    expect(screen.queryByRole('button', { name: ADD })).toBeNull();
+    expect(screen.getByRole('button', { name: 'Desa' })).toBeOnTheScreen();
+  });
+
+  it('TG-943 draws its children between the photo block and «Publica»', async () => {
+    await render(
+      <PostForm mode="create" onSubmit={jest.fn()}>
+        <Text accessibilityLabel="extra-children">Fill</Text>
+      </PostForm>,
+    );
+
+    expect(screen.getByText('Fill')).toBeOnTheScreen();
+    expect(order(ADD)).toBeLessThan(order('extra-children'));
+    expect(order('extra-children')).toBeLessThan(order('Publica'));
+  });
+
+  it('TG-943 works without children', async () => {
+    await render(<PostForm mode="create" onSubmit={jest.fn()} />);
+
+    expect(screen.getByRole('button', { name: 'Publica' })).toBeOnTheScreen();
   });
 });

@@ -7,8 +7,9 @@ from typing import Protocol
 
 from app.application.shared.error_codes import PUBSUB_UNAVAILABLE
 from app.application.shared.errors import ExternalServiceError
-from app.domain.direct_chat.models import DirectMessage
+from app.domain.direct_chat.models import DirectMessage, DirectMessageKind
 from app.domain.realtime.models import Frame, FrameType, direct_user_channel
+from app.domain.shared.images import media_url
 
 
 class CountedPublisher(Protocol):
@@ -27,7 +28,19 @@ class DirectMessagePubSubBroadcaster:
     async def deliver(
         self, message: DirectMessage, *, recipient_id: uuid.UUID, origin: str | None
     ) -> int:
-        data = message.model_dump(mode="json", exclude={"client_message_id"})
+        # A live message is never hidden (TG-740): the frame keeps its fields.
+        data = message.model_dump(
+            mode="json", exclude={"client_message_id", "hidden", "image_path"}
+        )
+        # Only a photo carries its address: a text message keeps its frame.
+        if message.image_path is not None:
+            data["image_url"] = media_url(message.image_path)
+        # A text message keeps the frame it always had; only the minigame ones
+        # (TG-97) carry their kind and challenge.
+        if message.kind is DirectMessageKind.TEXT:
+            del data["kind"], data["minigame_challenge_id"]
+        # TG-81: only an approved message is delivered; the dump excludes the status
+        data["moderation_status"] = message.moderation_status.value
         frame = Frame(type=FrameType.DM_MESSAGE, payload=data)
         envelope = json.dumps(
             {"from": origin, "frame": frame.model_dump(mode="json", exclude_none=True)}

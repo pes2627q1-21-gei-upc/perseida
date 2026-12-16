@@ -2,6 +2,8 @@
 
 [English](README.md) | **Català** | [Español](README.es.md)
 
+Proves end-to-end (TG-361): Playwright per al panell d'administració a cada PR (job `e2e-admin`, `pnpm e2e:admin`) i fluxos Maestro per a Android al workflow `e2e-mobile`. La [guia local E2E](../obsidian_vault/guies/proves-e2e.md) recull les ordres.
+
 > 🚧 **En construcció.** El projecte és en fase d'incepció/primer sprint. L'estructura i les ordres següents descriuen l'estat **previst** segons la documentació del projecte i poden canviar.
 
 App mòbil i panell d'administració de **Perseida**, una aplicació multiplataforma de divulgació, exploració i seguiment de fenòmens astronòmics, desenvolupada com a projecte de PES (UPC-FIB). Construïda amb **React Native + Expo** i TypeScript. Pensada per a Android i iOS; de moment només es desplega la versió **Android** (APK).
@@ -80,7 +82,7 @@ frontend/
 Ruta `/(app)/quiz` (de moment, accés des de l'inici temporal). Codi a `src/features/quiz/`; contracte de l'API a `obsidian_vault/arquitectura/contracte-quiz.md`.
 
 - **Dades:** `useQuizToday(lang)` demana `GET /api/quiz/today?lang=<idioma de l'app>`; `useAnswerQuiz(lang)` envia `POST /api/quiz/today/answer` i desa el resultat a la pregunta en memòria cau. Una entrada de cache per idioma. Amb la pantalla oberta, la pregunta es torna a demanar just després de mitjanit UTC, i en tornar l'app al primer pla un altre dia.
-- **Pantalla:** la pregunta amb les 4 opcions (botons de ràdio) i un botó d'enviar desactivat fins que es tria una opció i ocupat mentre s'envia. Un cop resposta (o si ja ho estava), el resultat: si s'ha encertat, l'opció correcta i la triada amb paraules i icones, l'explicació i un enllaç a la font. Totes dues vistes tenen un botó «Torna a l'inici», així no cal el botó enrere del sistema.
+- **Pantalla:** la pregunta amb les 4 opcions (botons de ràdio) i un botó d'enviar desactivat fins que es tria una opció i ocupat mentre s'envia. Un cop resposta (o si ja ho estava), el resultat: si s'ha encertat, l'opció correcta i la triada amb paraules i icones, l'explicació i un enllaç a la font. A dalt, en tots els estats (pregunta, resultat, càrrega i error), la `TopBar` amb el títol i un botó «Torna», com al mapa i a l'APOD; torna enrere, o a l'inici si no hi ha on tornar.
 - **Errors:** els de càrrega mostren un missatge traduït amb reintent si són transitoris. Si falla l'enviament, l'opció triada es conserva. Després de `QUIZ_EXPIRED` o `QUIZ_QUESTION_MISMATCH` es carrega la pregunta nova amb un avís; després de `QUIZ_ALREADY_ANSWERED`, el resultat. Si aquesta recàrrega falla, es mostra l'error amb reintent encara que hi hagi una pregunta anterior en memòria cau.
 
 ## Xat d'esdeveniment (TG-64)
@@ -162,6 +164,13 @@ npx eas-cli@latest build -p android --profile preview
 | L'app diu que el login amb Google no funciona a Expo Go | L'has oberta a Expo Go; instal·la l'APK. |
 | El login arriba al backend però hi falla | El client id encara no és al `GOOGLE_CLIENT_IDS` de producció. |
 
+## Notificacions push (TG-73)
+
+Només Android. Després d'iniciar sessió, l'app demana el permís de notificacions, obté el token FCM del dispositiu (`expo-notifications`) i el registra a `POST /api/devices`; en tancar sessió envia el token a `POST /api/auth/logout` perquè el servidor deixi de notificar aquest dispositiu. Si el permís es denega o el dispositiu no té Google Play Services, una franja descartable n'explica el motiu i no es crida el backend. Si la persona activa el permís als ajustos del sistema i torna a l'app, es llegeix de nou i el dispositiu es registra a l'instant; sense FCM només es reintenta a l'arrencada següent. Tancar la franja és una decisió de la persona: en tancar sessió s'oblida. Detall: `obsidian_vault/arquitectura/frontend.md`.
+
+- **No funciona a Expo Go**: cal una *build* de desenvolupament o l'APK.
+- La *build* necessita el `google-services.json` de Firebase a `frontend/google-services.json` (`app.json` hi apunta; Git l'ignora, mai en facis commit). El workflow de l'APK de release l'escriu des del secret `GOOGLE_SERVICES_JSON_BASE64` (vegeu `infra/README.md`).
+
 ## Compilar l'APK de release en local
 
 Cal JDK 17 i l'Android SDK. `android/` no es versiona: es regenera cada vegada.
@@ -194,6 +203,11 @@ L'app parla català (`ca`), castellà (`es`) i anglès (`en`). Arrenca en el pri
 2. Afegeix-lo a `SUPPORTED_LANGUAGES` (`src/shared/i18n/detectLanguage.ts`) i a `resources` (`src/shared/i18n/index.ts`).
 3. Afegeix-lo a `locales` a `src/shared/i18n/locales.test.ts`.
 
+**Panell d'administració** (TG-95): el desplegable d'idioma és a la barra superior i funciona com el del perfil; el `lang` de la pàgina web segueix l'idioma actiu.
+
+- *Afegir un text:* una clau `admin.<secció>.*` als tres fitxers i `t()`. `src/features/admin/adminTexts.test.ts` falla si un fitxer del panell (`src/app/(admin)`, `src/features/admin`, `src/features/reports`) escriu directament un text visible com a text JSX o prop de text (els literals dins d'expressions queden per a la review), o si una clau `admin.*` ja no s'usa.
+- *Afegir una secció:* la seva entrada a `PANEL_SECTIONS` (`src/features/admin/panelSections.ts`), els seus textos `admin.<secció>.*` i un cas a `src/features/admin/adminLanguage.test.tsx` que canviï l'idioma amb la pantalla oberta. Si afegeix endpoints a `/api/admin`, regenera `openapi/openapi.json`: `src/shared/i18n/adminErrors.test.ts` falla si algun dels seus codis d'error no té el text `errors.<CODE>`.
+
 ## Integració contínua
 
 El workflow [`.github/workflows/ci.yml`](../.github/workflows/ci.yml) executa el job `frontend` a cada pull request cap a `develop` o `main` i a cada push a `develop` o `main`. En una PR només s'executa si han canviat `frontend/**` o el propi workflow; si no, el job queda com a omès (*skipped*) i no bloqueja la PR. Un push nou a la mateixa PR cancel·la l'execució anterior.
@@ -220,7 +234,7 @@ pnpm test --coverage --ci         # Jest + informe de cobertura
 - Prioritat per als custom hooks i la lògica de presentació (estats de càrrega / error / llista buida, validació de formularis), components principals (targetes d'esdeveniment, pantalla APOD, ràtxa, formulari de denúncia, pantalles d'admin) i la comprovació que tots els textos de la UI tenen traducció en ca/es/en. El client de l'API se simula.
 - El feedback de validació dels formularis ha d'aparèixer en < 100 ms sense crida a la xarxa.
 - Codi nou de cada PR: cobertura ≥ 90 % i Quality Gate de SonarQube Cloud. Els components purament visuals queden exclosos de la cobertura.
-- Els criteris d'acceptació dependents de la UI es verifiquen manualment a la branca release abans de cada sprint review. No hi ha proves end-to-end automatitzades.
+- Els fluxos crítics tenen proves end-to-end automatitzades (TG-361): Playwright per al panell d'administració a cada PR (`pnpm e2e:admin`) i Maestro per a Android al workflow `e2e-mobile`. La resta de criteris d'acceptació dependents de la UI es verifiquen manualment a la branca release abans de cada sprint review.
 
 ## Convencions
 

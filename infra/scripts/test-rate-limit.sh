@@ -14,6 +14,10 @@
 #      RATE_LIMITED, `instance`, `Retry-After` i `X-Correlation-ID`.
 #   3. El llistat filtrable /api/events (TG-51, sense barra final) també queda limitat.
 #   4. La resta de l'API (/api/health) no queda limitada.
+#   5. Els asteroides (/api/asteroids, TG-54) tenen el seu propi límit, separat del d'esdeveniments,
+#      amb el mateix 429 problem+json.
+#   6. The event rate limit stays in place, while outbound USNO requests get the stricter quota; NPM logs omit coordinates.
+#      Nginx applies no query-based limit.
 #
 # Ús: bash infra/scripts/test-rate-limit.sh   (cal Docker; la CI l'executa al job `proxy`)
 
@@ -65,6 +69,8 @@ http {
 
     server {
         listen 8080;
+        access_log /tmp/proxy_access.log combined;
+        error_log /tmp/proxy_error.log warn;
         # NPM defineix aquestes variables per a cada proxy host (forward http://api:8000).
         set $forward_scheme http;
         set $server 127.0.0.1;
@@ -84,6 +90,8 @@ http {
     # Upstream de prova en lloc de l'API.
     server {
         listen 9000;
+        access_log off;
+        error_log /dev/null emerg;
         location / {
             default_type application/json;
             return 200 '[]';
@@ -124,11 +132,11 @@ done
 # a 10 r/s, unes peticions seguides i lentes (Docker Desktop) no passarien mai del límit.
 FLOOD=300
 flood_until_429() {
-  local path="$1" name="$2" first sep='?'
+  local path="$1" name="$2" method="${3:-GET}" first sep='?'
   # Un camí que ja porta paràmetres hi afegeix `n` amb `&`.
   case "$path" in *\?*) sep='&' ;; esac
   rm -f "$WORK_DIR/$name"-r*
-  curl -s -Z --parallel-max 50 -i -o "$WORK_DIR/$name-r#1" "$BASE$path${sep}n=[1-$FLOOD]" || true
+  curl -s -Z --parallel-max 50 -X "$method" -i -o "$WORK_DIR/$name-r#1" "$BASE$path${sep}n=[1-$FLOOD]" || true
   first="$(grep -l '^HTTP/1.1 429' "$WORK_DIR/$name"-r* 2>/dev/null | head -n 1 || true)"
   [ -n "$first" ] || return 1
   awk 'NR == 1, /^\r?$/' "$first" > "$WORK_DIR/$name-headers"
@@ -203,8 +211,94 @@ assert len(body["correlation_id"]) == 32, body
 assert body["instance"] == "/api/events", body
 EOF
 
+# 5. Els asteroides (TG-54) no comparteixen el comptador dels esdeveniments, que ja s'ha esgotat,
+#    però tenen el seu límit: el detall crida JPL per a cada designació nova (review de la PR #205).
+code="$(curl -s -o /dev/null -w '%{http_code}' "$BASE/api/asteroids/close-approaches")"
+[ "$code" = "200" ] || fail "/api/asteroids comparteix el límit dels esdeveniments ($code)"
+flood_until_429 /api/asteroids/close-approaches asteroids   || fail "/api/asteroids/close-approaches no queda limitat: cap petició ha retornat 429"
+grep -qi '^content-type: application/problem+json' "$WORK_DIR/asteroids-headers"   || fail "el 429 de /api/asteroids no és application/problem+json"
+grep -qi '^retry-after: 1' "$WORK_DIR/asteroids-headers"   || fail "el 429 de /api/asteroids no porta Retry-After: 1"
+grep -qi '^strict-transport-security: ' "$WORK_DIR/asteroids-headers"   || fail "el 429 de /api/asteroids no porta HSTS"
+python3 - "$WORK_DIR/asteroids-body" <<'EOF2' || fail "el cos del 429 de /api/asteroids no és el problem+json esperat"
+import json, sys
+body = json.load(open(sys.argv[1], encoding="utf-8"))
+assert body["status"] == 429, body
+assert body["code"] == "RATE_LIMITED", body
+assert len(body["correlation_id"]) == 32, body
+assert body["instance"] == "/api/asteroids/close-approaches", body
+EOF2
+flood_until_429 "/api/asteroids/2024%20YR4" asteroid || fail "el detall d'un asteroide no queda limitat"
+python3 - "$WORK_DIR/asteroid-body" <<'EOF2' || fail "el 429 del detall no porta instance /api/asteroids/"
+import json, sys
+body = json.load(open(sys.argv[1], encoding="utf-8"))
+assert body["instance"] == "/api/asteroids/", body
+EOF2
+
 # 4. La resta de l'API no comparteix el límit.
 code="$(curl -s -o /dev/null -w '%{http_code}' "$BASE/api/health")"
 [ "$code" = "200" ] || fail "/api/health ha quedat limitat ($code)"
 
-printf 'OK: límit de peticions per IP a /api/events i /api/events/ (ràfega %s, després 429 problem+json)\n' "$BURST"
+# 6. El detall amb `lat` i `lon` només gasta el límit general d'entrada d'esdeveniments.
+#    La quota de sortida de l'USNO s'aplica al backend; Nginx no limita per IP ni per query.
+#    Les zones anteriors han deixat el comptador general esgotat: s'espera que es refaci.
+sleep 4
+DETAILS="/api/events/3f2b1c9e-0000-4000-8000-000000000001/details"
+for i in $(seq 1 7); do
+  code="$(curl -s -o /dev/null -w '%{http_code}' "$BASE$DETAILS?lat=41.39&lon=2.17")"
+  [ "$code" = "200" ] || fail "event details with coordinates returned $code; Nginx must not rate-limit from query parameters"
+done
+for path in "$BASE$DETAILS" "$BASE$DETAILS?lat=41.39" "$BASE$DETAILS?lon=2.17" "$BASE$DETAILS?lat=&lon=" "$BASE/api/events?lat=41.39&lon=2.17"; do
+  code="$(curl -s -o /dev/null -w '%{http_code}' "$path")"
+  [ "$code" = "200" ] || fail "event request $path returned $code"
+done
+# The general event rate limit still rejects an event-detail flood, but its NPM logs must not
+# include lat/lon even when the rejected request carries them.
+flood_until_429 "$DETAILS?lat=41.39&lon=2.17" event-details \
+  || fail "the general event request limit did not reject a coordinate-bearing details flood"
+
+# NPM proxy-host access logs include the request URI, and its inherited error_log level is warn.
+# The event location must suppress access/error logs and keep limit_req messages below warn.
+docker exec "$NAME" sh -c 'cat /tmp/proxy_access.log /tmp/proxy_error.log' >"$WORK_DIR/nginx-logs"
+if grep -E 'lat=41\.39|lon=2\.17' "$WORK_DIR/nginx-logs"; then
+  docker exec "$NAME" sh -c 'echo ACCESS; grep -nE "lat=41\\.39|lon=2\\.17" /tmp/proxy_access.log || true; echo ERROR; grep -nE "lat=41\\.39|lon=2\\.17" /tmp/proxy_error.log || true' >&2
+  fail "Nginx logs stored event coordinates"
+fi
+if grep -F '/api/events' "$WORK_DIR/nginx-logs"; then
+  fail "Nginx retained event-route access/error logs"
+fi
+# 7. Seguiments (TG-62, revisió de la PR #288): seguir i deixar de seguir (POST i DELETE de
+#    /api/users/{id}/follow) tenen el seu límit, amb el mateix 429 problem+json. Les lectures
+#    del mateix prefix (perfil, llistes) i la resta de /api/users no el comparteixen.
+FOLLOW_ID="3f2b1c9e-0000-4000-8000-000000000002"
+FOLLOW_PATH="/api/users/$FOLLOW_ID/follow"
+sleep 4
+for method in POST DELETE; do
+  code="$(curl -s -o /dev/null -w '%{http_code}' -X "$method" "$BASE$FOLLOW_PATH")"
+  [ "$code" = "200" ] || fail "$method $FOLLOW_PATH ha retornat $code dins del límit (s'esperava 200)"
+done
+flood_until_429 "$FOLLOW_PATH" follow POST \
+  || fail "POST de seguir no queda limitat: cap petició ha retornat 429"
+grep -qi '^content-type: application/problem+json' "$WORK_DIR/follow-headers" \
+  || fail "el 429 de seguir no és application/problem+json"
+grep -qi '^retry-after: 1' "$WORK_DIR/follow-headers" || fail "el 429 de seguir no porta Retry-After: 1"
+grep -qi '^strict-transport-security: ' "$WORK_DIR/follow-headers" || fail "el 429 de seguir no porta HSTS"
+python3 - "$WORK_DIR/follow-body" <<'EOF2' || fail "el cos del 429 de seguir no és el problem+json esperat"
+import json, sys
+body = json.load(open(sys.argv[1], encoding="utf-8"))
+assert body["status"] == 429, body
+assert body["code"] == "RATE_LIMITED", body
+assert len(body["correlation_id"]) == 32, body
+assert body["instance"] == "/api/users/follow", body
+EOF2
+# Les peticions per deixar de seguir comparteixen la zona amb les de seguir, que ja s'ha esgotat.
+flood_until_429 "$FOLLOW_PATH" unfollow DELETE \
+  || fail "DELETE de deixar de seguir no queda limitat"
+# Les lectures no comparteixen el límit.
+for path in "/api/users/$FOLLOW_ID" "/api/users/$FOLLOW_ID/followers" "/api/users/$FOLLOW_ID/following" \
+  /api/users/me/following/ids /api/users/me; do
+  code="$(curl -s -o /dev/null -w '%{http_code}' "$BASE$path")"
+  [ "$code" = "200" ] || fail "GET $path ha quedat limitat pel límit de seguiments ($code)"
+done
+
+
+printf 'OK: event and asteroid limits work; event coordinates are absent from proxy logs\n'
