@@ -398,6 +398,9 @@ describe('Events map screen', () => {
       'valueChange',
       true,
     );
+    await fireEvent.press(
+      screen.getByRole('button', { name: i18n.t('events.search.near.useLocation') }),
+    );
 
     await waitFor(() => {
       const requests = searchUrls(spy);
