@@ -621,7 +621,8 @@
       "retry": "Try again"
     },
     "status": {
-      "active": "Happening now"
+      "active": "Happening now",
+      "ended": "Ended"
     },
     "outings": {
       "kind": "Outing",

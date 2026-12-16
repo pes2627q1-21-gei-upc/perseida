@@ -621,7 +621,8 @@
       "retry": "Inténtalo de nuevo"
     },
     "status": {
-      "active": "Activo ahora"
+      "active": "Activo ahora",
+      "ended": "Finalizado"
     },
     "outings": {
       "kind": "Salida",

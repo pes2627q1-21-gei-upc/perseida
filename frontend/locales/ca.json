@@ -621,7 +621,8 @@
       "retry": "Torna-ho a provar"
     },
     "status": {
-      "active": "Actiu ara"
+      "active": "Actiu ara",
+      "ended": "Finalitzat"
     },
     "outings": {
       "kind": "Sortida",

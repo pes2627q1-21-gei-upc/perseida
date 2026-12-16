@@ -3,7 +3,7 @@ import { useTranslation } from 'react-i18next';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 
 import { focusRingShadow, useTheme } from '../../../shared/theme';
-import type { ClassifiedEvent } from '../classifyEvents';
+import { type ClassifiedEvent, hasEnded } from '../classifyEvents';
 import { describeEvent, formatEventWhen, formatEventWhere } from '../formatEvent';
 import { EventOrb } from './EventOrb';
 import { SubscriptionError, SubscriptionStar } from './SubscriptionStar';
@@ -41,7 +41,8 @@ export function EventRow({
   const { colors, radii, spacing, touch, typography } = useTheme();
   const when = formatEventWhen(event, i18n.language);
   const where = formatEventWhere(event.location, t, i18n.language);
-  const active = event.status === 'active';
+  const ended = hasEnded(event);
+  const active = !ended && event.status === 'active';
   const [focused, setFocused] = useState(false);
   const distance =
     distanceKm === undefined
@@ -63,9 +64,9 @@ export function EventRow({
         {distance && (
           <Text style={[typography.caption, { color: colors.text.secondary }]}>{distance}</Text>
         )}
-        {active && (
+        {(active || ended) && (
           <Text style={[typography.caption, { color: colors.text.primary }]}>
-            {t('events.status.active')}
+            {t(ended ? 'events.status.ended' : 'events.status.active')}
           </Text>
         )}
       </View>
@@ -117,7 +118,8 @@ export function EventRow({
         <SubscriptionStar
           title={event.title}
           subscribed={subscribed}
-          disabled={subscriptionDisabled}
+          // An ended event cannot be followed, only unfollowed.
+          disabled={subscriptionDisabled || (ended && !subscribed)}
           onPress={onToggleSubscription}
         />
       </View>
