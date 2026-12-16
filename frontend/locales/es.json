@@ -817,8 +817,7 @@
     "shortcuts": {
       "quizTitle": "Pregunta del día",
       "quizHint": "Abre el quiz diario de astronomía",
-      "outingsTitle": "Mis salidas",
-      "outingsHint": "Abre tus salidas de observación"
+      "outingsTitle": "Mis salidas"
     }
   },
   "follows": {
@@ -975,7 +974,9 @@
       "title": "Tema",
       "light": "Claro",
       "dark": "Oscuro",
-      "system": "Sistema"
+      "system": "Sistema",
+      "posta": "Atardecer",
+      "vermell": "Rojo"
     },
     "language": {
       "ca": "Català",

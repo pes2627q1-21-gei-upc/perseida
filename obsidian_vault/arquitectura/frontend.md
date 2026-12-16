@@ -60,9 +60,10 @@ flowchart LR
 - `react-native-css-interop@0.2.7` (motor de NativeWind) té un patch de pnpm que treu el registre d'`ImageBackground` (obsolet a RN 0.88); es retira quan NativeWind ho corregeixi.
 - Web: `pnpm web` serveix la mateixa app amb React Native Web; NativeWind necessita `darkMode: 'class'` a `tailwind.config.js` (amb `media` la web queda en blanc).
 
-## Selector de tema (TG-947)
+## Selector de tema (TG-947, TG-967)
 
-- **Modes:** «Clar» (`dia`), «Fosc» (`nit`) i «Sistema» (per defecte; segueix `useColorScheme`). «Seguir Sol», `posta` i el mode vermell queden per a una altra US.
+- **Modes:** «Sistema» (per defecte; segueix `useColorScheme`), «Clar» (`dia`), «Posta» (`posta`), «Fosc» (`nit`) i «Vermell» (`vermell`, per observar de nit). «Seguir Sol» queda per a una altra US (TG-967 hi va afegir Posta i Vermell).
+- **Selector (TG-967):** un acordió dins d'una targeta del perfil (`ThemeModeCard`): la fila «Tema» (botó, `expanded`) mostra el tema actual i obre un `radiogroup` de 5 opcions amb mostra de cel; triar en tanca la llista.
 - **Estat:** `src/shared/theme/themeMode.ts` és un petit store llegit amb `useSyncExternalStore` (`useThemeMode`, `setThemeMode`); `useTheme()` el combina amb el sistema. S'hidrata una sola vegada des del dispositiu.
 - **Persistència local** (sense camp al backend ni dependència nova): `themeStorage.ts` (`expo-secure-store`, clau `perseida.themeMode`) i `themeStorage.web.ts` (`localStorage`), com `languageStorage`.
 - **UI:** `ThemeModeCard` (`features/profile`) just sota de la targeta de Notificacions: `GelSegmented` en mode `choice` (grup de ràdio, estat marcat, tàctil ≥ 48, focus visible) amb icones Sun, Moon i Desktop; textos `profile.theme.*` en ca/es/en.

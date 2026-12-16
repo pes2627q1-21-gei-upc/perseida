@@ -2,10 +2,13 @@ import { useSyncExternalStore } from 'react';
 
 import { getSavedThemeMode, saveThemeMode } from './themeStorage';
 
-/** What the person chose in the profile (TG-947): «Clar», «Fosc» or follow the system. */
-export type ThemeMode = 'system' | 'light' | 'dark';
+/**
+ * What the person chose in the profile (TG-947, TG-967): follow the system, «Clar», «Posta»,
+ * «Fosc» or «Vermell».
+ */
+export type ThemeMode = 'system' | 'light' | 'posta' | 'dark' | 'vermell';
 
-export const THEME_MODES: readonly ThemeMode[] = ['light', 'dark', 'system'];
+export const THEME_MODES: readonly ThemeMode[] = ['system', 'light', 'posta', 'dark', 'vermell'];
 
 export function isThemeMode(value: unknown): value is ThemeMode {
   return typeof value === 'string' && (THEME_MODES as readonly string[]).includes(value);

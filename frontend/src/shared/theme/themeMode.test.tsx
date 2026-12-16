@@ -2,7 +2,7 @@ import { act, renderHook } from '@testing-library/react-native';
 import * as ReactNative from 'react-native';
 
 import { saveThemeMode } from './themeStorage';
-import { setThemeMode, useThemeMode } from './themeMode';
+import { isThemeMode, setThemeMode, THEME_MODES, useThemeMode } from './themeMode';
 import { useTheme } from './useTheme';
 
 jest.mock('./themeStorage', () => ({
@@ -53,5 +53,34 @@ describe('theme mode (TG-947)', () => {
 
     expect(result.current).toBe('dark');
     expect(saveThemeMode).toHaveBeenCalledWith('dark');
+  });
+
+  it('TG-967: «Posta» forces `posta` and «Vermell» forces `vermell`, whatever the system says', async () => {
+    jest.spyOn(ReactNative, 'useColorScheme').mockReturnValue('dark');
+    const { result } = await renderHook(() => useTheme());
+
+    await act(async () => setThemeMode('posta'));
+    expect(result.current.name).toBe('posta');
+
+    await act(async () => setThemeMode('vermell'));
+    expect(result.current.name).toBe('vermell');
+  });
+
+  it('TG-967: saves «posta» and «vermell» on the device', async () => {
+    await act(async () => setThemeMode('posta'));
+    expect(saveThemeMode).toHaveBeenCalledWith('posta');
+
+    await act(async () => setThemeMode('vermell'));
+    expect(saveThemeMode).toHaveBeenCalledWith('vermell');
+  });
+
+  it('TG-967: the five modes are valid and anything else is not', () => {
+    expect([...THEME_MODES].sort()).toEqual(['dark', 'light', 'posta', 'system', 'vermell']);
+    for (const mode of ['system', 'light', 'posta', 'dark', 'vermell']) {
+      expect(isThemeMode(mode)).toBe(true);
+    }
+    for (const bad of ['nit', 'dia', 'blau', '', null, undefined, 3]) {
+      expect(isThemeMode(bad)).toBe(false);
+    }
   });
 });

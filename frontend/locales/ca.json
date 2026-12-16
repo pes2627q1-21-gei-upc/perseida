@@ -817,8 +817,7 @@
     "shortcuts": {
       "quizTitle": "Pregunta del dia",
       "quizHint": "Obre el quiz diari d'astronomia",
-      "outingsTitle": "Les meves sortides",
-      "outingsHint": "Obre les teves sortides d'observació"
+      "outingsTitle": "Les meves sortides"
     }
   },
   "follows": {
@@ -975,7 +974,9 @@
       "title": "Tema",
       "light": "Clar",
       "dark": "Fosc",
-      "system": "Sistema"
+      "system": "Sistema",
+      "posta": "Posta",
+      "vermell": "Vermell"
     },
     "language": {
       "ca": "Català",

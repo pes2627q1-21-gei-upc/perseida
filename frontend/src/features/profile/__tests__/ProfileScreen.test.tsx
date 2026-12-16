@@ -108,17 +108,54 @@ describe('ProfileScreen notifications card (TG-74, TG-882)', () => {
   });
 });
 
-describe('ProfileScreen theme selector (TG-947)', () => {
-  it('TG-947: the theme selector comes right below «Notificacions»', async () => {
+describe('ProfileScreen theme selector (TG-947, TG-967)', () => {
+  it('TG-947: the theme dropdown comes right below «Notificacions», closed', async () => {
     jest.spyOn(globalThis, 'fetch').mockResolvedValue(jsonResponse(mockUserProfile));
 
     await renderProfile();
 
     await screen.findByRole('button', { name: 'Notificacions' });
-    expect(screen.getByLabelText('Tema').props.accessibilityRole).toBe('radiogroup');
+    const row = screen.getByRole('button', { name: 'Tema' });
+    expect(row.props.accessibilityState).toMatchObject({ expanded: false });
+    expect(screen.queryByRole('radiogroup', { name: 'Tema' })).toBeNull();
     const tree = JSON.stringify(screen.toJSON());
-    expect(tree.indexOf('"Notificacions"')).toBeLessThan(tree.indexOf('"theme-mode-light"'));
-    expect(tree.indexOf('"theme-mode-light"')).toBeLessThan(tree.indexOf('logout-button'));
+    expect(tree.indexOf('"Notificacions"')).toBeLessThan(tree.indexOf('"Sistema"'));
+    expect(tree.indexOf('"Sistema"')).toBeLessThan(tree.indexOf('logout-button'));
+  });
+});
+
+describe('ProfileScreen outings card (TG-967)', () => {
+  beforeEach(() => {
+    jest.spyOn(globalThis, 'fetch').mockResolvedValue(jsonResponse(mockUserProfile));
+  });
+
+  it('TG-967: «Les meves sortides» is a card like «Notificacions» that opens /outings', async () => {
+    await renderProfile();
+
+    const card = await screen.findByRole('button', { name: 'Les meves sortides' });
+    expect(card).toHaveStyle({ minHeight: 48 });
+    // Same card as «Notificacions»: same shared component, so same style and no extra hint.
+    const notifications = await screen.findByRole('button', { name: 'Notificacions' });
+    expect(StyleSheet.flatten(card.props.style)).toEqual(
+      StyleSheet.flatten(notifications.props.style),
+    );
+    expect(card.props.accessibilityHint).toBeUndefined();
+    await fireEvent.press(card);
+
+    expect(mockPush).toHaveBeenCalledWith('/outings');
+  });
+
+  it('TG-967: the card is above the badges gallery, and the old button above «Tanca sessió» is gone', async () => {
+    await renderProfile();
+
+    await screen.findByRole('button', { name: 'Les meves sortides' });
+    expect(screen.getAllByRole('button', { name: 'Les meves sortides' })).toHaveLength(1);
+    const tree = JSON.stringify(screen.toJSON());
+    expect(tree.indexOf('"Les meves sortides"')).toBeLessThan(tree.indexOf('achievements-section'));
+    expect(tree.indexOf('"Les meves sortides"')).toBeLessThan(tree.indexOf('"Notificacions"'));
+    expect(tree.lastIndexOf('"Les meves sortides"')).toBeLessThan(
+      tree.indexOf('achievements-section'),
+    );
   });
 });
 
@@ -262,17 +299,6 @@ describe('ProfileScreen (TG-385 #517)', () => {
     await renderProfile();
 
     expect(await screen.findByText('Observador')).toBeOnTheScreen();
-  });
-
-  it('offers an accessible shortcut to the outings list (/outings) (TG-860)', async () => {
-    jest.spyOn(globalThis, 'fetch').mockImplementation(async () => jsonResponse(mockUserProfile));
-
-    await renderProfile();
-
-    const outingsButton = await screen.findByRole('button', { name: 'Les meves sortides' });
-    await fireEvent.press(outingsButton);
-
-    expect(mockPush).toHaveBeenCalledWith('/outings');
   });
 
   it('TG-92 Criteri 3: the identity card has the language dropdown instead of the old language chip', async () => {
