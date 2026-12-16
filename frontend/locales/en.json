@@ -1041,7 +1041,8 @@
     },
     "strip": {
       "title": "Event posts",
-      "add": "Post to this event"
+      "add": "Post to this event",
+      "addStory": "Post a story"
     },
     "vote": {
       "label": "Vote",

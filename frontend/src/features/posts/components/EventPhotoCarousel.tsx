@@ -1,4 +1,4 @@
-import { Plus } from 'phosphor-react-native';
+import { Camera, Plus } from 'phosphor-react-native';
 import { useCallback, useEffect, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { ActivityIndicator, FlatList, Image, Pressable, Text, View } from 'react-native';
@@ -7,9 +7,10 @@ import { useAnnounceOnIos } from '../../../shared/a11y/useAnnounceOnIos';
 import { errorMessage } from '../../../shared/errors';
 import { focusRingShadow, useTheme } from '../../../shared/theme';
 import { QuietButton } from '../../../shared/ui';
+import { useCreateStory } from '../../stories/hooks/useStories';
 import { authorName } from '../authorName';
 import { useEventPosts } from '../hooks/usePosts';
-import { mediaUrl } from '../postImage';
+import { mediaUrl, pickPostImage } from '../postImage';
 import { NewPostModal } from './NewPostModal';
 import { PhotoViewerModal, type ViewerPhoto } from './PhotoViewerModal';
 
@@ -27,6 +28,8 @@ export function EventPhotoCarousel({ eventId }: { eventId: string }) {
   const [viewed, setViewed] = useState<ViewerPhoto | null>(null);
   const [composing, setComposing] = useState(false);
   const [focused, setFocused] = useState<string | null>(null);
+  const createStory = useCreateStory(eventId);
+  const [tooLarge, setTooLarge] = useState(false);
 
   const pages = posts.data?.pages ?? [];
   const photos = pages
@@ -39,6 +42,20 @@ export function EventPhotoCarousel({ eventId }: { eventId: string }) {
     ? errorMessage(t, posts.error.code, posts.error.retryable)
     : undefined;
   useAnnounceOnIos(loadError);
+
+  const sent = createStory.isSuccess ? t('stories.row.sent') : undefined;
+  const failure = tooLarge ? { code: 'IMAGE_TOO_LARGE', retryable: false } : createStory.error;
+  const failureText = failure ? errorMessage(t, failure.code, failure.retryable) : undefined;
+  useAnnounceOnIos(sent);
+  useAnnounceOnIos(failureText);
+
+  const addStory = async () => {
+    setTooLarge(false);
+    createStory.reset();
+    const picked = await pickPostImage();
+    if (picked.kind === 'picked') createStory.mutate(picked.image);
+    else if (picked.kind === 'tooLarge') setTooLarge(true);
+  };
 
   const canAsk = posts.hasNextPage && !posts.isFetchingNextPage && !posts.isFetchNextPageError;
   const giveUp = pages.length >= MAX_EMPTY_PAGES;
@@ -68,7 +85,8 @@ export function EventPhotoCarousel({ eventId }: { eventId: string }) {
       <View style={{ flexDirection: 'row', alignItems: 'center', gap: spacing.sm }}>
         <FlatList
           testID="event-photo-carousel"
-          style={{ flex: photos.length > 0 ? 1 : 0 }}
+          // Only as wide as its photos, so the buttons follow the last one; it shrinks to scroll.
+          style={{ flexGrow: 0, flexShrink: 1 }}
           horizontal
           data={photos}
           keyExtractor={(photo) => photo.id}
@@ -127,7 +145,47 @@ export function EventPhotoCarousel({ eventId }: { eventId: string }) {
         >
           <Plus size={iconSizes.md} color={colors.text.primary} />
         </Pressable>
+        <Pressable
+          accessibilityRole="button"
+          accessibilityLabel={t('posts.strip.addStory')}
+          accessibilityState={{ busy: createStory.isPending }}
+          disabled={createStory.isPending}
+          onPress={() => void addStory()}
+          onFocus={() => setFocused('story')}
+          onBlur={() => setFocused(null)}
+          style={{
+            width: touch.min,
+            height: touch.min,
+            borderRadius: radii.pill,
+            alignItems: 'center',
+            justifyContent: 'center',
+            backgroundColor: colors.surface.onGlass,
+            ...ring('story'),
+          }}
+        >
+          {createStory.isPending ? (
+            <ActivityIndicator color={colors.text.primary} />
+          ) : (
+            <Camera size={iconSizes.md} color={colors.text.primary} />
+          )}
+        </Pressable>
       </View>
+
+      {sent && (
+        <Text accessibilityLiveRegion="polite" style={textStyle}>
+          {sent}
+        </Text>
+      )}
+
+      {failureText && (
+        <Text
+          accessibilityRole="alert"
+          accessibilityLiveRegion="polite"
+          style={[typography.body, { color: colors.state.danger }]}
+        >
+          {failureText}
+        </Text>
+      )}
 
       {loadError && (
         <View style={{ gap: spacing.sm, alignItems: 'flex-start' }}>
