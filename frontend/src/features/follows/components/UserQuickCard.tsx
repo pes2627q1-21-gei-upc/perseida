@@ -179,7 +179,7 @@ function Sheet({ user, onClose }: { user: QuickCardUser; onClose: () => void }) 
               ) : null}
             </View>
           )}
-          {!isFinal && <FollowButton user={{ id: user.id, displayName: user.name }} />}
+          {!isFinal && <FollowButton user={{ id: user.id, displayName: user.name }} onGlass />}
           <View style={styles.actions}>
             {!isFinal && (
               <QuietButton label={t('follows.card.viewProfile')} onPress={viewProfile} />
