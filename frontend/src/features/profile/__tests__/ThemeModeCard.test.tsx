@@ -1,10 +1,19 @@
-import { act, fireEvent, render, screen } from '@testing-library/react-native';
+import { act, fireEvent, render, screen, within } from '@testing-library/react-native';
 import * as ReactNative from 'react-native';
 
 import i18n from '../../../shared/i18n';
 import { setThemeMode, useTheme, useThemeMode } from '../../../shared/theme';
 import { saveThemeMode } from '../../../shared/theme/themeStorage';
 import { ThemeModeCard } from '../components/ThemeModeCard';
+
+// The check becomes a tagged view, so the test can tell which option draws it.
+jest.mock('phosphor-react-native', () => {
+  const { View } = jest.requireActual<typeof import('react-native')>('react-native');
+  function Check() {
+    return <View testID="icon-check" />;
+  }
+  return { ...jest.requireActual<object>('phosphor-react-native'), Check };
+});
 
 jest.mock('../../../shared/theme/themeStorage', () => ({
   getSavedThemeMode: jest.fn(async () => null),
@@ -18,6 +27,11 @@ function Probe() {
     </ReactNative.Text>
   );
 }
+
+const TOUCH = {
+  nativeEvent: { touches: [], changedTouches: [], target: 1, timestamp: 0 },
+  persist: () => undefined,
+};
 
 const row = () => screen.getByRole('button', { name: 'Tema' });
 // By label, not by role: the group is not an accessible element itself, so VoiceOver keeps the radios.
@@ -64,6 +78,43 @@ describe('ThemeModeCard dropdown (TG-967)', () => {
 
     await fireEvent(second, 'blur');
     expect(JSON.stringify(second.props.style)).not.toContain('boxShadow');
+  });
+
+  it('shows the focus ring on the header button only while it is focused', async () => {
+    await render(<ThemeModeCard />);
+    expect(JSON.stringify(row().props.style)).not.toContain('boxShadow');
+
+    await fireEvent(row(), 'focus');
+    expect(JSON.stringify(row().props.style)).toContain('boxShadow');
+
+    await fireEvent(row(), 'blur');
+    expect(JSON.stringify(row().props.style)).not.toContain('boxShadow');
+  });
+
+  it('draws the check, and the bold name, only on the selected option', async () => {
+    await render(<ThemeModeCard />);
+    await fireEvent.press(row());
+    const radios = screen.getAllByRole('radio');
+    const hidden = { includeHiddenElements: true };
+
+    radios.forEach((radio, index) => {
+      expect(within(radio).queryAllByTestId('icon-check', hidden)).toHaveLength(
+        index === 0 ? 1 : 0,
+      );
+    });
+    const nameStyle = (index: number) =>
+      JSON.stringify(within(radios[index]).getByText(['Sistema', 'Clar'][index]).props.style);
+    expect(nameStyle(0)).not.toEqual(nameStyle(1));
+  });
+
+  it('marks the option being pressed', async () => {
+    await render(<ThemeModeCard />);
+    await fireEvent.press(row());
+    const [first] = screen.getAllByRole('radio');
+    const resting = JSON.stringify(first.props.style);
+
+    await fireEvent(first, 'responderGrant', TOUCH);
+    expect(JSON.stringify(screen.getAllByRole('radio')[0].props.style)).not.toEqual(resting);
   });
 
   it('opens a radio group named «Tema» with the five options in order', async () => {
