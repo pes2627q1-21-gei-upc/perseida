@@ -23,6 +23,8 @@ const ORBIT_MS = 600;
 
 interface Props {
   user: FollowTarget;
+  /** On a surface that is glass already (the quick card): «Deixa de seguir» adds no glass of its own. */
+  onGlass?: boolean;
 }
 
 // Stryker disable all: decorative geometry and animation of the satellite, nothing observable.
@@ -57,7 +59,7 @@ function Orbit({ size, color }: { size: number; color: string }) {
  * is celebrated with a satellite around the icon and a soft haptic; with reduced motion or a
  * screen reader the satellite is replaced by a still ring, and the announcement says it all.
  */
-export function FollowButton({ user }: Props) {
+export function FollowButton({ user, onGlass = false }: Props) {
   const { t } = useTranslation();
   const theme = useTheme();
   const calm = useCalmMotion();
@@ -149,23 +151,30 @@ export function FollowButton({ user }: Props) {
     </View>
   );
 
+  const unfollowButton = (
+    <QuietButton
+      buttonRef={unfollowRef}
+      label={t('follows.unfollow.label')}
+      accessibilityLabel={t('follows.unfollow.a11y', { name })}
+      icon={icon}
+      onPress={() => setConfirming(true)}
+    />
+  );
+
   return (
     // Stryker disable next-line ArrayDeclaration,ObjectLiteral: gap, visual only.
     <View style={[styles.root, { gap: theme.spacing.sm }]}>
       {isFollowing ? (
         // On glass: the quiet button has no background of its own and its text would not reach
         // 4.5:1 over the warm horizon at dusk (measured: 1.89:1 to 2.33:1); on the glass it is 7.39:1.
-        <GlassPanel>
-          <View style={{ padding: theme.spacing.xs }}>
-            <QuietButton
-              buttonRef={unfollowRef}
-              label={t('follows.unfollow.label')}
-              accessibilityLabel={t('follows.unfollow.a11y', { name })}
-              icon={icon}
-              onPress={() => setConfirming(true)}
-            />
-          </View>
-        </GlassPanel>
+        // Already on glass (the quick card), a second panel would only show as a dark box with a glow.
+        onGlass ? (
+          unfollowButton
+        ) : (
+          <GlassPanel>
+            <View style={{ padding: theme.spacing.xs }}>{unfollowButton}</View>
+          </GlassPanel>
+        )
       ) : (
         <GelButton
           buttonRef={followRef}

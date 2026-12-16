@@ -41,7 +41,7 @@ jest.mock('../../../shared/ui/useCalmMotion', () => ({ useCalmMotion: jest.fn() 
 
 const MARTA = { id: '01a19288-a3f6-7576-a37b-8926ca81b9aa', displayName: 'Marta Vidal' };
 
-async function renderButton(user = MARTA, { sessionKnown = true } = {}) {
+async function renderButton(user = MARTA, { sessionKnown = true, onGlass = false } = {}) {
   const client = new QueryClient();
   // The session user, in whichever hook the button reads it from.
   if (sessionKnown) {
@@ -51,7 +51,7 @@ async function renderButton(user = MARTA, { sessionKnown = true } = {}) {
   // A new element each time: React skips drawing again one that is the very same object.
   const tree = () => (
     <QueryClientProvider client={client}>
-      <FollowButton user={{ ...user }} />
+      <FollowButton user={{ ...user }} onGlass={onGlass} />
     </QueryClientProvider>
   );
   const view = await render(tree());
@@ -165,6 +165,19 @@ describe('FollowButton: followed (TG-62)', () => {
 
     expect(screen.getByText('Deixa de seguir')).toBeOnTheScreen();
     expect(unfollowButton().props.accessibilityState.selected).toBeUndefined();
+  });
+
+  it('puts «Deixa de seguir» on its own glass panel, so it reads over the bare sky', async () => {
+    await renderButton();
+
+    expect(screen.getAllByTestId('glass-panel')).toHaveLength(1);
+  });
+
+  it('adds no glass of its own on a surface that is glass already (the quick card)', async () => {
+    await renderButton(MARTA, { onGlass: true });
+
+    expect(screen.queryByTestId('glass-panel')).toBeNull();
+    expect(unfollowButton()).toBeOnTheScreen();
   });
 
   it('is at least 44 high to touch', async () => {
