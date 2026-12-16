@@ -720,11 +720,9 @@ describe('UserActions: accessibilitat (TG-78 criteri 14)', () => {
 
     await press(screen.getByRole('button', { name: 'Suspèn el compte' }));
 
-    await within(rowOf(TARGET)).findByRole('button', {
-      name: 'Reactiva',
-    });
+    await within(rowOf(TARGET)).findByRole('button', { name: 'Reactiva Pol Vidal' });
     await waitFor(() => expect(focusTargets()).toHaveLength(1));
-    expect(focusedButton()).toBe('Reactiva');
+    expect(focusedButton()).toBe('Reactiva Pol Vidal');
   });
 
   it('gives the focus to the new «Suspèn» button once a reactivation is confirmed', async () => {
@@ -736,9 +734,9 @@ describe('UserActions: accessibilitat (TG-78 criteri 14)', () => {
       within(screen.getByTestId('confirm-dialog')).getByRole('button', { name: 'Reactiva' }),
     );
 
-    await within(rowOf(SUSPENDED)).findByRole('button', { name: 'Suspèn' });
+    await within(rowOf(SUSPENDED)).findByRole('button', { name: 'Suspèn Eva Soler' });
     await waitFor(() => expect(focusTargets()).toHaveLength(1));
-    expect(focusedButton()).toBe('Suspèn');
+    expect(focusedButton()).toBe('Suspèn Eva Soler');
   });
 
   it('gives the focus back to «Suspèn», the button that opened the dialog, when the suspension fails', async () => {
@@ -752,7 +750,7 @@ describe('UserActions: accessibilitat (TG-78 criteri 14)', () => {
     await screen.findByRole('alert');
     expect(buttonIn(TARGET, 'Suspèn')).toBeOnTheScreen();
     await waitFor(() => expect(focusTargets()).toHaveLength(1));
-    expect(focusedButton()).toBe('Suspèn');
+    expect(focusedButton()).toBe('Suspèn Pol Vidal');
   });
 
   it('gives the focus back to «Reactiva», the button that opened the dialog, when the reactivation fails', async () => {
@@ -768,7 +766,7 @@ describe('UserActions: accessibilitat (TG-78 criteri 14)', () => {
     await screen.findByRole('alert');
     expect(buttonIn(SUSPENDED, 'Reactiva')).toBeOnTheScreen();
     await waitFor(() => expect(focusTargets()).toHaveLength(1));
-    expect(focusedButton()).toBe('Reactiva');
+    expect(focusedButton()).toBe('Reactiva Eva Soler');
   });
 
   it('does not move the focus while the dialog is open', async () => {
@@ -911,10 +909,10 @@ describe('UserActions: accessibilitat (TG-78 criteri 14)', () => {
 
     await press(screen.getByRole('button', { name: 'Suspèn el compte' }));
 
-    await within(rowOf(TARGET)).findByRole('button', { name: 'Reactiva' });
+    await within(rowOf(TARGET)).findByRole('button', { name: 'Reactiva Pol Vidal' });
     expect(screen.getByTestId('users-error')).toHaveTextContent('Aquest compte ja està suspès.');
     await waitFor(() => expect(focusTargets()).toHaveLength(1));
-    expect(focusedButton()).toBe('Reactiva');
+    expect(focusedButton()).toBe('Reactiva Pol Vidal');
   });
 
   it('gives the focus to the title when the account was banned meanwhile and has no buttons left', async () => {
@@ -1000,7 +998,7 @@ describe('UserActions on the web (TG-78 criteris 13 i 14)', () => {
     );
 
     expect(
-      await within(rowOf(SUSPENDED)).findByRole('button', { name: 'Suspèn' }),
+      await within(rowOf(SUSPENDED)).findByRole('button', { name: 'Suspèn Eva Soler' }),
     ).toBeOnTheScreen();
     expect(await screen.findByText(/reactivat/i)).toBeOnTheScreen();
   });

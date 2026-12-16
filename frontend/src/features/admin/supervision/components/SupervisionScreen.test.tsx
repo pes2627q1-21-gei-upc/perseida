@@ -107,7 +107,8 @@ describe('SupervisionScreen (TG-79)', () => {
     serve();
     await renderScreen();
 
-    const list = await screen.findByRole('list');
+    const list = await screen.findByLabelText("Llista d'esdeveniments");
+    expect(list.props.accessibilityRole).toBe('list');
     expect(within(list).getByRole('listitem', { name: /Gemínides/ })).toBeOnTheScreen();
     expect(within(list).getAllByRole('listitem')).toHaveLength(1);
   });
