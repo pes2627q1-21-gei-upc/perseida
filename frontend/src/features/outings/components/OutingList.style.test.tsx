@@ -48,7 +48,13 @@ describe('OutingList: reading of the rows (TG-669)', () => {
   it('gives each outing row a touch target of at least 48 dp', async () => {
     await renderList();
 
-    for (const row of screen.getAllByRole('button')) {
+    const rows = screen.getAllByRole('button').filter((button) => {
+      const label = String(button.props.accessibilityLabel);
+      return [myOuting.title, otherOuting.title].some((title) => label.startsWith(`${title}, `));
+    });
+
+    expect(rows).toHaveLength(2);
+    for (const row of rows) {
       expect(row).toHaveStyle({ minHeight: touch.min });
     }
   });

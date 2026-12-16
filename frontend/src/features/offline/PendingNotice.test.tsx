@@ -107,8 +107,8 @@ describe('PendingNotice (TG-66 #794)', () => {
 
     const button = await screen.findByRole('button', { name: 'Veure els pendents' });
     const status = screen.getByTestId('pending-notice-status');
-    expect(status).toHaveTextContent(pendingText(1));
-    expect(status).toHaveTextContent(failedText(2));
+    expect(within(status).getByText(pendingText(1), { exact: false })).toBeOnTheScreen();
+    expect(within(status).getByText(failedText(2), { exact: false })).toBeOnTheScreen();
     expect(within(button).queryByText(pendingText(1), { exact: false })).toBeNull();
   });
 
