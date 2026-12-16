@@ -226,7 +226,7 @@ describe('ZonesScreen (TG-72)', () => {
       });
     });
 
-    it('asks for the position again by itself', async () => {
+    it('waits for an explicit location action after permission changes in settings', async () => {
       permission.mockResolvedValueOnce({
         status: 'denied',
       } as Location.LocationPermissionResponse);
@@ -241,6 +241,10 @@ describe('ZonesScreen (TG-72)', () => {
         for (const listener of appStateListeners) listener('active');
       });
 
+      expect(position).not.toHaveBeenCalled();
+      await fireEvent.press(
+        await screen.findByRole('button', { name: t('zones.location.useLocation') }),
+      );
       await waitFor(() => expect(position).toHaveBeenCalledTimes(1));
       expect(permission).toHaveBeenCalledTimes(2);
       await waitFor(() => expect(screen.queryByText(t('zones.location.denied'))).toBeNull());

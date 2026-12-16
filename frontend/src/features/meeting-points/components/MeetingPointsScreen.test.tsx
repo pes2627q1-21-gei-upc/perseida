@@ -339,7 +339,7 @@ describe('MeetingPointsScreen (TG-352)', () => {
       });
     });
 
-    it('asks for the position again by itself and shows the places', async () => {
+    it('waits for an explicit location action after permission changes in settings', async () => {
       permission.mockResolvedValueOnce({
         status: 'denied',
       } as Location.LocationPermissionResponse);
@@ -356,6 +356,10 @@ describe('MeetingPointsScreen (TG-352)', () => {
         for (const listener of appStateListeners) listener('active');
       });
 
+      expect(position).not.toHaveBeenCalled();
+      await fireEvent.press(
+        await screen.findByRole('button', { name: t('meetingPoints.location.useLocation') }),
+      );
       expect(await screen.findByText(spotwiseLibrary.name)).toBeTruthy();
       expect(permission).toHaveBeenCalledTimes(2);
       expect(position).toHaveBeenCalledTimes(1);
