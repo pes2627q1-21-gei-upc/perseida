@@ -106,5 +106,5 @@ export function GelChip({
 const styles = StyleSheet.create({
   highlight: { position: 'absolute', top: 0, left: 0, right: 0 },
   content: { flex: 1, flexDirection: 'row', alignItems: 'center', justifyContent: 'center' },
-  label: { flexShrink: 1 },
+  label: { flexShrink: 1, textAlign: 'center' },
 });

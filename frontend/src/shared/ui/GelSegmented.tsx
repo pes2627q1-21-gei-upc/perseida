@@ -115,7 +115,9 @@ export function GelSegmented<T extends string>({
               ]}
             >
               {option.icon?.(color)}
-              <Text style={[theme.typography.bodyStrong, { color }]}>{option.label}</Text>
+              <Text style={[theme.typography.bodyStrong, { color, textAlign: 'center' }]}>
+                {option.label}
+              </Text>
             </View>
           </Pressable>
         );

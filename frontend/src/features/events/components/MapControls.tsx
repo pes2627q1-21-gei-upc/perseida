@@ -169,7 +169,12 @@ export function MapControls({
                   pointerEvents="none"
                   style={[styles.disclosureContent, { gap: theme.spacing.sm }]}
                 >
-                  <Text style={[theme.typography.bodyStrong, { color: theme.colors.text.primary }]}>
+                  <Text
+                    style={[
+                      theme.typography.bodyStrong,
+                      { color: theme.colors.text.primary, textAlign: 'center' },
+                    ]}
+                  >
                     {t('events.search.mapFilters')}
                   </Text>
                   {expanded ? (

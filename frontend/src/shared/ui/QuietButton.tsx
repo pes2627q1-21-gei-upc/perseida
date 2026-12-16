@@ -98,7 +98,7 @@ export function QuietButton({
             <Text
               style={[
                 stacked ? theme.typography.caption : theme.typography.bodyStrong,
-                { color: danger ? state.danger : text.primary },
+                { color: danger ? state.danger : text.primary, textAlign: 'center' },
               ]}
             >
               {label}

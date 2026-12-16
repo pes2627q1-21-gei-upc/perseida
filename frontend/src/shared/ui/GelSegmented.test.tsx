@@ -172,3 +172,20 @@ describe('GelSegmented', () => {
     });
   });
 });
+
+// Regression (TG-968): a label that wraps stuck to the left of its button.
+describe('GelSegmented: wrapped label (TG-968)', () => {
+  it('centres its label', async () => {
+    await render(
+      <GelSegmented
+        options={OPTIONS}
+        value="map"
+        onChange={jest.fn()}
+        accessibilityLabel="Vista"
+      />,
+    );
+
+    expect(StyleSheet.flatten(screen.getByText('Mapa').props.style).textAlign).toBe('center');
+    expect(StyleSheet.flatten(screen.getByText('Llista').props.style).textAlign).toBe('center');
+  });
+});
