@@ -153,9 +153,11 @@ export function EventMap({ markers, label, onSelect }: EventMapProps) {
           zoomInTitle={t('events.map.zoomIn')}
           zoomOutTitle={t('events.map.zoomOut')}
         />
+        {/* Before FitToMarkers: fitBounds animates, and while it does Leaflet does not bring the
+            zoom up to a minimum set later, so the map would end below it (TG-966). */}
+        <FillWithWorld />
         <FitToMarkers markers={markers} />
         <InvalidateOnResize />
-        <FillWithWorld />
       </MapContainer>
     </div>
   );
