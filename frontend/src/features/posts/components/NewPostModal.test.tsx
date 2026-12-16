@@ -372,10 +372,12 @@ describe('NewPostModal (TG-860)', () => {
     });
   });
 
-  it('calls onClose on close button press and Modal onRequestClose', async () => {
+  it('offers one «Cancel·la» control and closes through it or the Modal request', async () => {
     const { onClose } = await renderModal(true);
 
-    await fireEvent.press(screen.getByRole('button', { name: 'Tanca' }));
+    expect(screen.getAllByRole('button', { name: 'Cancel·la' })).toHaveLength(1);
+    expect(screen.queryByRole('button', { name: 'Tanca' })).toBeNull();
+    await fireEvent.press(screen.getByRole('button', { name: 'Cancel·la' }));
     expect(onClose).toHaveBeenCalledTimes(1);
 
     expect(screen.root).not.toBeNull();

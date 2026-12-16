@@ -8,12 +8,13 @@ import { SkyBackground, TopBar } from '../../../shared/ui';
 
 interface Props {
   title: string;
+  onBack?: () => void;
   /** Gets the room the floating bar covers at the top, so the content can start under it. */
   children: (topInset: number) => ReactNode;
 }
 
 /** The sky, the floating bar with the title and the way back, and the room for the content. */
-export function OutingsFrame({ title, children }: Props) {
+export function OutingsFrame({ title, onBack, children }: Props) {
   const router = useRouter();
   const [barBottom, setBarBottom] = useState(0);
 
@@ -25,7 +26,12 @@ export function OutingsFrame({ title, children }: Props) {
 
   return (
     <SkyBackground>
-      <TopBar title={title} testID="outings-top-bar" onBack={goBack} onLayout={setBarBottom} />
+      <TopBar
+        title={title}
+        testID="outings-top-bar"
+        onBack={onBack ?? goBack}
+        onLayout={setBarBottom}
+      />
       <View style={StyleSheet.absoluteFill}>{children(barBottom)}</View>
     </SkyBackground>
   );

@@ -53,6 +53,7 @@ function NewPostModalContent({ onClose, onCreated, eventId }: ContentProps) {
     <FeedModalShell
       title={t('feed.compose.title')}
       closeLabel={t('feed.compose.close')}
+      closeButton={false}
       onClose={onClose}
     >
       <ScrollView
@@ -68,6 +69,7 @@ function NewPostModalContent({ onClose, onCreated, eventId }: ContentProps) {
       >
         <PostForm
           mode="create"
+          onCancel={onClose}
           onSubmit={async (text, image) => {
             await createPost.mutateAsync({ text, eventId: selectedEventId, image, clientId });
             onCreated?.();

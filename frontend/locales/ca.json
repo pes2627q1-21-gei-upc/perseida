@@ -347,6 +347,7 @@
     }
   },
   "apod": {
+    "imageLabel": "Imatge astronòmica del dia",
     "loadingLabel": "Carregant l'APOD",
     "mediaError": "No s'ha pogut carregar la imatge o el vídeo.",
     "openVideo": "Obre el vídeo en una pestanya nova",
@@ -1087,6 +1088,7 @@
       "noticePending_other": "{{count}} canvis pendents d'enviar",
       "noticeFailed_one": "{{count}} canvi no s'ha pogut enviar",
       "noticeFailed_other": "{{count}} canvis no s'han pogut enviar",
+      "open": "Veure els pendents",
       "status": {
         "pending": "Pendent d'enviar",
         "sending": "Enviant…",
@@ -1207,6 +1209,12 @@
     "form": {
       "newTitle": "Nova sortida",
       "editTitle": "Edita la sortida",
+      "leave": {
+        "title": "Descartar canvis?",
+        "message": "Els canvis d'aquesta sortida encara no s'han desat.",
+        "keep": "Continua editant",
+        "discard": "Surt sense desar"
+      },
       "title": "Títol",
       "description": "Descripció (opcional)",
       "startsAt": "Inici",

@@ -56,7 +56,6 @@ function OutingRow({
   const { colors, spacing, typography } = useTheme();
   const when = formatDateTime(outing.starts_at, i18n.language);
   const authorName = outing.author.display_name ?? t('outings.detail.unknownAuthor');
-  const author = `${t('outings.detail.author')}: ${authorName}`;
   const eventTitle = useEventTitle(outing.event_id);
   // The title is looked up among the events of the map: if it is not known, only that there is one.
   let event: string | null = null;
@@ -71,9 +70,9 @@ function OutingRow({
     <View style={{ gap: spacing.xs }}>
       <Pressable
         accessibilityRole="button"
-        accessibilityLabel={[outing.title, when, author, event].filter(Boolean).join(', ')}
+        accessibilityLabel={[outing.title, when, event].filter(Boolean).join(', ')}
         onPress={onPress}
-        style={({ pressed }) => [{ gap: spacing.xs, opacity: pressed ? 0.7 : 1 }]}
+        style={({ pressed }) => [styles.rowButton, { gap: spacing.xs, opacity: pressed ? 0.7 : 1 }]}
       >
         <Text style={[typography.bodyStrong, { color: colors.text.primary }]}>{outing.title}</Text>
         <Text style={[typography.caption, { color: colors.text.secondary }]}>{when}</Text>
@@ -183,6 +182,7 @@ export function OutingList({
 
 const styles = StyleSheet.create({
   content: { width: '100%', alignSelf: 'center' },
+  rowButton: { minHeight: 48, justifyContent: 'center' },
   moreError: { alignItems: 'center' },
   moreErrorText: { textAlign: 'center' },
   // Stryker disable next-line ObjectLiteral,StringLiteral: layout only.

@@ -3,10 +3,9 @@ import { useCallback, useEffect, useRef } from 'react';
 import { Platform } from 'react-native';
 
 /**
- * Holds the back button of the browser while there are changes (TG-881). The browser cannot
- * refuse to go back, so one more step of the same page is added to the history: back spends it
- * instead of leaving. Returns `release`, which removes that step before running `then`.
- * It does nothing on a phone.
+ * Holds browser back while a screen has unsaved changes. Since the browser cannot refuse to go
+ * back, one extra step of the current page is added to history; back spends it and asks the screen
+ * what to do. Returns a release function that removes that step before running the action.
  */
 export function useBrowserLeaveGuard(changed: boolean, onBack: () => void) {
   const armed = useRef(false);
@@ -23,8 +22,13 @@ export function useBrowserLeaveGuard(changed: boolean, onBack: () => void) {
 
   useFocusEffect(
     useCallback(() => {
-      // A real browser; the web build rendered without a window has no events.
-      if (Platform.OS !== 'web' || typeof window.addEventListener !== 'function') return undefined;
+      // The web build can be rendered without a real browser window.
+      if (
+        Platform.OS !== 'web' ||
+        typeof window === 'undefined' ||
+        typeof window.addEventListener !== 'function'
+      )
+        return undefined;
       const onPopState = () => {
         const then = pending.current;
         if (then) {
@@ -46,7 +50,6 @@ export function useBrowserLeaveGuard(changed: boolean, onBack: () => void) {
       };
       window.addEventListener('popstate', onPopState);
       window.addEventListener('beforeunload', onClose);
-      // Coming back to the screen with changes still in the draft: the cleanup below disarmed it.
       if (latest.current.changed && !armed.current) arm();
       return () => {
         window.removeEventListener('popstate', onPopState);
@@ -58,7 +61,14 @@ export function useBrowserLeaveGuard(changed: boolean, onBack: () => void) {
   );
 
   useEffect(() => {
-    if (Platform.OS === 'web' && window.history && changed && !armed.current) arm();
+    if (
+      Platform.OS === 'web' &&
+      typeof window !== 'undefined' &&
+      window.history &&
+      changed &&
+      !armed.current
+    )
+      arm();
   }, [changed, arm]);
 
   return useCallback((then: () => void) => {

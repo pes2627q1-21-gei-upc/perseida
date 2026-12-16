@@ -1,7 +1,7 @@
 import { router } from 'expo-router';
 import { type ReactNode, useEffect } from 'react';
 import { useTranslation } from 'react-i18next';
-import { StyleSheet, View } from 'react-native';
+import { StyleSheet, Text, View } from 'react-native';
 import { SafeAreaInsetsContext, useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { useAnnounceOnIos } from '../../shared/a11y/useAnnounceOnIos';
@@ -23,7 +23,7 @@ interface Props {
  */
 export function PendingNotice({ userId, children }: Props) {
   const { t } = useTranslation();
-  const { spacing } = useTheme();
+  const { colors, spacing, typography } = useTheme();
   const insets = useSafeAreaInsets();
   const entries = useOutboxEntries(userId);
 
@@ -46,25 +46,38 @@ export function PendingNotice({ userId, children }: Props) {
   );
 
   const visible = entries.length > 0;
+  const statusTextStyle = [typography.body, { color: colors.text.primary }];
 
   return (
     <View style={children ? styles.root : undefined}>
-      <View accessibilityLiveRegion="polite" role="status">
-        {visible && (
-          <View
-            style={{
-              paddingTop: insets.top + spacing.sm,
-              paddingLeft: insets.left + spacing.md,
-              paddingRight: insets.right + spacing.md,
-              paddingBottom: spacing.sm,
-            }}
-          >
-            <GlassPanel>
-              <QuietButton label={message} onPress={() => router.push('/pending')} />
-            </GlassPanel>
-          </View>
-        )}
+      <View
+        testID="pending-notice-status"
+        accessibilityLiveRegion="polite"
+        role="status"
+        style={styles.visuallyHidden}
+      >
+        {message ? <Text style={statusTextStyle}>{message}</Text> : null}
       </View>
+      {visible ? (
+        <View
+          style={{
+            paddingTop: insets.top + spacing.sm,
+            paddingLeft: insets.left + spacing.md,
+            paddingRight: insets.right + spacing.md,
+            paddingBottom: spacing.sm,
+          }}
+        >
+          <GlassPanel>
+            <View accessibilityElementsHidden importantForAccessibility="no-hide-descendants">
+              <Text style={statusTextStyle}>{message}</Text>
+            </View>
+            <QuietButton
+              label={t('offline.pending.open')}
+              onPress={() => router.push('/pending')}
+            />
+          </GlassPanel>
+        </View>
+      ) : null}
       <SafeAreaInsetsContext.Provider value={visible ? { ...insets, top: 0 } : insets}>
         {children}
       </SafeAreaInsetsContext.Provider>
@@ -73,4 +86,14 @@ export function PendingNotice({ userId, children }: Props) {
 }
 
 // Stryker disable next-line all: layout only
-const styles = StyleSheet.create({ root: { flex: 1 } });
+const styles = StyleSheet.create({
+  root: { flex: 1 },
+  visuallyHidden: {
+    position: 'absolute',
+    left: 0,
+    top: 0,
+    width: 1,
+    height: 1,
+    overflow: 'hidden',
+  },
+});

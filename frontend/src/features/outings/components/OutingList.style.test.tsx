@@ -3,7 +3,7 @@ import { SafeAreaProvider } from 'react-native-safe-area-context';
 
 import { launchEvent, lunarEvent, meteorShowerEvent } from '../../../../__mocks__/events';
 import { myOuting, otherOuting } from '../../../../__mocks__/outings';
-import { colors, typography } from '../../../shared/theme';
+import { colors, touch, typography } from '../../../shared/theme';
 import { classifyEvents } from '../../events/classifyEvents';
 import { formatDateTime } from '../formatOuting';
 import { OutingList } from './OutingList';
@@ -34,15 +34,29 @@ async function renderList() {
 }
 
 describe('OutingList: reading of the rows (TG-669)', () => {
-  it('reads a row with no event as title, date and organiser, with no empty piece', async () => {
+  it('names a row with no event by title and date, without repeating the organiser', async () => {
     await renderList();
 
     const when = formatDateTime(otherOuting.starts_at, 'ca');
     expect(
       screen.getByRole('button', {
-        name: `${otherOuting.title}, ${when}, Organitza: Una usuària de Perseida`,
+        name: `${otherOuting.title}, ${when}`,
       }),
     ).toBeOnTheScreen();
+  });
+
+  it('gives each outing row a touch target of at least 48 dp', async () => {
+    await renderList();
+
+    const rows = screen.getAllByRole('button').filter((button) => {
+      const label = String(button.props.accessibilityLabel);
+      return [myOuting.title, otherOuting.title].some((title) => label.startsWith(`${title}, `));
+    });
+
+    expect(rows).toHaveLength(2);
+    for (const row of rows) {
+      expect(row).toHaveStyle({ minHeight: touch.min });
+    }
   });
 
   it('dims the row while it is pressed', async () => {

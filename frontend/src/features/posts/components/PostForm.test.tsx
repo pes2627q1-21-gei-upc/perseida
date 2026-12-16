@@ -193,10 +193,14 @@ describe('PostForm (create)', () => {
     await waitFor(() => expect(screen.queryByRole('alert')).toBeNull());
   });
 
-  it('offers no cancel when creating, even if it is given one', async () => {
-    await render(<PostForm mode="create" onSubmit={jest.fn()} onCancel={jest.fn()} />);
+  it('offers one cancel control when creating if the caller provides one', async () => {
+    const onCancel = jest.fn();
+    await render(<PostForm mode="create" onSubmit={jest.fn()} onCancel={onCancel} />);
 
-    expect(screen.queryByRole('button', { name: 'Cancel·la' })).toBeNull();
+    const cancel = screen.getByRole('button', { name: 'Cancel·la' });
+    expect(screen.getAllByRole('button', { name: 'Cancel·la' })).toHaveLength(1);
+    await fireEvent.press(cancel);
+    expect(onCancel).toHaveBeenCalledTimes(1);
   });
 
   it('shows a generic message for an unexpected failure', async () => {

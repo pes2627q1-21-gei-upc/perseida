@@ -126,7 +126,7 @@ describe('APOD screen', () => {
     const image = await screen.findByTestId('apod-image');
     expect(image.props.source).toEqual({ uri: apodImage.url });
     expect(image.props.resizeMode).toBe('contain');
-    expect(image.props.accessibilityLabel).toBe(apodImage.title);
+    expect(image.props.accessibilityLabel).toBe(`${i18n.t('apod.imageLabel')}: ${apodImage.title}`);
     expect(screen.queryByTestId('apod-video')).toBeNull();
   });
 

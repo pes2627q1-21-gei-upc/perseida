@@ -347,6 +347,7 @@
     }
   },
   "apod": {
+    "imageLabel": "Imagen astronómica del día",
     "loadingLabel": "Cargando el APOD",
     "mediaError": "No se ha podido cargar la imagen o el vídeo.",
     "openVideo": "Abre el vídeo en una pestaña nueva",
@@ -1087,6 +1088,7 @@
       "noticePending_other": "{{count}} cambios pendientes de enviar",
       "noticeFailed_one": "{{count}} cambio no se ha podido enviar",
       "noticeFailed_other": "{{count}} cambios no se han podido enviar",
+      "open": "Ver cambios pendientes",
       "status": {
         "pending": "Pendiente de enviar",
         "sending": "Enviando…",
@@ -1207,6 +1209,12 @@
     "form": {
       "newTitle": "Nueva salida",
       "editTitle": "Edita la salida",
+      "leave": {
+        "title": "¿Descartar cambios?",
+        "message": "Los cambios de esta salida todavía no se han guardado.",
+        "keep": "Seguir editando",
+        "discard": "Salir sin guardar"
+      },
       "title": "Título",
       "description": "Descripción (opcional)",
       "startsAt": "Inicio",

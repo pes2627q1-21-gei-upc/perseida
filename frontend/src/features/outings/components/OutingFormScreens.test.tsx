@@ -19,12 +19,21 @@ const mockRouter = {
   push: jest.fn(),
   replace: jest.fn(),
 };
-// The screen gains focus whenever the test calls the last callback given to useFocusEffect.
-let mockFocus: (() => void) | undefined;
+const mockFocusCallbacks: (() => void)[] = [];
+const mockNavigationListeners = new Map<string, (event: { preventDefault: () => void }) => void>();
+const mockNavigation = {
+  addListener: jest.fn(
+    (type: string, listener: (event: { preventDefault: () => void }) => void) => {
+      mockNavigationListeners.set(type, listener);
+      return () => mockNavigationListeners.delete(type);
+    },
+  ),
+};
 jest.mock('expo-router', () => ({
   useRouter: () => mockRouter,
+  useNavigation: () => mockNavigation,
   useFocusEffect: (callback: () => void) => {
-    mockFocus = callback;
+    mockFocusCallbacks.push(callback);
   },
 }));
 let mockFormMounts = 0;
@@ -45,6 +54,7 @@ let mockFormProps: {
   initial: OutingFormValues;
   editing?: boolean;
   onSubmit: (values: OutingFormValues) => Promise<unknown>;
+  onDirtyChange: (dirty: boolean) => void;
 };
 let mockSubmitted: OutingFormValues | undefined;
 let mockSubmitResult: unknown;
@@ -118,6 +128,9 @@ beforeEach(async () => {
   mockSubmitted = undefined;
   mockFormMounts = 0;
   mockSubmitResult = undefined;
+  mockFocusCallbacks.length = 0;
+  mockNavigationListeners.clear();
+  mockNavigation.addListener.mockClear();
   answer = () => jsonResponse(myOuting);
   fetchSpy = jest
     .spyOn(globalThis, 'fetch')
@@ -226,6 +239,51 @@ describe('NewOutingScreen', () => {
 
     expect(mockRouter.back).toHaveBeenCalledTimes(1);
   });
+
+  it.each([
+    ['new', <NewOutingScreen key="new" />],
+    ['edited', <EditOutingScreen key="edited" id={myOuting.id} />],
+  ])(
+    'asks before leaving a changed %s outing and lets the person keep editing',
+    async (_, element) => {
+      await wrap(element);
+      await screen.findByRole('button', { name: 'send form' });
+      await act(async () => mockFormProps.onDirtyChange(true));
+
+      await fireEvent.press(screen.getByRole('button', { name: 'Torna' }));
+
+      expect(screen.getByRole('header', { name: 'Descartar canvis?' })).toBeOnTheScreen();
+      expect(mockRouter.back).not.toHaveBeenCalled();
+      await fireEvent.press(screen.getByRole('button', { name: 'Continua editant' }));
+      expect(screen.queryByRole('header', { name: 'Descartar canvis?' })).toBeNull();
+      expect(mockRouter.back).not.toHaveBeenCalled();
+    },
+  );
+
+  it('discards the changed new outing only after confirmation', async () => {
+    await wrap(<NewOutingScreen />);
+    await screen.findByRole('button', { name: 'send form' });
+    await act(async () => mockFormProps.onDirtyChange(true));
+    await fireEvent.press(screen.getByRole('button', { name: 'Torna' }));
+
+    await fireEvent.press(screen.getByRole('button', { name: 'Surt sense desar' }));
+
+    await waitFor(() => expect(mockRouter.back).toHaveBeenCalledTimes(1));
+    await waitFor(() => expect(mockFormMounts).toBe(2));
+  });
+
+  it('prevents a native navigation gesture and asks before discarding an edited outing', async () => {
+    await wrap(<EditOutingScreen id={myOuting.id} />);
+    await screen.findByRole('button', { name: 'send form' });
+    await act(async () => mockFormProps.onDirtyChange(true));
+    const preventDefault = jest.fn();
+
+    await act(async () => mockNavigationListeners.get('beforeRemove')?.({ preventDefault }));
+
+    expect(preventDefault).toHaveBeenCalledTimes(1);
+    expect(screen.getByRole('header', { name: 'Descartar canvis?' })).toBeOnTheScreen();
+    expect(mockRouter.back).not.toHaveBeenCalled();
+  });
 });
 
 describe('EditOutingScreen', () => {
@@ -320,7 +378,7 @@ describe('the outing forms of a screen kept mounted', () => {
   ])('keeps the %s form when coming back to it from another screen', async (_, element) => {
     await mountedScreen(element);
 
-    await act(async () => mockFocus?.());
+    await act(async () => mockFocusCallbacks.forEach((focus) => focus()));
 
     expect(mockFormMounts).toBe(1);
   });
