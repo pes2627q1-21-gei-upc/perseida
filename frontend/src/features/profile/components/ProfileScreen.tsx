@@ -1,4 +1,4 @@
-import { Bell, CaretRight, Compass, User } from 'phosphor-react-native';
+import { Bell, CaretRight, Compass, type Icon as PhosphorIcon, User } from 'phosphor-react-native';
 import { useRouter } from 'expo-router';
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
@@ -17,7 +17,7 @@ import { AppError, errorMessage } from '../../../shared/errors';
 import { UpdatedAt } from '../../../shared/offline/UpdatedAt';
 import { safeHttpsUrl } from '../../../shared/security/safeUrl';
 import { fontFamilies, readingMaxWidth, type Theme, touch, useTheme } from '../../../shared/theme';
-import { GelButton, GlassPanel, QuietButton, SkyBackground } from '../../../shared/ui';
+import { GelButton, GlassPanel, SkyBackground } from '../../../shared/ui';
 import { AchievementsSection } from '../../achievements';
 import { LogoutButton } from '../../auth/components/LogoutButton';
 import { useMyFollowCounts } from '../../follows/hooks/useMyFollowCounts';
@@ -29,7 +29,6 @@ import { ThemeModeCard } from './ThemeModeCard';
 
 export function ProfileScreen() {
   const { t, i18n } = useTranslation();
-  const router = useRouter();
   const theme = useTheme();
   const styles = createStyles(theme);
   const insets = useSafeAreaInsets();
@@ -168,27 +167,24 @@ export function ProfileScreen() {
                 </View>
               </GlassPanel>
 
+              <ProfileLinkCard
+                icon={Compass}
+                title={t('feed.shortcuts.outingsTitle')}
+                to="/outings"
+              />
+
               {/* Only the badges already unlocked: progress and locked ones are in «Fites» (TG-861). */}
               <AchievementsSection withViewMore={false} />
 
-              <NotificationsCard />
+              <ProfileLinkCard
+                icon={Bell}
+                title={t('notifications.profileButton')}
+                to="/notification-preferences"
+              />
 
               <ThemeModeCard />
 
               <View style={styles.logout}>
-                <QuietButton
-                  label={t('feed.shortcuts.outingsTitle')}
-                  accessibilityHint={t('feed.shortcuts.outingsHint')}
-                  onPress={() => router.push('/outings')}
-                  icon={
-                    <View
-                      accessibilityElementsHidden
-                      importantForAccessibility="no-hide-descendants"
-                    >
-                      <Compass size={theme.iconSizes.md} color={theme.colors.text.primary} />
-                    </View>
-                  }
-                />
                 <LogoutButton />
               </View>
             </>
@@ -199,25 +195,33 @@ export function ProfileScreen() {
   );
 }
 
-/** The way to the notification preferences (TG-74), as one more card of the profile (TG-882). */
-function NotificationsCard() {
-  const { t } = useTranslation();
+/**
+ * A card of the profile that leads to another screen: «Notificacions» (TG-74, TG-882) and «Les
+ * meves sortides» (TG-967). The name says where it leads, so the icons are decorative.
+ */
+function ProfileLinkCard({
+  icon: Icon,
+  title,
+  to,
+}: {
+  icon: PhosphorIcon;
+  title: string;
+  to: '/notification-preferences' | '/outings';
+}) {
   const theme = useTheme();
   const styles = createStyles(theme);
   const router = useRouter();
-  const title = t('notifications.profileButton');
 
   return (
     <GlassPanel>
       <Pressable
         accessibilityRole="button"
         accessibilityLabel={title}
-        onPress={() => router.push('/notification-preferences')}
+        onPress={() => router.push(to)}
         style={({ pressed }) => [styles.cardRow, pressed && styles.cardPressed]}
       >
-        {/* Decorative: the name above says where it leads. */}
         <View accessibilityElementsHidden importantForAccessibility="no-hide-descendants">
-          <Bell size={theme.iconSizes.md} color={theme.colors.brand} />
+          <Icon size={theme.iconSizes.md} color={theme.colors.brand} />
         </View>
         <Text style={[styles.cardTitle, styles.cardText]}>{title}</Text>
         <View accessibilityElementsHidden importantForAccessibility="no-hide-descendants">

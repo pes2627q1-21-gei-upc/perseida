@@ -120,7 +120,10 @@ export function ThemeModeCard() {
                     {label}
                   </Text>
                   {selected && (
-                    <View accessibilityElementsHidden importantForAccessibility="no-hide-descendants">
+                    <View
+                      accessibilityElementsHidden
+                      importantForAccessibility="no-hide-descendants"
+                    >
                       <Check size={theme.iconSizes.md} color={theme.colors.brand} weight="bold" />
                     </View>
                   )}
