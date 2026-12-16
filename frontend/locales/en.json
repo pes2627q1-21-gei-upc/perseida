@@ -415,7 +415,7 @@
       "loading": "Loading messages",
       "retryHint": "Opens the chat room again",
       "empty": "No messages yet. Be the first to write!",
-      "revoked": "You are no longer part of this chat. Subscribe to the event to write here again.",
+      "revoked": "You are not part of this chat. Subscribe to the event to write here again.",
       "backToRooms": "Back to the rooms",
       "reconnecting": "Reconnecting…",
       "reconnect": "Reconnect",
@@ -426,7 +426,7 @@
         "closed": "There is no connection to the chat."
       },
       "outingTitle": "Outing chat",
-      "outingRevoked": "You are no longer part of this outing. Join it to write in this chat again."
+      "outingRevoked": "You are not part of this outing. Join it to write in this chat again."
     }
   },
   "common": {

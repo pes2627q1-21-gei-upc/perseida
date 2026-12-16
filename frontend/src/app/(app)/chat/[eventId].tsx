@@ -1,6 +1,7 @@
 import { useLocalSearchParams } from 'expo-router';
 
 import { ChatRoomScreen } from '../../../features/chat/components/ChatRoomScreen';
+import { useVisit } from '../../../features/chat/hooks/useVisit';
 
 /**
  * `/chat/<eventId>`: the chat room of an event, over the list of rooms (TG-469). With
@@ -9,5 +10,12 @@ import { ChatRoomScreen } from '../../../features/chat/components/ChatRoomScreen
  */
 export default function ChatRoomRoute() {
   const { eventId, from } = useLocalSearchParams<{ eventId: string; from?: string }>();
-  return <ChatRoomScreen eventId={eventId} from={from === 'summary' ? 'summary' : undefined} />;
+  const visit = useVisit();
+  return (
+    <ChatRoomScreen
+      key={`${eventId}:${visit}`}
+      eventId={eventId}
+      from={from === 'summary' ? 'summary' : undefined}
+    />
+  );
 }

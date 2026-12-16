@@ -415,7 +415,7 @@
       "loading": "Cargando mensajes",
       "retryHint": "Vuelve a abrir la sala de chat",
       "empty": "Aún no hay mensajes. ¡Sé la primera persona en escribir!",
-      "revoked": "Ya no formas parte de este chat. Suscríbete al evento para volver a escribir.",
+      "revoked": "No formas parte de este chat. Suscríbete al evento para volver a escribir.",
       "backToRooms": "Volver a las salas",
       "reconnecting": "Reconectando…",
       "reconnect": "Reconectar",
@@ -426,7 +426,7 @@
         "closed": "No hay conexión con el chat."
       },
       "outingTitle": "Chat de la salida",
-      "outingRevoked": "Ya no formas parte de esta salida. Apúntate para volver a escribir en este chat."
+      "outingRevoked": "No formas parte de esta salida. Apúntate para volver a escribir en este chat."
     }
   },
   "common": {
